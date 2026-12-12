@@ -8,6 +8,7 @@ import { Button, Dialog, Input, Select } from "@/components/ui";
 import { config } from "@/config";
 import { locale } from "@/i18n";
 import { useOwnSocialAccounts, useSetWhatsAppGroup } from "@/lib/queries";
+import { useShop } from "@/shop";
 
 /**
  * The link to post in the group: the preview-card page of the sales service (image, name and price for the
@@ -56,7 +57,9 @@ export function isGroupLink(value: string): boolean {
  * sets one, the default group is used. `draft` is what is typed; `saved` is what the server holds.
  */
 function useGroupLink() {
-  const accounts = useOwnSocialAccounts();
+  const accounts = useOwnSocialAccounts(
+    useShop().can("marketing.channels.manage"),
+  );
   const save = useSetWhatsAppGroup();
   const saved = accounts.data?.whatsapp_group_link ?? DEFAULT_GROUP_LINK;
   const [typed, setTyped] = useState<string | null>(null);
@@ -83,6 +86,7 @@ export function WhatsAppGroupShare({ campaign }: { campaign: Campaign }) {
   const items = campaign.items.filter(
     (i) => i.problems.length === 0 && campaign.links[i.variant_id],
   );
+  const owner = useShop().can("marketing.channels.manage");
   const link_ = useGroupLink();
   const group = link_.draft;
   const validGroup = isGroupLink(group);
@@ -90,7 +94,7 @@ export function WhatsAppGroupShare({ campaign }: { campaign: Campaign }) {
   const item = items.find((i) => i.variant_id === variantId) ?? items[0];
   const listing = item ? campaign.listings[item.variant_id] : undefined;
   const link = item ? groupLink(campaign.links[item.variant_id] ?? "") : null;
-  if (!item || !listing || !link) return null;
+  if (!owner || !item || !listing || !link) return null;
   const price = listing.price ? formatMoney(listing.price, locale()) : "";
   const text = messageFor(
     listing.title,
