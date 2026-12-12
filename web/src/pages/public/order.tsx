@@ -1,0 +1,363 @@
+import {
+  formatMoney,
+  type PublicOrder,
+  type SalePaymentMethod,
+} from "@gnango/api-client";
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  FlaskConical,
+  PackageX,
+  QrCode,
+  Receipt,
+  Smartphone,
+  XCircle,
+} from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import {
+  Button,
+  Card,
+  ErrorBanner,
+  PageLoader,
+  Spinner,
+} from "@/components/ui";
+import { locale } from "@/i18n";
+import {
+  usePublicOrder,
+  useSandboxOutcome,
+  useStartPayment,
+} from "@/lib/sales-queries";
+import { cn } from "@/lib/utils";
+
+import { PublicNotFound } from "./layout";
+
+const METHOD_ICON: Record<SalePaymentMethod, typeof QrCode> = {
+  spi: Smartphone,
+  card: CreditCard,
+  cash: CreditCard,
+  mobile_money: CreditCard,
+};
+
+/** `/o/{token}`: the order after "Commander": stock being reserved, then payment, then the receipt. */
+export function OrderStatusPage({ token }: { token: string }) {
+  const order = usePublicOrder(token);
+  if (order.isLoading) return <PageLoader />;
+  if (!order.data) return <PublicNotFound />;
+  return <OrderStatus order={order.data} />;
+}
+
+function OrderStatus({ order }: { order: PublicOrder }) {
+  const { t } = useTranslation();
+  const productId = order.lines[0]?.product_id;
+  const back = productId ? (
+    <Link
+      to="/p/$shopId/$productId"
+      params={{ shopId: order.shop.id, productId }}
+      className="mt-3 text-sm text-brand-dark hover:underline"
+    >
+      {t("orderPage.backToProduct")}
+    </Link>
+  ) : null;
+
+  return (
+    <div className="mx-auto flex max-w-lg flex-col gap-4">
+      <div>
+        <p className="text-sm text-muted">{order.shop.name}</p>
+        <h1 className="font-display text-2xl font-semibold">
+          {t("orderPage.title", { number: order.number })}
+        </h1>
+      </div>
+      <Summary order={order} />
+      {order.status === "placed" && (
+        <State icon={<Spinner />} title={t("orderPage.placed")} />
+      )}
+      {order.status === "awaiting_payment" && <Pay order={order} />}
+      {order.status === "paid" && (
+        <State
+          tone="brand"
+          icon={<CheckCircle2 className="size-6" aria-hidden />}
+          title={t("orderPage.paid", { name: order.buyer_name })}
+        >
+          {order.receipt_token && (
+            <Link to="/r/$token" params={{ token: order.receipt_token }}>
+              <Button className="mt-3">
+                <Receipt className="size-4" aria-hidden />
+                {t("orderPage.receipt")}
+              </Button>
+            </Link>
+          )}
+        </State>
+      )}
+      {order.status === "out_of_stock" && (
+        <State
+          tone="danger"
+          icon={<PackageX className="size-6" aria-hidden />}
+          title={t("orderPage.outOfStock")}
+          body={t("orderPage.outOfStockBody", {
+            count: Number(order.shortages[0]?.available ?? 0),
+          })}
+        >
+          {back}
+        </State>
+      )}
+      {(order.status === "expired" || order.status === "cancelled") && (
+        <State
+          tone="danger"
+          icon={<XCircle className="size-6" aria-hidden />}
+          title={t(`orderPage.${order.status}`)}
+          body={t("orderPage.closedBody")}
+        >
+          {back}
+        </State>
+      )}
+    </div>
+  );
+}
+
+function Summary({ order }: { order: PublicOrder }) {
+  const { t } = useTranslation();
+  return (
+    <Card>
+      <ul className="flex flex-col gap-2 text-sm">
+        {order.lines.map((l) => (
+          <li key={l.variant_id} className="flex justify-between gap-3">
+            <span>
+              {l.label} <span className="text-muted">× {l.quantity}</span>
+            </span>
+            <span className="tabular-nums">
+              {formatMoney(l.total, locale())}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 flex justify-between border-t border-line pt-3 font-semibold">
+        <span>{t("common.total")}</span>
+        <span className="tabular-nums">
+          {formatMoney(order.total, locale())}
+        </span>
+      </div>
+    </Card>
+  );
+}
+
+function State({
+  icon,
+  title,
+  body,
+  tone = "neutral",
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  body?: string;
+  tone?: "neutral" | "brand" | "danger";
+  children?: ReactNode;
+}) {
+  return (
+    <Card className="flex flex-col items-center p-6 text-center">
+      <div
+        className={cn(
+          "mb-3 flex size-12 items-center justify-center rounded-2xl",
+          tone === "brand" && "bg-brand-soft text-brand",
+          tone === "danger" && "bg-danger-soft text-danger",
+          tone === "neutral" && "bg-canvas text-muted",
+        )}
+      >
+        {icon}
+      </div>
+      <p className="font-semibold" role="status">
+        {title}
+      </p>
+      {body && <p className="mt-1 text-sm text-muted">{body}</p>}
+      {children}
+    </Card>
+  );
+}
+
+/**
+ * Minutes:seconds left to pay. Counts down from the server's `seconds_left`, taken when the response
+ * arrived: the customer's phone clock is often wrong, so `expires_at` is never compared with it.
+ */
+export function useCountdown(secondsLeft: number | null | undefined) {
+  const [anchor, setAnchor] = useState(() => ({
+    left: secondsLeft,
+    at: Date.now(),
+  }));
+  const [now, setNow] = useState(() => Date.now());
+  if (anchor.left !== secondsLeft)
+    setAnchor({ left: secondsLeft, at: Date.now() });
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  if (secondsLeft == null) return null;
+  return formatCountdown(anchor.left ?? 0, now - anchor.at);
+}
+
+export function formatCountdown(secondsLeft: number, elapsedMs: number) {
+  const left = Math.max(0, Math.floor(secondsLeft - elapsedMs / 1000));
+  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+}
+
+function Pay({ order }: { order: PublicOrder }) {
+  const { t } = useTranslation();
+  const start = useStartPayment(order.token);
+  const left = useCountdown(order.seconds_left);
+  const payment = order.payment;
+  // "QR code": the same checkout, shown as a code to scan with the phone that holds the wallet / the card
+  const [qr, setQr] = useState(false);
+  const go = (method: SalePaymentMethod, asQr = false) =>
+    start.mutate(method, {
+      onSuccess: (p) => {
+        if (asQr) setQr(true);
+        else if (p.checkout_url) window.location.assign(p.checkout_url);
+      },
+    });
+
+  return (
+    <Card className="flex flex-col gap-3">
+      <p className="flex items-center gap-2 text-sm text-muted" role="timer">
+        <Clock className="size-4" aria-hidden />
+        {t("orderPage.held", { time: left ?? "" })}
+      </p>
+      {payment?.status === "failed" && (
+        <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
+          {t("orderPage.failed")}
+        </p>
+      )}
+      {payment?.status === "pending" && payment.checkout_url ? (
+        <>
+          <p className="text-sm">{t("orderPage.pending")}</p>
+          {qr ? (
+            <PaymentQr
+              paymentId={payment.id}
+              token={order.token}
+              method={payment.method}
+            />
+          ) : (
+            <Button
+              variant="secondary"
+              className="w-full"
+              onClick={() => setQr(true)}
+            >
+              <QrCode className="size-5" aria-hidden />
+              {t("orderPage.payQr")}
+            </Button>
+          )}
+          <a href={payment.checkout_url}>
+            <Button className="w-full">{t("orderPage.resume")}</Button>
+          </a>
+        </>
+      ) : order.methods.length ? (
+        order.methods.map((m) => {
+          const Icon = METHOD_ICON[m];
+          return (
+            <div key={m} className="flex flex-col gap-2">
+              <Button
+                className="w-full"
+                loading={start.isPending && start.variables === m && !qr}
+                onClick={() => go(m)}
+              >
+                <Icon className="size-5" aria-hidden />
+                {t(`orderPage.payWith.${m}`, {
+                  amount: formatMoney(order.total, locale()),
+                })}
+              </Button>
+              <Button
+                variant="secondary"
+                className="w-full"
+                loading={start.isPending && start.variables === m && qr}
+                onClick={() => go(m, true)}
+              >
+                <QrCode className="size-5" aria-hidden />
+                {t("orderPage.payQr")}
+              </Button>
+              <p className="text-center text-xs text-muted">
+                {t(`orderPage.payHint.${m}`)}
+              </p>
+            </div>
+          );
+        })
+      ) : (
+        <p className="text-sm text-warning">
+          {t("storefront.noOnlinePayment")}
+        </p>
+      )}
+      <ErrorBanner error={start.error} />
+    </Card>
+  );
+}
+
+/** The checkout as a QR code; the page keeps polling and moves on by itself once the payment is confirmed. */
+function PaymentQr({
+  paymentId,
+  token,
+  method,
+}: {
+  paymentId: string;
+  token: string;
+  method: SalePaymentMethod;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-lg border border-line bg-white p-4">
+      <img
+        src={`/api/v1/public/payments/${paymentId}/qr.svg?t=${encodeURIComponent(token)}`}
+        alt={t("orderPage.qrAlt")}
+        className="size-56"
+      />
+      <p className="text-center text-sm text-muted">
+        {t(`orderPage.qrHint.${method}`)}
+      </p>
+    </div>
+  );
+}
+
+/** Dev only: the customer plays SPI / Stripe and answers paid or refused. */
+export function SalesSandboxPage({
+  paymentId,
+  token,
+}: {
+  paymentId: string;
+  token: string;
+}) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const outcome = useSandboxOutcome(paymentId, token);
+  const answer = (paid: boolean) =>
+    outcome.mutate(paid, {
+      onSuccess: () => void navigate({ to: "/o/$token", params: { token } }),
+    });
+  return (
+    <Card className="mx-auto max-w-md p-8 text-center">
+      <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-warning-soft text-warning">
+        <FlaskConical className="size-6" aria-hidden />
+      </div>
+      <h1 className="font-display text-xl font-semibold">
+        {t("orderPage.sandbox.title")}
+      </h1>
+      <p className="mt-2 text-sm text-muted">{t("orderPage.sandbox.body")}</p>
+      <ErrorBanner error={outcome.error} />
+      <div className="mt-6 flex flex-col gap-2">
+        <Button
+          loading={outcome.isPending && outcome.variables}
+          disabled={outcome.isPending}
+          onClick={() => answer(true)}
+        >
+          {t("orderPage.sandbox.pay")}
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={outcome.isPending}
+          onClick={() => answer(false)}
+        >
+          {t("orderPage.sandbox.refuse")}
+        </Button>
+      </div>
+    </Card>
+  );
+}

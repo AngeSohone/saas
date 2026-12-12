@@ -1,0 +1,348 @@
+import {
+  formatMoney,
+  newUuid,
+  type SalePaymentMethod,
+  type SalesChannel,
+  type Storefront,
+} from "@gnango/api-client";
+import { useNavigate } from "@tanstack/react-router";
+import { ImageOff, Minus, Plus, ShoppingBag } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorBanner,
+  Field,
+  Input,
+  PageLoader,
+  Select,
+} from "@/components/ui";
+import { locale } from "@/i18n";
+import { fieldError } from "@/lib/errors";
+import { usePlaceOrder, useStorefront } from "@/lib/sales-queries";
+import { cn } from "@/lib/utils";
+
+import { PublicNotFound } from "./layout";
+
+/** Where the customer can say they saw the product (the store is for sales recorded by vendors). */
+export const ONLINE_CHANNELS: SalesChannel[] = [
+  "facebook",
+  "instagram",
+  "whatsapp",
+  "tiktok",
+  "web",
+  "other",
+];
+const NEEDS_ACCOUNT: SalesChannel[] = ["facebook", "instagram", "tiktok"];
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface StorefrontSearch {
+  v?: string; // variant
+  c?: string; // campaign
+  ch?: string; // channel
+}
+
+/**
+ * The payment page behind the links posted on social networks: `/p/{shop}/{product}?v=&c=`. The customer
+ * chooses the variant and quantity, says who they are (phone, name, social account) and orders; the order
+ * page then reserves the stock and takes the payment.
+ */
+export function StorefrontPage({
+  shopId,
+  productId,
+  search,
+}: {
+  shopId: string;
+  productId: string;
+  search: StorefrontSearch;
+}) {
+  const page = useStorefront(shopId, productId);
+  if (page.isLoading) return <PageLoader />;
+  if (!page.data) return <PublicNotFound />;
+  return <ProductOrder page={page.data} search={search} />;
+}
+
+function ProductOrder({
+  page,
+  search,
+}: {
+  page: Storefront;
+  search: StorefrontSearch;
+}) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const place = usePlaceOrder(page.shop.id);
+  const [key] = useState(newUuid); // one order per visit, even if "Commander" is pressed twice
+  const [variantId, setVariantId] = useState(
+    page.variants.find((v) => v.variant_id === search.v)?.variant_id ??
+      page.variants.find((v) => v.available)?.variant_id ??
+      page.variants[0]?.variant_id ??
+      "",
+  );
+  const [quantity, setQuantity] = useState(1);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [channel, setChannel] = useState<SalesChannel>(
+    ONLINE_CHANNELS.includes(search.ch as SalesChannel)
+      ? (search.ch as SalesChannel)
+      : search.c
+        ? "facebook"
+        : "web",
+  );
+  const [handle, setHandle] = useState("");
+  const variant = page.variants.find((v) => v.variant_id === variantId);
+  const total = variant?.price
+    ? { ...variant.price, amount: variant.price.amount * quantity }
+    : null;
+  const needsHandle = NEEDS_ACCOUNT.includes(channel);
+  const payable = page.methods.length > 0;
+  const valid =
+    variant?.price &&
+    variant.available &&
+    payable &&
+    name.trim() &&
+    phone.trim().length >= 6 &&
+    (!needsHandle || handle.trim());
+
+  const submit = () =>
+    place.mutate(
+      {
+        key,
+        variant_id: variantId,
+        quantity,
+        name: name.trim(),
+        phone: phone.trim(),
+        channel,
+        social_handle: handle.trim() || null,
+        // a mangled link must not block the order: only a real campaign id is sent
+        campaign_id: search.c && UUID.test(search.c) ? search.c : null,
+      },
+      {
+        onSuccess: (order) =>
+          void navigate({ to: "/o/$token", params: { token: order.token } }),
+      },
+    );
+
+  return (
+    <div className="grid gap-6 md:grid-cols-2">
+      <Gallery images={page.images} alt={page.name} />
+      <div className="flex flex-col gap-5">
+        <div>
+          <p className="text-sm text-muted">{page.shop.name}</p>
+          <h1 className="font-display text-2xl font-semibold">{page.name}</h1>
+          {page.brand && <p className="text-sm text-muted">{page.brand}</p>}
+          <p className="mt-2 text-2xl font-semibold tabular-nums">
+            {variant?.price
+              ? formatMoney(variant.price, locale())
+              : t("storefront.noPrice")}
+          </p>
+          <div className="mt-2">
+            {variant?.available ? (
+              <Badge tone="brand">{t("storefront.inStock")}</Badge>
+            ) : (
+              <Badge tone="danger">{t("storefront.soldOut")}</Badge>
+            )}
+          </div>
+        </div>
+        {page.description && (
+          <p className="whitespace-pre-line text-sm text-ink/80">
+            {page.description}
+          </p>
+        )}
+
+        <Card className="flex flex-col gap-4">
+          {page.variants.length > 1 && (
+            <Field label={t("storefront.variant")}>
+              {(p) => (
+                <Select
+                  {...p}
+                  value={variantId}
+                  onChange={(e) => setVariantId(e.target.value)}
+                >
+                  {page.variants.map((v) => (
+                    <option key={v.variant_id} value={v.variant_id}>
+                      {v.label}
+                      {v.available ? "" : ` (${t("storefront.soldOut")})`}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-medium" id="qty-label">
+              {t("storefront.quantity")}
+            </span>
+            <div
+              className="flex items-center gap-2"
+              role="group"
+              aria-labelledby="qty-label"
+            >
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-label={t("storefront.less")}
+                disabled={quantity <= 1}
+                onClick={() => setQuantity((q) => q - 1)}
+              >
+                <Minus className="size-4" aria-hidden />
+              </Button>
+              <span className="w-8 text-center font-semibold tabular-nums">
+                {quantity}
+              </span>
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-label={t("storefront.more")}
+                disabled={quantity >= page.max_quantity}
+                onClick={() => setQuantity((q) => q + 1)}
+              >
+                <Plus className="size-4" aria-hidden />
+              </Button>
+            </div>
+          </div>
+          <Field label={t("storefront.name")}>
+            {(p) => (
+              <Input
+                {...p}
+                autoComplete="name"
+                maxLength={120}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field
+            label={t("storefront.phone")}
+            hint={t("storefront.phoneHint")}
+            error={fieldError(place.error, "phone")}
+          >
+            {(p) => (
+              <Input
+                {...p}
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                maxLength={30}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field label={t("storefront.channel")}>
+            {(p) => (
+              <Select
+                {...p}
+                value={channel}
+                onChange={(e) => setChannel(e.target.value as SalesChannel)}
+              >
+                {ONLINE_CHANNELS.map((c) => (
+                  <option key={c} value={c}>
+                    {t(`salesChannels.${c}`)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          {["facebook", "instagram", "tiktok", "whatsapp"].includes(
+            channel,
+          ) && (
+            <Field
+              label={t("storefront.account", {
+                network: t(`salesChannels.${channel}`),
+              })}
+              hint={
+                channel === "whatsapp"
+                  ? t("storefront.whatsappHint")
+                  : t("storefront.accountHint")
+              }
+              optional={!needsHandle}
+            >
+              {(p) => (
+                <Input
+                  {...p}
+                  maxLength={200}
+                  placeholder={channel === "whatsapp" ? "" : "@"}
+                  value={handle}
+                  onChange={(e) => setHandle(e.target.value)}
+                />
+              )}
+            </Field>
+          )}
+          <ErrorBanner error={place.error} />
+          {!payable && (
+            <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
+              {t("storefront.noOnlinePayment")}
+            </p>
+          )}
+          <div className="flex items-center justify-between border-t border-line pt-4">
+            <span className="text-sm text-muted">{t("common.total")}</span>
+            <span className="text-xl font-semibold tabular-nums">
+              {formatMoney(total, locale())}
+            </span>
+          </div>
+          <Button
+            className="w-full"
+            loading={place.isPending}
+            disabled={!valid}
+            onClick={submit}
+          >
+            <ShoppingBag className="size-5" aria-hidden />
+            {t("storefront.order")}
+          </Button>
+          <p className="text-xs text-muted">
+            {t("storefront.methods", {
+              methods: page.methods
+                .map((m: SalePaymentMethod) => t(`storefront.methodNames.${m}`))
+                .join(", "),
+            })}
+          </p>
+          <p className="text-xs text-muted">{t("storefront.privacy")}</p>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function Gallery({ images, alt }: { images: string[]; alt: string }) {
+  const { t } = useTranslation();
+  const [n, setN] = useState(0);
+  if (!images.length)
+    return (
+      <div className="flex aspect-square items-center justify-center rounded-2xl bg-canvas text-muted">
+        <ImageOff className="size-10" aria-hidden />
+      </div>
+    );
+  return (
+    <div className="flex flex-col gap-3">
+      <img
+        src={images[n]}
+        alt={alt}
+        className="aspect-square w-full rounded-2xl bg-canvas object-cover"
+      />
+      {images.length > 1 && (
+        <div className="flex gap-2">
+          {images.map((url, i) => (
+            <button
+              key={url}
+              type="button"
+              aria-label={t("photos.alt", { name: alt, n: i + 1 })}
+              aria-current={i === n}
+              onClick={() => setN(i)}
+              className={cn(
+                "size-16 overflow-hidden rounded-lg ring-2",
+                i === n ? "ring-brand" : "ring-transparent",
+              )}
+            >
+              <img src={url} alt="" className="size-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

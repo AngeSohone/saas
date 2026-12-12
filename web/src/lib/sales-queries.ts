@@ -1,0 +1,311 @@
+import {
+  type Customer,
+  ifMatch,
+  type OrderStatus,
+  type PublicOrder,
+  type SalePaymentMethod,
+  type SalePaymentStatus,
+  type SalesChannel,
+  type Socials,
+  unwrap,
+} from "@gnango/api-client";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+
+import { api } from "@/api";
+import { config } from "@/config";
+import { useInvalidate, useKey } from "@/lib/queries";
+
+const PAGE = 10;
+
+// --- the customer book ----------------------------------------------------------------------------------
+export function useCustomers(q: string, cursor?: string) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("customers", "list", q, cursor ?? ""),
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/customers", {
+          params: { query: { q: q || undefined, cursor, limit: PAGE } },
+        }),
+      ),
+  });
+}
+
+export function useCustomer(id: string) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("customers", id),
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/customers/{customer_id}", {
+          params: { path: { customer_id: id } },
+        }),
+      ),
+  });
+}
+
+export interface CustomerInput {
+  name: string;
+  email?: string | null;
+  socials: Socials;
+  notes?: string | null;
+}
+
+export function useCreateCustomer() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (body: CustomerInput & { phone: string }) =>
+      unwrap(api.sales.POST("/api/v1/customers", { body })),
+    onSettled: () => invalidate("customers"),
+  });
+}
+
+export function useUpdateCustomer(customer: Customer | undefined) {
+  const queryClient = useQueryClient();
+  const key = useKey();
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (body: CustomerInput) =>
+      unwrap(
+        api.sales.PATCH("/api/v1/customers/{customer_id}", {
+          params: { path: { customer_id: customer!.id } },
+          headers: ifMatch(customer!.version),
+          body,
+        }),
+      ),
+    onSuccess: (c) => queryClient.setQueryData(key("customers", c.id), c),
+    onSettled: () => invalidate("customers"),
+  });
+}
+
+// --- orders, payments, sales ----------------------------------------------------------------------------
+export interface OrderFilters {
+  status?: OrderStatus;
+  channel?: SalesChannel;
+  customer_id?: string;
+  cursor?: string;
+  limit?: number;
+}
+
+export function useOrders(filters: OrderFilters) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("orders", "list", filters),
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/orders", {
+          params: { query: { limit: PAGE, ...filters } },
+        }),
+      ),
+  });
+}
+
+export function useOrder(id: string) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("orders", id),
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/orders/{order_id}", {
+          params: { path: { order_id: id } },
+        }),
+      ),
+    // an online order changes on its own (stock held, paid, expired): follow it while it is open
+    refetchInterval: (q) =>
+      q.state.data &&
+      ["placed", "awaiting_payment"].includes(q.state.data.status)
+        ? 5000
+        : false,
+  });
+}
+
+export function useCancelOrder() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      unwrap(
+        api.sales.POST("/api/v1/orders/{order_id}/cancel", {
+          params: { path: { order_id: id } },
+          body: { reason: reason || null },
+        }),
+      ),
+    onSettled: () => invalidate("orders", "stock", "payments"),
+  });
+}
+
+export function usePayments(filters: {
+  status?: SalePaymentStatus;
+  cursor?: string;
+}) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("payments", "list", filters),
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/payments", {
+          params: { query: { limit: PAGE, ...filters } },
+        }),
+      ),
+  });
+}
+
+export function useSales(filters: {
+  channel?: SalesChannel;
+  customer_id?: string;
+  cursor?: string;
+}) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("sales", "list", filters),
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/sales", {
+          params: { query: { limit: PAGE, ...filters } },
+        }),
+      ),
+  });
+}
+
+export interface ShopSaleInput {
+  key: string;
+  lines: {
+    variant_id: string;
+    quantity: number;
+    unit_price?: { amount: number; currency: "XOF" | "EUR" | "USD" } | null;
+  }[];
+  phone: string;
+  name: string;
+  method: SalePaymentMethod;
+  channel: SalesChannel;
+  social_handle?: string | null;
+  note?: string | null;
+}
+
+export function useRecordSale() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ key, ...body }: ShopSaleInput) =>
+      unwrap(
+        api.sales.POST("/api/v1/sales", {
+          headers: { "Idempotency-Key": key },
+          body,
+        }),
+      ),
+    onSettled: () =>
+      invalidate("sales", "orders", "payments", "customers", "stock"),
+  });
+}
+
+// --- public pages (no sign-in) --------------------------------------------------------------------------
+export function useStorefront(shopId: string, productId: string) {
+  return useQuery({
+    queryKey: ["public", "storefront", shopId, productId],
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/public/shops/{shop_id}/products/{product_id}", {
+          params: { path: { shop_id: shopId, product_id: productId } },
+        }),
+      ),
+    retry: false,
+  });
+}
+
+export function usePlaceOrder(shopId: string) {
+  return useMutation({
+    mutationFn: ({
+      key,
+      ...body
+    }: {
+      key: string;
+      variant_id: string;
+      quantity: number;
+      phone: string;
+      name: string;
+      channel: SalesChannel;
+      social_handle?: string | null;
+      campaign_id?: string | null;
+    }) =>
+      unwrap(
+        api.sales.POST("/api/v1/public/shops/{shop_id}/orders", {
+          params: { path: { shop_id: shopId } },
+          headers: { "Idempotency-Key": key },
+          body,
+        }),
+      ),
+  });
+}
+
+/** Polls while inventory answers (placed) and while a payment is in progress at the provider. */
+export function usePublicOrder(token: string) {
+  return useQuery({
+    queryKey: ["public", "order", token],
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/public/orders/{token}", {
+          params: { path: { token } },
+        }),
+      ),
+    retry: false,
+    refetchInterval: (q) => pollEvery(q.state.data),
+  });
+}
+
+export function pollEvery(order: PublicOrder | undefined): number | false {
+  if (!order) return false;
+  if (order.status === "placed") return 1000;
+  if (order.status === "awaiting_payment")
+    return order.payment?.status === "pending" ? 2000 : 10000;
+  return false;
+}
+
+export function useStartPayment(token: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (method: SalePaymentMethod) =>
+      unwrap(
+        api.sales.POST("/api/v1/public/orders/{token}/payments", {
+          params: { path: { token } },
+          body: { method },
+        }),
+      ),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: ["public", "order", token] }),
+  });
+}
+
+export function useSandboxOutcome(paymentId: string, token: string) {
+  return useMutation({
+    mutationFn: (paid: boolean) =>
+      unwrap(
+        api.sales.POST("/api/v1/public/payments/{payment_id}/sandbox", {
+          params: { path: { payment_id: paymentId } },
+          body: { token, paid },
+        }),
+      ),
+  });
+}
+
+export function useReceipt(token: string) {
+  return useQuery({
+    queryKey: ["public", "receipt", token],
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/public/receipts/{token}", {
+          params: { path: { token } },
+        }),
+      ),
+    retry: false,
+  });
+}
+
+export const receiptPdfUrl = (token: string) =>
+  `${config.apiBaseUrl}/api/v1/public/receipts/${encodeURIComponent(token)}/pdf`;

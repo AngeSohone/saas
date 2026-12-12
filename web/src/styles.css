@@ -1,0 +1,84 @@
+@import "tailwindcss";
+@import "@gnango/ui-tokens/theme.css";
+@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource/poppins/600.css";
+@import "@fontsource/poppins/700.css";
+
+@layer base {
+  html {
+    font-family: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--color-ink);
+    background: var(--color-canvas);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(27 31 29 / 0.45);
+  }
+}
+
+@layer components {
+  .font-display {
+    font-family: "Poppins", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
+  /* Branded loaders: an orbit in brand green with an ochre head, and a breathing logo. */
+  .gn-orbit {
+    border-radius: 9999px;
+    border: 3px solid var(--color-brand-soft);
+    border-top-color: var(--color-brand);
+    border-right-color: var(--color-accent);
+    animation: gn-spin 0.9s cubic-bezier(0.6, 0.2, 0.4, 0.8) infinite;
+  }
+  .gn-breathe {
+    animation: gn-breathe 1.8s ease-in-out infinite;
+  }
+  .gn-dot {
+    animation: gn-dot 1.2s ease-in-out infinite;
+  }
+  /* notifications slide in softly */
+  .gn-toast {
+    animation: gn-toast-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .gn-enter {
+    animation: gn-fade-in 0.2s ease-out;
+  }
+}
+
+@keyframes gn-toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+@keyframes gn-fade-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+@keyframes gn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes gn-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.92); }
+}
+@keyframes gn-dot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gn-orbit, .gn-breathe, .gn-dot {
+    animation-duration: 3s;
+  }
+  .gn-toast, .gn-enter {
+    animation: none;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

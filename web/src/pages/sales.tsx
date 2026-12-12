@@ -1,0 +1,590 @@
+import {
+  formatMoney,
+  type OrderStatus,
+  type SalePaymentStatus,
+  type SalesChannel,
+} from "@gnango/api-client";
+import { Link } from "@tanstack/react-router";
+import { ExternalLink, Plus, Receipt } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { NewSaleDialog } from "@/components/new-sale";
+import {
+  PAGE_SIZE,
+  Pagination,
+  serverPagination,
+  useCursorPager,
+} from "@/components/pagination";
+import { useToast } from "@/components/toast";
+import {
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  EmptyState,
+  ErrorBanner,
+  PageHeader,
+  Select,
+  Spinner,
+  Table,
+  Td,
+  Th,
+} from "@/components/ui";
+import { locale } from "@/i18n";
+import {
+  useCancelOrder,
+  useOrder,
+  useOrders,
+  usePayments,
+  useSales,
+} from "@/lib/sales-queries";
+import { formatDateTime } from "@/lib/utils";
+import { useShop } from "@/shop";
+
+export const CHANNELS: SalesChannel[] = [
+  "store",
+  "facebook",
+  "instagram",
+  "whatsapp",
+  "tiktok",
+  "web",
+  "other",
+];
+const ORDER_STATUSES: OrderStatus[] = [
+  "placed",
+  "awaiting_payment",
+  "paid",
+  "out_of_stock",
+  "expired",
+  "cancelled",
+];
+export const ORDER_TONE: Record<
+  OrderStatus,
+  "neutral" | "brand" | "warning" | "danger"
+> = {
+  placed: "warning",
+  awaiting_payment: "warning",
+  paid: "brand",
+  out_of_stock: "danger",
+  expired: "neutral",
+  cancelled: "neutral",
+};
+const PAYMENT_TONE: Record<SalePaymentStatus, "brand" | "warning" | "danger"> =
+  {
+    pending: "warning",
+    confirmed: "brand",
+    failed: "danger",
+  };
+
+function ChannelFilter({
+  value,
+  onChange,
+}: {
+  value: SalesChannel | "";
+  onChange: (c: SalesChannel | "") => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Select
+      aria-label={t("newSale.channel")}
+      className="w-56"
+      value={value}
+      onChange={(e) => onChange(e.target.value as SalesChannel | "")}
+    >
+      <option value="">{t("sales.allChannels")}</option>
+      {CHANNELS.map((c) => (
+        <option key={c} value={c}>
+          {t(`salesChannels.${c}`)}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+/** Ventes: every paid order with its receipt; "Nouvelle vente" for sales made in the shop. */
+export function SalesPage() {
+  const { t } = useTranslation();
+  const shop = useShop();
+  const [channel, setChannel] = useState<SalesChannel | "">("");
+  const [selling, setSelling] = useState(false);
+  const pager = useCursorPager(channel);
+  const sales = useSales({
+    channel: channel || undefined,
+    cursor: pager.cursor,
+  });
+
+  return (
+    <>
+      <PageHeader
+        title={t("sales.title")}
+        subtitle={t("sales.subtitle")}
+        actions={
+          shop.can("sales.sale.create") && (
+            <Button onClick={() => setSelling(true)}>
+              <Plus className="size-4" aria-hidden />
+              {t("newSale.title")}
+            </Button>
+          )
+        }
+      />
+      <div className="mb-4">
+        <ChannelFilter value={channel} onChange={setChannel} />
+      </div>
+      <ErrorBanner error={sales.error} onRetry={() => void sales.refetch()} />
+      {sales.isLoading ? (
+        <Spinner />
+      ) : !sales.data?.items.length && pager.page === 1 ? (
+        <EmptyState>{t("sales.empty")}</EmptyState>
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th>{t("sales.receipt")}</Th>
+              <Th>{t("sales.customer")}</Th>
+              <Th className="hidden md:table-cell">{t("newSale.channel")}</Th>
+              <Th className="hidden lg:table-cell">{t("newSale.method")}</Th>
+              <Th className="text-right">{t("common.total")}</Th>
+              <Th className="hidden md:table-cell">{t("sales.date")}</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {(sales.data?.items ?? []).map((s) => (
+              <tr key={s.id} className="hover:bg-canvas">
+                <Td>
+                  <Link
+                    to="/r/$token"
+                    params={{ token: s.receipt_token }}
+                    target="_blank"
+                    className="inline-flex items-center gap-1 font-medium text-brand-dark hover:underline"
+                  >
+                    {s.receipt_number}
+                    <ExternalLink className="size-3" aria-hidden />
+                  </Link>
+                  <Link
+                    to="/orders/$orderId"
+                    params={{ orderId: s.order_id }}
+                    className="block text-xs text-muted hover:underline"
+                  >
+                    {s.order_number}
+                  </Link>
+                </Td>
+                <Td>
+                  <Link
+                    to="/customers/$customerId"
+                    params={{ customerId: s.buyer.customer_id }}
+                    className="hover:underline"
+                  >
+                    {s.buyer.name}
+                  </Link>
+                  <span className="block text-xs text-muted">
+                    {s.buyer.phone}
+                  </span>
+                </Td>
+                <Td className="hidden md:table-cell">
+                  {t(`salesChannels.${s.channel}`)}
+                  {s.buyer.social_handle && s.channel !== "store" && (
+                    <span className="block text-xs text-muted">
+                      {s.buyer.social_handle}
+                    </span>
+                  )}
+                </Td>
+                <Td className="hidden lg:table-cell">
+                  {t(`salePaymentMethods.${s.payment_method}`)}
+                </Td>
+                <Td className="text-right font-medium tabular-nums">
+                  {formatMoney(s.total, locale())}
+                </Td>
+                <Td className="hidden md:table-cell">
+                  {formatDateTime(s.paid_at, locale())}
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+      <Pagination
+        {...serverPagination(pager, sales.data, sales.isPlaceholderData)}
+      />
+      {selling && <NewSaleDialog onClose={() => setSelling(false)} />}
+    </>
+  );
+}
+
+/** Commandes: online orders (payment page) and shop sales, with where they came from and who ordered. */
+export function OrdersPage() {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState<OrderStatus | "">("");
+  const [channel, setChannel] = useState<SalesChannel | "">("");
+  const pager = useCursorPager([status, channel]);
+  const orders = useOrders({
+    status: status || undefined,
+    channel: channel || undefined,
+    cursor: pager.cursor,
+    limit: PAGE_SIZE,
+  });
+
+  return (
+    <>
+      <PageHeader title={t("orders.title")} subtitle={t("orders.subtitle")} />
+      <div className="mb-4 flex flex-wrap gap-3">
+        <Select
+          aria-label={t("common.status")}
+          className="w-56"
+          value={status}
+          onChange={(e) => setStatus(e.target.value as OrderStatus | "")}
+        >
+          <option value="">{t("common.all")}</option>
+          {ORDER_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {t(`orders.status.${s}`)}
+            </option>
+          ))}
+        </Select>
+        <ChannelFilter value={channel} onChange={setChannel} />
+      </div>
+      <ErrorBanner error={orders.error} onRetry={() => void orders.refetch()} />
+      {orders.isLoading ? (
+        <Spinner />
+      ) : !orders.data?.items.length && pager.page === 1 ? (
+        <EmptyState>{t("orders.empty")}</EmptyState>
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th>{t("orders.number")}</Th>
+              <Th>{t("sales.customer")}</Th>
+              <Th className="hidden md:table-cell">{t("newSale.channel")}</Th>
+              <Th>{t("common.status")}</Th>
+              <Th className="text-right">{t("common.total")}</Th>
+              <Th className="hidden lg:table-cell">{t("sales.date")}</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {(orders.data?.items ?? []).map((o) => (
+              <tr key={o.id} className="hover:bg-canvas">
+                <Td>
+                  <Link
+                    to="/orders/$orderId"
+                    params={{ orderId: o.id }}
+                    className="font-medium text-brand-dark hover:underline"
+                  >
+                    {o.number}
+                  </Link>
+                </Td>
+                <Td>
+                  {o.buyer.name}
+                  <span className="block text-xs text-muted">
+                    {o.buyer.phone}
+                  </span>
+                </Td>
+                <Td className="hidden md:table-cell">
+                  {t(`salesChannels.${o.channel}`)}
+                </Td>
+                <Td>
+                  <Badge tone={ORDER_TONE[o.status]}>
+                    {t(`orders.status.${o.status}`)}
+                  </Badge>
+                </Td>
+                <Td className="text-right tabular-nums">
+                  {formatMoney(o.total, locale())}
+                </Td>
+                <Td className="hidden lg:table-cell">
+                  {formatDateTime(o.created_at, locale())}
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+      <Pagination
+        {...serverPagination(pager, orders.data, orders.isPlaceholderData)}
+      />
+    </>
+  );
+}
+
+export function OrderDetailPage({ orderId }: { orderId: string }) {
+  const { t } = useTranslation();
+  const shop = useShop();
+  const toast = useToast();
+  const order = useOrder(orderId);
+  const cancel = useCancelOrder();
+  if (order.isLoading) return <Spinner />;
+  if (!order.data)
+    return (
+      <ErrorBanner error={order.error} onRetry={() => void order.refetch()} />
+    );
+  const o = order.data;
+  const open = o.status === "placed" || o.status === "awaiting_payment";
+  const pending = o.payments.some((p) => p.status === "pending");
+
+  return (
+    <>
+      <PageHeader
+        title={t("orders.one", { number: o.number })}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-2">
+            <Badge tone={ORDER_TONE[o.status]}>
+              {t(`orders.status.${o.status}`)}
+            </Badge>
+            <span>{formatDateTime(o.created_at, locale())}</span>
+            {o.status === "awaiting_payment" && o.expires_at && (
+              <span>
+                ·{" "}
+                {t("orders.until", {
+                  time: formatDateTime(o.expires_at, locale()),
+                })}
+              </span>
+            )}
+          </span>
+        }
+        actions={
+          <>
+            {o.sale && (
+              <Link
+                to="/r/$token"
+                params={{ token: o.sale.receipt_token }}
+                target="_blank"
+              >
+                <Button variant="secondary">
+                  <Receipt className="size-4" aria-hidden />
+                  {t("orders.receipt", { number: o.sale.receipt_number })}
+                </Button>
+              </Link>
+            )}
+            {open && shop.can("sales.orders.manage") && (
+              <Button
+                variant="ghost"
+                disabled={pending}
+                title={pending ? t("orders.paymentInProgress") : undefined}
+                loading={cancel.isPending}
+                onClick={() =>
+                  confirm(t("orders.cancelConfirm")) &&
+                  cancel.mutate(
+                    { id: o.id },
+                    { onSuccess: () => toast(t("orders.cancelled")) },
+                  )
+                }
+              >
+                {t("orders.cancel")}
+              </Button>
+            )}
+          </>
+        }
+      />
+      <ErrorBanner error={cancel.error} />
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+        <div className="flex flex-col gap-6">
+          <Table>
+            <thead>
+              <tr>
+                <Th>{t("products.variant")}</Th>
+                <Th className="text-right">{t("receipt.qty")}</Th>
+                <Th className="text-right">{t("orders.unitPrice")}</Th>
+                <Th className="text-right">{t("common.total")}</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {o.lines.map((l) => (
+                <tr key={l.variant_id}>
+                  <Td>
+                    {l.product_id ? (
+                      <Link
+                        to="/products/$productId"
+                        params={{ productId: l.product_id }}
+                        className="hover:underline"
+                      >
+                        {l.label}
+                      </Link>
+                    ) : (
+                      l.label
+                    )}
+                  </Td>
+                  <Td className="text-right tabular-nums">{l.quantity}</Td>
+                  <Td className="text-right tabular-nums">
+                    {formatMoney(l.unit_price, locale())}
+                  </Td>
+                  <Td className="text-right tabular-nums">
+                    {formatMoney(l.total, locale())}
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+          <Card>
+            <CardTitle>{t("payments.title")}</CardTitle>
+            {o.payments.length === 0 ? (
+              <p className="text-sm text-muted">{t("orders.noPayment")}</p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-line text-sm">
+                {o.payments.map((p) => (
+                  <li key={p.id} className="flex justify-between gap-3 py-2">
+                    <span>
+                      {t(`salePaymentMethods.${p.method}`)}
+                      <span className="block text-xs text-muted">
+                        {formatDateTime(
+                          p.confirmed_at ?? p.created_at,
+                          locale(),
+                        )}
+                        {p.failure_reason ? ` · ${p.failure_reason}` : ""}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <span className="tabular-nums">
+                        {formatMoney(p.amount, locale())}
+                      </span>
+                      <Badge tone={PAYMENT_TONE[p.status]}>
+                        {t(`payments.status.${p.status}`)}
+                      </Badge>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+        <Card>
+          <dl className="flex flex-col gap-3 text-sm">
+            <div>
+              <dt className="text-muted">{t("sales.customer")}</dt>
+              <dd className="font-medium">
+                <Link
+                  to="/customers/$customerId"
+                  params={{ customerId: o.buyer.customer_id }}
+                  className="text-brand-dark hover:underline"
+                >
+                  {o.buyer.name}
+                </Link>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">{t("receipt.phone")}</dt>
+              <dd className="font-medium tabular-nums">
+                <a href={`tel:${o.buyer.phone}`} className="hover:underline">
+                  {o.buyer.phone}
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">{t("newSale.channel")}</dt>
+              <dd className="font-medium">
+                {t(`salesChannels.${o.channel}`)}
+                {o.buyer.social_handle && o.channel !== "store" && (
+                  <span className="block font-normal text-muted">
+                    {o.buyer.social_handle}
+                  </span>
+                )}
+              </dd>
+            </div>
+            {o.campaign_id && (
+              <div>
+                <dt className="text-muted">{t("orders.campaign")}</dt>
+                <dd className="font-medium">{t("orders.fromPost")}</dd>
+              </div>
+            )}
+            {o.note && (
+              <div>
+                <dt className="text-muted">{t("stock.note")}</dt>
+                <dd>{o.note}</dd>
+              </div>
+            )}
+            {o.status === "out_of_stock" && (
+              <p className="rounded-md bg-danger-soft px-3 py-2 text-danger">
+                {t("orders.outOfStockNote")}
+              </p>
+            )}
+            <div className="flex justify-between border-t border-line pt-3 text-base font-semibold">
+              <dt>{t("common.total")}</dt>
+              <dd className="tabular-nums">{formatMoney(o.total, locale())}</dd>
+            </div>
+          </dl>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+/** Paiements: every payment attempt (online, cash, mobile money) and its result. */
+export function PaymentsPage() {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState<SalePaymentStatus | "">("");
+  const pager = useCursorPager(status);
+  const payments = usePayments({
+    status: status || undefined,
+    cursor: pager.cursor,
+  });
+
+  return (
+    <>
+      <PageHeader
+        title={t("payments.title")}
+        subtitle={t("payments.subtitle")}
+      />
+      <Select
+        aria-label={t("common.status")}
+        className="mb-4 w-56"
+        value={status}
+        onChange={(e) => setStatus(e.target.value as SalePaymentStatus | "")}
+      >
+        <option value="">{t("common.all")}</option>
+        {(["confirmed", "pending", "failed"] as const).map((s) => (
+          <option key={s} value={s}>
+            {t(`payments.status.${s}`)}
+          </option>
+        ))}
+      </Select>
+      <ErrorBanner
+        error={payments.error}
+        onRetry={() => void payments.refetch()}
+      />
+      {payments.isLoading ? (
+        <Spinner />
+      ) : !payments.data?.items.length && pager.page === 1 ? (
+        <EmptyState>{t("payments.empty")}</EmptyState>
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th>{t("sales.date")}</Th>
+              <Th>{t("newSale.method")}</Th>
+              <Th>{t("common.status")}</Th>
+              <Th className="text-right">{t("payments.amount")}</Th>
+              <Th className="hidden md:table-cell">{t("orders.number")}</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {(payments.data?.items ?? []).map((p) => (
+              <tr key={p.id}>
+                <Td>
+                  {formatDateTime(p.confirmed_at ?? p.created_at, locale())}
+                </Td>
+                <Td>{t(`salePaymentMethods.${p.method}`)}</Td>
+                <Td>
+                  <Badge tone={PAYMENT_TONE[p.status]}>
+                    {t(`payments.status.${p.status}`)}
+                  </Badge>
+                </Td>
+                <Td className="text-right tabular-nums">
+                  {formatMoney(p.amount, locale())}
+                </Td>
+                <Td className="hidden md:table-cell">
+                  <Link
+                    to="/orders/$orderId"
+                    params={{ orderId: p.order_id }}
+                    className="text-brand-dark hover:underline"
+                  >
+                    {t("payments.seeOrder")}
+                  </Link>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+      <Pagination
+        {...serverPagination(pager, payments.data, payments.isPlaceholderData)}
+      />
+    </>
+  );
+}

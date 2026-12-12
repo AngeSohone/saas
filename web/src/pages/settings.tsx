@@ -1,0 +1,154 @@
+import { allowedCurrencies, type Currency } from "@gnango/api-client";
+import { type FormEvent, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { OwnSocialAccountsCard } from "@/components/own-social";
+import { PayoutCard, SubscriptionCard } from "@/components/plan";
+import { useToast } from "@/components/toast";
+import {
+  Button,
+  Card,
+  ErrorBanner,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  Spinner,
+} from "@/components/ui";
+import { fieldError } from "@/lib/errors";
+import { useShopProfile, useUpdateShop } from "@/lib/queries";
+import type { Shop } from "@gnango/api-client";
+
+export function SettingsPage() {
+  const shop = useShopProfile();
+  const { t } = useTranslation();
+  if (shop.isLoading) return <Spinner />;
+  if (!shop.data)
+    return (
+      <ErrorBanner error={shop.error} onRetry={() => void shop.refetch()} />
+    );
+  return (
+    <>
+      <PageHeader title={t("settings.title")} />
+      <SubscriptionCard />
+      <PayoutCard />
+      <OwnSocialAccountsCard />
+      <ShopForm key={shop.data.version} shop={shop.data} />
+    </>
+  );
+}
+
+function ShopForm({ shop }: { shop: Shop }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const update = useUpdateShop();
+  const [name, setName] = useState(shop.name);
+  const [currency, setCurrency] = useState<Currency>(shop.currency);
+  const [taxRate, setTaxRate] = useState(shop.tax_rate);
+  const [returnWindow, setReturnWindow] = useState(
+    String(shop.return_window_days),
+  );
+  const currencies = allowedCurrencies(shop.market);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    await update.mutateAsync({
+      version: shop.version,
+      body: {
+        name: name.trim(),
+        currency,
+        tax_rate: taxRate,
+        return_window_days: Number(returnWindow),
+      },
+    });
+    toast(t("settings.saved"));
+  }
+
+  return (
+    <Card className="max-w-xl">
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => void submit(e).catch(() => undefined)}
+      >
+        <ErrorBanner error={update.error} />
+        <Field
+          label={t("settings.name")}
+          error={fieldError(update.error, "name")}
+        >
+          {(p) => (
+            <Input
+              {...p}
+              required
+              maxLength={120}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field label={t("settings.country")}>
+          {(p) => <Input {...p} readOnly disabled value={shop.country} />}
+        </Field>
+        <Field
+          label={t("settings.currency")}
+          hint={
+            currencies.length === 1 ? t("onboarding.currencyFixed") : undefined
+          }
+        >
+          {(p) => (
+            <Select
+              {...p}
+              disabled={currencies.length === 1}
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as Currency)}
+            >
+              {currencies.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label={t("settings.taxRate")}
+            error={fieldError(update.error, "tax_rate")}
+          >
+            {(p) => (
+              <Input
+                {...p}
+                inputMode="decimal"
+                value={taxRate}
+                onChange={(e) => setTaxRate(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field
+            label={t("settings.returnWindow")}
+            error={fieldError(update.error, "return_window_days")}
+          >
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={0}
+                max={365}
+                value={returnWindow}
+                onChange={(e) => setReturnWindow(e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
+        <div className="flex justify-end">
+          <Button
+            type="submit"
+            loading={update.isPending}
+            disabled={!name.trim()}
+          >
+            {t("common.save")}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
