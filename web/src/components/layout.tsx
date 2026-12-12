@@ -11,6 +11,7 @@ import {
   Wallet,
   FolderTree,
   Home,
+  Rocket,
   LogOut,
   Menu,
   Package,
@@ -126,6 +127,7 @@ export function AppShell() {
 
   const items: (NavItem | NavGroup)[] = [
     { to: "/", label: t("nav.dashboard"), icon: Home },
+    { to: "/getting-started", label: t("nav.gettingStarted"), icon: Rocket },
     {
       id: "stock",
       label: t("nav.stock"),

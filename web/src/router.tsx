@@ -17,6 +17,7 @@ import { InvitationPage } from "@/pages/invitation";
 import { LoginPage } from "@/pages/login";
 import { OnboardingPage } from "@/pages/onboarding";
 import { ProductDetailPage } from "@/pages/product-detail";
+import { GettingStartedPage } from "@/pages/getting-started";
 import { ImportPage } from "@/pages/import";
 import { ProductFormPage } from "@/pages/product-form";
 import { ProductsPage } from "@/pages/products";
@@ -267,6 +268,7 @@ const routeTree = root.addChildren([
   salesSandboxRoute,
   receiptRoute,
   route("/", DashboardPage),
+  route("/getting-started", GettingStartedPage),
   route("/products", ProductsPage),
   route("/products/new", () => <ProductFormPage />),
   route("/products/import", ImportPage),
