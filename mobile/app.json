@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "Gnango",
+    "slug": "gnango",
+    "scheme": "gnango",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "app.gnango.mobile",
+      "supportsTablet": true,
+      "icon": "./assets/icon.png"
+    },
+    "android": {
+      "package": "app.gnango.mobile"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Gnango utilise la caméra pour scanner les codes-barres et QR codes des articles.",
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-secure-store",
+      "expo-localization"
+    ],
+    "icon": "./assets/icon.png"
+  }
+}
