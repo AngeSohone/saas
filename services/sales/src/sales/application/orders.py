@@ -26,7 +26,9 @@ from sales.domain.model import (
     SOCIAL_CHANNELS,
     Buyer,
     Channel,
+    ConsentSource,
     Customer,
+    DeliveryAddress,
     InvalidOrderState,
     Order,
     OrderLine,
@@ -102,6 +104,13 @@ def _learn_payer(uow: SalesUnitOfWork, order: Order, payer: PayerInfo) -> None:
     holder = uow.customers.by_email(payer.email) if payer.email else None
     if customer.learn_payer(payer, email_taken=holder is not None and holder.id != customer.id):
         uow.customers.save(customer)
+
+
+def _subtotal(lines: list[OrderLine], shop: ShopProfile) -> Money:
+    total = Money.zero(shop.currency)  # type: ignore[arg-type]  # _shop checked it
+    for line in lines:
+        total = total + line.total
+    return total
 
 
 def _complete(uow: SalesUnitOfWork, order: Order, payment: Payment, now: datetime) -> Sale:
@@ -216,6 +225,8 @@ class PlaceOrder:
         channel: Channel,
         social_handle: str | None = None,
         campaign_id: UUID | None = None,
+        whatsapp_consent: bool = False,
+        delivery: DeliveryAddress,
     ) -> Order:
         if channel is Channel.STORE:
             raise DomainError("online orders come from a channel, not the shop", code="INVALID_CHANNEL")
@@ -234,6 +245,10 @@ class PlaceOrder:
             customer = customer_for(
                 uow, shop, phone=phone, name=name, channel=channel, handle=handle, now=now
             )
+            if whatsapp_consent and customer.agree_whatsapp(ConsentSource.CHECKOUT, now):
+                uow.customers.save(customer)  # ticked on the payment page: their own act
+            if customer.learn_payer(PayerInfo(city=delivery.city, country=delivery.country)):
+                uow.customers.save(customer)  # the delivery city fills the customer's, if unknown
             order = Order.place(
                 shop_id=shop_id,
                 number=order_number(uow.counters.next(shop_id, "order")),
@@ -243,6 +258,8 @@ class PlaceOrder:
                 currency=shop.currency,  # type: ignore[arg-type]  # _shop checked it
                 now=now,
                 campaign_id=campaign_id,
+                delivery=delivery,
+                delivery_fee=shop.delivery_fee_for(line.total),
             )
             uow.orders.add(order)
             uow.commit()
@@ -510,6 +527,7 @@ class StartShopCheckout:
         channel: Channel = Channel.STORE,
         social_handle: str | None = None,
         note: str | None = None,
+        delivery: DeliveryAddress | None = None,
     ) -> Order:
         actor.require(Permission.SALE_CREATE)
         now = self.clock.now()
@@ -535,6 +553,8 @@ class StartShopCheckout:
                 now=now,
                 created_by=actor.user_id,
                 note=note,
+                delivery=delivery,
+                delivery_fee=shop.delivery_fee_for(_subtotal(order_lines, shop)) if delivery else None,
             )
             uow.orders.add(order)
             uow.commit()

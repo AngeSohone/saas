@@ -11,7 +11,7 @@ from gnango_web.errors import UpstreamError
 from sales.application import orders as od
 from sales.application import projections as pj
 from sales.application.spi_events import HandleSpiNotification
-from sales.domain.model import Channel, OrderStatus, PaymentMethod, PaymentStatus
+from sales.domain.model import Channel, DeliveryAddress, OrderStatus, PaymentMethod, PaymentStatus
 from sales.infrastructure.memory import InMemorySalesUow
 from sales.infrastructure.spi import (
     SpiGateway,
@@ -23,6 +23,7 @@ from sales.infrastructure.spi import (
 from sales.infrastructure.stripe import RoutingGateway
 
 SHOP, PRODUCT, VARIANT = new_id(), new_id(), new_id()
+ADDRESS = DeliveryAddress.of(line="Rue 10, Médina", city="Dakar", country="SN")
 MERCHANT = "SN-MERCH-0042"
 NOW = datetime(2026, 12, 12, 9, tzinfo=UTC)
 CLOCK = FixedClock(NOW)
@@ -118,7 +119,7 @@ def pay(uow, api):
     gw = spi_gateway(api)
     order = od.PlaceOrder(uow, gw, CLOCK)(
         SHOP, variant_id=VARIANT, quantity=2, phone="+221771234567", name="Awa",
-        channel=Channel.WHATSAPP, social_handle=None, campaign_id=None,
+        channel=Channel.WHATSAPP, social_handle=None, campaign_id=None, delivery=ADDRESS,
     )  # fmt: skip
     pj.OnReservation(uow)(
         event(

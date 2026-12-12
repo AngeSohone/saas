@@ -62,6 +62,8 @@ def client(tokens, uow):
             payments_sandbox=True,
             spi_webhook_secret="spi-secret",
             stripe_webhook_secret="whsec_test",
+            whatsapp_app_secret="wa-secret",
+            whatsapp_verify_token="wa-verify",
         ),
         uow_factory=uow,
         token_verifier=tokens.verifier(),
@@ -89,9 +91,15 @@ def test_a_customer_buys_from_a_social_post_and_gets_a_receipt(client, uow, owne
     assert page.json()["variants"][0]["available"] is False  # no stock event yet: a hint only
 
     body = {"variant_id": str(VARIANT), "quantity": 2, "phone": "77 123 45 67", "name": "Fatou",
-            "channel": "instagram", "social_handle": "@fatou.sn"}  # fmt: skip
+            "channel": "instagram", "social_handle": "@fatou.sn",
+            "delivery": {"line": "Rue 10, Médina", "city": "Dakar", "country": "sn",
+                         "landmark": "près du marché"}}  # fmt: skip
     url = f"/api/v1/public/shops/{SHOP}/orders"
     assert client.post(url, json=body).status_code == 428  # Idempotency-Key required
+    no_address = {k: v for k, v in body.items() if k != "delivery"}
+    assert client.post(url, json=no_address, headers={"Idempotency-Key": "na"}).status_code == 422
+    short = body | {"delivery": {"line": "x", "city": "Dakar"}}
+    assert client.post(url, json=short, headers={"Idempotency-Key": "sh"}).status_code == 422
     key = {"Idempotency-Key": "k1"}
     placed = client.post(url, json=body, headers=key)
     assert placed.status_code == 201, placed.text
@@ -138,6 +146,12 @@ def test_a_customer_buys_from_a_social_post_and_gets_a_receipt(client, uow, owne
         "social_handle": "fatou.sn",
     }  # fmt: skip
     assert detail["sale"]["receipt_number"] == "2026-000001" and detail["payments"][0]["method"] == "spi"
+    assert detail["delivery"] == {
+        "line": "Rue 10, Médina", "city": "Dakar", "country": "SN", "landmark": "près du marché",
+    }  # fmt: skip
+    assert status["delivery"]["city"] == "Dakar"  # the customer sees where it goes
+    [fatou] = client.get("/api/v1/customers?q=771234567", headers=owner).json()["items"]
+    assert (fatou["city"], fatou["country"]) == ("Dakar", "SN")  # the delivery city fills the book
     [customer] = client.get("/api/v1/customers?q=771234567", headers=owner).json()["items"]
     assert customer["socials"]["instagram"] == "fatou.sn" and customer["orders_count"] == 1
     assert (
@@ -333,3 +347,140 @@ def test_each_shop_has_its_own_customers_and_admins_see_them_all(client, uow, to
     detail = client.get(f"/api/v1/admin/customers/{first['id']}", headers=admin).json()
     assert [(c["shop_name"], c["name"]) for c in detail["other_shops"]] == [("Chez Paul", "Fatou D.")]
     assert client.get(f"/api/v1/admin/customers/{first['id']}", headers=owner).status_code == 403
+
+
+def _wa_post(client, body):
+    import hashlib
+    import hmac
+    import json
+
+    raw = json.dumps(body).encode()
+    sig = "sha256=" + hmac.new(b"wa-secret", raw, hashlib.sha256).hexdigest()
+    return client.post("/api/v1/public/webhooks/whatsapp", content=raw, headers={"x-hub-signature-256": sig})
+
+
+def _wa_button(phone, answer, customer_id):
+    message = {"from": phone.lstrip("+"), "type": "button", "button": {"payload": f"{answer}:{customer_id}"}}
+    return {"entry": [{"changes": [{"value": {"messages": [message]}}]}]}
+
+
+def _wa_text(phone, text):
+    message = {"from": phone.lstrip("+"), "type": "text", "text": {"body": text}}
+    return {"entry": [{"changes": [{"value": {"messages": [message]}}]}]}
+
+
+def test_whatsapp_consent_is_asked_with_a_template_and_settled_by_the_customers_answer(client, owner, vendor):
+    made = client.post(
+        "/api/v1/customers", json={"phone": "77 123 45 67", "name": "Fatou"}, headers=owner
+    ).json()
+    assert made["whatsapp_consent"] == "unknown"
+    cid, url = made["id"], "/api/v1/customers/{}/whatsapp-consent"
+
+    asked = client.post(url.format(cid) + "/request", headers=vendor)
+    assert asked.status_code == 200 and asked.json()["whatsapp_consent"] == "requested"
+    [sent] = client.app.state.messenger.sent
+    assert (
+        sent["phone"] == "+221771234567" and sent["shop_name"] == "Boutique Awa" and sent["language"] == "fr"
+    )
+
+    # only the customer's own number can answer their request
+    assert _wa_post(client, _wa_button("+221700000000", "OPTIN_YES", cid)).json()["applied"] == 0
+    assert _wa_post(client, _wa_button("+221771234567", "OPTIN_YES", cid)).json()["applied"] == 1
+    granted = client.get(f"/api/v1/customers/{cid}", headers=owner).json()
+    assert granted["whatsapp_consent"] == "granted" and granted["whatsapp_consent_source"] == "reply"
+    assert client.post(url.format(cid) + "/request", headers=owner).status_code == 422  # already answered
+
+    # STOP, in plain text, at any time: everywhere that number is a customer
+    assert _wa_post(client, _wa_text("+221771234567", "STOP")).json()["applied"] == 1
+    assert client.get(f"/api/v1/customers/{cid}", headers=owner).json()["whatsapp_consent"] == "withdrawn"
+    # a shop cannot bring back someone who stopped: only their own act can
+    again = client.put(url.format(cid), json={"granted": True}, headers=owner)
+    assert again.status_code == 422 and again.json()["code"] == "CONSENT_REFUSED"
+
+
+def test_a_no_is_kept_and_an_unsolicited_yes_is_not_consent(client, owner):
+    one = client.post(
+        "/api/v1/customers", json={"phone": "77 123 45 67", "name": "Fatou"}, headers=owner
+    ).json()
+    # nobody asked: a "yes" button payload alone settles nothing
+    assert _wa_post(client, _wa_button("+221771234567", "OPTIN_YES", one["id"])).json()["applied"] == 0
+    client.post(f"/api/v1/customers/{one['id']}/whatsapp-consent/request", headers=owner)
+    _wa_post(client, _wa_button("+221771234567", "OPTIN_NO", one["id"]))
+    declined = client.get(f"/api/v1/customers/{one['id']}", headers=owner).json()
+    assert declined["whatsapp_consent"] == "declined"
+    assert (
+        client.post(f"/api/v1/customers/{one['id']}/whatsapp-consent/request", headers=owner).status_code
+        == 422
+    )
+
+
+def test_the_shop_records_consent_given_in_person_and_the_payment_page_checkbox_counts(client, uow, owner):
+    one = client.post(
+        "/api/v1/customers", json={"phone": "77 123 45 67", "name": "Fatou"}, headers=owner
+    ).json()
+    done = client.put(
+        f"/api/v1/customers/{one['id']}/whatsapp-consent", json={"granted": True}, headers=owner
+    )
+    assert done.json()["whatsapp_consent"] == "granted" and done.json()["whatsapp_consent_source"] == "shop"
+
+    body = {"variant_id": str(VARIANT), "quantity": 1, "phone": "78 765 43 21", "name": "Awa",
+            "channel": "instagram", "social_handle": "@awa", "whatsapp_consent": True,
+            "delivery": {"line": "Cité Keur Gorgui", "city": "Dakar"}}  # fmt: skip
+    client.post(f"/api/v1/public/shops/{SHOP}/orders", json=body, headers={"Idempotency-Key": "w1"})
+    [other] = client.get("/api/v1/customers?q=787654321", headers=owner).json()["items"]
+    assert other["whatsapp_consent"] == "granted" and other["whatsapp_consent_source"] == "checkout"
+
+
+def test_the_whatsapp_webhook_is_signed_and_the_handshake_needs_the_verify_token(client):
+    url = "/api/v1/public/webhooks/whatsapp"
+    assert client.post(url, content=b"{}").status_code == 400
+    assert client.post(url, content=b"{}", headers={"x-hub-signature-256": "sha256=00"}).status_code == 400
+    good = client.get(
+        url, params={"hub.mode": "subscribe", "hub.verify_token": "wa-verify", "hub.challenge": "42"}
+    )
+    assert good.status_code == 200 and good.text == "42"
+    bad = client.get(url, params={"hub.mode": "subscribe", "hub.verify_token": "nope", "hub.challenge": "42"})
+    assert bad.status_code == 404
+
+
+def test_the_delivery_fee_is_added_by_the_server_and_free_above_the_shops_threshold(
+    client, uow, owner, vendor
+):
+    OnShopChanged(uow)(
+        ev("account.shop.updated.v1", {"delivery_fee": 1500, "free_delivery_from": 40000})
+    )  # set by the owner in the shop settings
+    page = client.get(f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}").json()
+    assert page["delivery_fee"]["amount"] == 1500 and page["free_delivery_from"]["amount"] == 40000
+
+    address = {"line": "Rue 10, Médina", "city": "Dakar"}
+    body = {"variant_id": str(VARIANT), "quantity": 1, "phone": "77 123 45 67", "name": "Fatou",
+            "channel": "instagram", "social_handle": "@fatou.sn", "delivery": address}  # fmt: skip
+    url = f"/api/v1/public/shops/{SHOP}/orders"
+    small = client.post(url, json=body, headers={"Idempotency-Key": "d1"}).json()
+    assert small["total"]["amount"] == 15000 + 1500 and small["delivery_fee"]["amount"] == 1500
+
+    big = client.post(url, json=body | {"quantity": 3}, headers={"Idempotency-Key": "d2"}).json()
+    assert big["total"]["amount"] == 45000 and big["delivery_fee"] is None  # free from 40 000
+
+    # the fee is paid with the order: the payment, the sale and the receipt carry it
+    order_id = client.get("/api/v1/orders", headers=owner).json()["items"][-1]["id"]
+    _held(uow, order_id)
+    pay = client.post(f"/api/v1/public/orders/{small['token']}/payments", json={"method": "spi"}).json()
+    assert pay["amount"]["amount"] == 16500
+    client.post(f"/api/v1/public/payments/{pay['id']}/sandbox", json={"token": small["token"], "paid": True})
+    detail = client.get(f"/api/v1/orders/{order_id}", headers=owner).json()
+    assert detail["subtotal"]["amount"] == 15000 and detail["sale"]["delivery_fee"]["amount"] == 1500
+    assert detail["sale"]["total"]["amount"] == 16500
+
+    # a vendor's online sale is charged delivery only when it is delivered
+    line = {"lines": [{"variant_id": str(VARIANT), "quantity": 1}], "phone": "78 765 43 21", "name": "Awa"}
+    pick_up = client.post(
+        "/api/v1/sales/checkout", json=line, headers=vendor | {"Idempotency-Key": "v1"}
+    ).json()
+    assert pick_up["delivery_fee"] is None and pick_up["total"]["amount"] == 15000
+    delivered = client.post(
+        "/api/v1/sales/checkout",
+        json=line | {"delivery": address},
+        headers=vendor | {"Idempotency-Key": "v2"},
+    ).json()
+    assert delivered["delivery_fee"]["amount"] == 1500 and delivered["total"]["amount"] == 16500

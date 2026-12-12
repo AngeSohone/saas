@@ -101,6 +101,11 @@ class PdfReceipts:
             doc.cell(width * 0.1, 6, str(line.quantity), align="R")
             doc.cell(width * 0.19, 6, latin1(money(line.unit_price)), align="R")
             doc.cell(width * 0.19, 6, latin1(money(line.total)), align="R", new_x="LMARGIN", new_y="NEXT")
+        if sale.delivery_fee:
+            doc.cell(width * 0.81, 6, "Livraison")
+            doc.cell(
+                width * 0.19, 6, latin1(money(sale.delivery_fee)), align="R", new_x="LMARGIN", new_y="NEXT"
+            )
         doc.ln(1)
         doc.line(doc.l_margin, doc.get_y(), doc.l_margin + width, doc.get_y())
         doc.ln(2)

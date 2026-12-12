@@ -25,6 +25,7 @@ from gnango_web.versioning import api_router
 from sales.application import admin_customers as ac
 from sales.application import customers as cu
 from sales.application import orders as od
+from sales.application import whatsapp_consent as wc
 from sales.domain.model import Channel, OrderStatus, PaymentStatus
 from sales.interfaces.api.schemas import (
     AdminCustomerDetailOut,
@@ -40,6 +41,7 @@ from sales.interfaces.api.schemas import (
     ShopCheckoutIn,
     ShopCheckoutOut,
     ShopSaleIn,
+    WhatsAppConsentIn,
 )
 
 router = api_router("v1")
@@ -96,6 +98,41 @@ def create_customer(
         etag=strong_etag(customer.version),
         cache_control=NO_STORE,
         status_code=201,
+    )
+
+
+@router.put(
+    "/customers/{customer_id}/whatsapp-consent",
+    response_model=CustomerOut,
+    tags=["customers"],
+    summary="Record that the customer agreed to WhatsApp news (or stopped)",
+)
+def set_whatsapp_consent(
+    customer_id: UUID,
+    body: WhatsAppConsentIn,
+    request: Request,
+    actor: Actor = Depends(require(Permission.CUSTOMERS_WRITE)),
+) -> Response:
+    customer = wc.SetWhatsAppConsent(_uow(request), _clock(request))(actor, customer_id, granted=body.granted)
+    return conditional_json(
+        request, CustomerOut.of(customer), etag=strong_etag(customer.version), cache_control=NO_STORE
+    )
+
+
+@router.post(
+    "/customers/{customer_id}/whatsapp-consent/request",
+    response_model=CustomerOut,
+    tags=["customers"],
+    summary="Send the customer the opt-in message (a template approved by Meta); they answer on WhatsApp",
+)
+def request_whatsapp_consent(
+    customer_id: UUID, request: Request, actor: Actor = Depends(require(Permission.CUSTOMERS_WRITE))
+) -> Response:
+    customer = wc.RequestWhatsAppConsent(_uow(request), _clock(request), request.app.state.messenger)(
+        actor, customer_id
+    )
+    return conditional_json(
+        request, CustomerOut.of(customer), etag=strong_etag(customer.version), cache_control=NO_STORE
     )
 
 
@@ -278,6 +315,7 @@ def start_checkout(
             channel=body.channel,
             social_handle=body.social_handle,
             note=body.note,
+            delivery=body.delivery.to_domain() if body.delivery else None,
         )
         return guard.remember(
             JSONResponse(

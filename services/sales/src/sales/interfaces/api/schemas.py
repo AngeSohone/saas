@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
+from gnango_kernel.money import Money
 from gnango_web.schemas import MoneyModel
 from pydantic import BaseModel, Field
 
@@ -10,7 +11,9 @@ from sales.application.orders import OrderView, Storefront
 from sales.domain.model import (
     Buyer,
     Channel,
+    ConsentSource,
     Customer,
+    DeliveryAddress,
     Order,
     OrderLine,
     OrderStatus,
@@ -18,6 +21,8 @@ from sales.domain.model import (
     PaymentMethod,
     PaymentStatus,
     Sale,
+    ShopProfile,
+    WhatsAppConsent,
 )
 from sales.domain.phone import mask_phone
 
@@ -47,6 +52,12 @@ class CustomerUpdateIn(BaseModel):
     notes: str | None = Field(None, max_length=2000)
 
 
+class WhatsAppConsentIn(BaseModel):
+    granted: bool = Field(
+        description="true: the customer agreed (told the shop); false: they stopped (STOP) or withdrew"
+    )
+
+
 class CustomerOut(BaseModel):
     id: UUID
     phone: str = Field(description="E.164")
@@ -56,6 +67,12 @@ class CustomerOut(BaseModel):
     city: str | None = None
     socials: Socials
     notes: str | None
+    whatsapp_consent: WhatsAppConsent = Field(
+        WhatsAppConsent.UNKNOWN,
+        description="Marketing messages on WhatsApp only when `granted` (opt-in, per shop)",
+    )
+    whatsapp_consent_at: datetime | None = None
+    whatsapp_consent_source: ConsentSource | None = None
     created_at: datetime
     orders_count: int
     total_spent: MoneyModel | None
@@ -74,6 +91,9 @@ class CustomerOut(BaseModel):
             city=c.city,
             socials=Socials(**c.socials),
             notes=c.notes,
+            whatsapp_consent=c.whatsapp_consent,
+            whatsapp_consent_at=c.whatsapp_consent_at,
+            whatsapp_consent_source=c.whatsapp_consent_source,
             created_at=c.created_at,
             orders_count=c.orders_count,
             total_spent=MoneyModel.of(c.total_spent),
@@ -173,6 +193,7 @@ class SaleOut(BaseModel):
     channel: Channel
     buyer: BuyerOut
     lines: list[LineOut]
+    delivery_fee: MoneyModel | None = Field(None, description="Included in `total`")
     total: MoneyModel
     payment_method: PaymentMethod
     paid_at: datetime
@@ -190,12 +211,31 @@ class SaleOut(BaseModel):
             channel=s.channel,
             buyer=BuyerOut.of(s.buyer, public=public),
             lines=[LineOut.of(x) for x in s.lines],
+            delivery_fee=MoneyModel.of(s.delivery_fee),
             total=MoneyModel.of(s.total),  # type: ignore[arg-type]
             payment_method=s.payment_method,
             paid_at=s.paid_at,
             campaign_id=None if public else s.campaign_id,
             sold_by=None if public else s.sold_by,
         )
+
+
+class DeliveryIn(BaseModel):
+    line: str = Field(min_length=3, max_length=200, description="Street or district")
+    city: str = Field(min_length=1, max_length=120)
+    country: str | None = Field(None, min_length=2, max_length=2, description="ISO 3166-1 alpha-2")
+    landmark: str | None = Field(None, max_length=200, description="A landmark: near the market, blue gate…")
+
+    def to_domain(self) -> DeliveryAddress:
+        return DeliveryAddress.of(
+            line=self.line, city=self.city, country=self.country, landmark=self.landmark
+        )
+
+
+class DeliveryOut(DeliveryIn):
+    @classmethod
+    def of(cls, d: DeliveryAddress | None) -> DeliveryOut | None:
+        return cls(line=d.line, city=d.city, country=d.country, landmark=d.landmark) if d else None
 
 
 class OrderOut(BaseModel):
@@ -205,6 +245,8 @@ class OrderOut(BaseModel):
     channel: Channel
     buyer: BuyerOut
     lines: list[LineOut]
+    subtotal: MoneyModel
+    delivery_fee: MoneyModel | None = Field(None, description="Included in `total`")
     total: MoneyModel
     units: int
     created_at: datetime
@@ -215,6 +257,7 @@ class OrderOut(BaseModel):
     note: str | None
     closed_reason: str | None
     shortages: list[dict[str, object]]
+    delivery: DeliveryOut | None = Field(None, description="Where to deliver, when the order is delivered")
     version: int
 
     @classmethod
@@ -226,6 +269,8 @@ class OrderOut(BaseModel):
             channel=o.channel,
             buyer=BuyerOut.of(o.buyer),
             lines=[LineOut.of(x) for x in o.lines],
+            subtotal=MoneyModel.of(o.subtotal),  # type: ignore[arg-type]
+            delivery_fee=MoneyModel.of(o.delivery_fee),
             total=MoneyModel.of(o.total),  # type: ignore[arg-type]
             units=o.units,
             created_at=o.created_at,
@@ -236,6 +281,7 @@ class OrderOut(BaseModel):
             note=o.note,
             closed_reason=o.closed_reason,
             shortages=o.shortages,
+            delivery=DeliveryOut.of(o.delivery),
             version=o.version,
         )
 
@@ -282,6 +328,7 @@ class ShopCheckoutIn(BaseModel):
     channel: Channel = Field(Channel.STORE, description="store, or where the order was taken (whatsapp…)")
     social_handle: str | None = Field(None, max_length=200)
     note: str | None = Field(None, max_length=500)
+    delivery: DeliveryIn | None = Field(None, description="Where to deliver, if the order is delivered")
 
 
 class ShopCheckoutOut(OrderOut):
@@ -307,6 +354,10 @@ class VariantPublicOut(BaseModel):
     available: bool
 
 
+def _fee(amount: int | None, shop: ShopProfile) -> MoneyModel | None:
+    return MoneyModel.of(Money(amount, shop.currency)) if amount and shop.currency else None
+
+
 class StorefrontOut(BaseModel):
     shop: ShopPublicOut
     product_id: UUID
@@ -317,6 +368,10 @@ class StorefrontOut(BaseModel):
     variants: list[VariantPublicOut]
     methods: list[PaymentMethod] = Field(description="Online payment methods of the shop's market")
     max_quantity: int
+    delivery_fee: MoneyModel | None = Field(None, description="Charged on top of the products, unless free")
+    free_delivery_from: MoneyModel | None = Field(
+        None, description="Order amount from which delivery is free"
+    )
 
     @classmethod
     def of(cls, s: Storefront) -> StorefrontOut:
@@ -344,6 +399,8 @@ class StorefrontOut(BaseModel):
             ],
             methods=s.methods,
             max_quantity=s.max_quantity,
+            delivery_fee=_fee(s.shop.delivery_fee, s.shop),
+            free_delivery_from=_fee(s.shop.free_delivery_from, s.shop),
         )
 
 
@@ -357,6 +414,10 @@ class PlaceOrderIn(BaseModel):
         None, max_length=200, description="Required on Facebook, Instagram, TikTok"
     )
     campaign_id: UUID | None = Field(None, description="The `c` parameter of the payment link")
+    delivery: DeliveryIn = Field(description="Where to deliver the order")
+    whatsapp_consent: bool = Field(
+        False, description="The customer ticked: they agree to receive the shop's news on WhatsApp"
+    )
 
 
 class PublicOrderOut(BaseModel):
@@ -369,6 +430,7 @@ class PublicOrderOut(BaseModel):
     shop: ShopPublicOut
     buyer_name: str
     lines: list[LineOut]
+    delivery_fee: MoneyModel | None = Field(None, description="Included in `total`")
     total: MoneyModel
     expires_at: datetime | None
     seconds_left: int | None = Field(
@@ -376,6 +438,7 @@ class PublicOrderOut(BaseModel):
         "(the customer's phone clock may be wrong)"
     )
     shortages: list[dict[str, object]]
+    delivery: DeliveryOut | None = None
     methods: list[PaymentMethod]
     payment: PaymentOut | None = Field(description="The latest payment attempt")
     receipt_token: str | None
@@ -396,12 +459,14 @@ class PublicOrderOut(BaseModel):
             ),
             buyer_name=o.buyer.name,
             lines=[LineOut.of(x) for x in o.lines],
+            delivery_fee=MoneyModel.of(o.delivery_fee),
             total=MoneyModel.of(o.total),  # type: ignore[arg-type]
             expires_at=o.expires_at,
             seconds_left=(
                 max(0, int((o.expires_at - now).total_seconds())) if o.expires_at and o.can_pay(now) else None
             ),
             shortages=o.shortages,
+            delivery=DeliveryOut.of(o.delivery),
             methods=v.methods,
             payment=PaymentOut.of(v.payments[-1]) if v.payments else None,
             receipt_token=v.sale.token if v.sale else None,

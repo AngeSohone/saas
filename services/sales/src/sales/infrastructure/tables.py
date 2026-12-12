@@ -33,6 +33,8 @@ class ShopProfileRow(Timestamped, Table, table=True):
     subscription_version: int = 0
     stripe_account_id: str | None = Field(default=None, max_length=64)
     spi_merchant_id: str | None = Field(default=None, max_length=120)
+    delivery_fee: int = 0
+    free_delivery_from: int | None = None
 
 
 class ProductRefRow(Timestamped, Table, table=True):
@@ -90,6 +92,9 @@ class CustomerRow(Timestamped, Table, table=True):
     city: str | None = Field(default=None, max_length=120)
     socials: dict[str, str] = Field(default_factory=dict, sa_type=JSON)
     notes: str | None = None
+    whatsapp_consent: str = Field(default="unknown", max_length=12)
+    whatsapp_consent_at: datetime | None = _at(nullable=True)
+    whatsapp_consent_source: str | None = Field(default=None, max_length=12)
     created_at: datetime = Field(sa_type=DateTime(timezone=True))
     orders_count: int = 0
     total_spent_amount: int | None = None
@@ -122,6 +127,8 @@ class OrderRow(Timestamped, Table, table=True):
     paid_at: datetime | None = _at(nullable=True)
     closed_reason: str | None = Field(default=None, max_length=200)
     shortages: list[dict[str, Any]] = Field(default_factory=list, sa_type=JSON)
+    delivery: dict[str, Any] | None = Field(default=None, sa_type=JSON)
+    delivery_fee_amount: int = 0
     version: int = 1
 
 
@@ -164,6 +171,7 @@ class SaleRow(Timestamped, Table, table=True):
     paid_at: datetime = Field(sa_type=DateTime(timezone=True))
     campaign_id: UUID | None = None
     sold_by: UUID | None = None
+    delivery_fee_amount: int = 0
     version: int = 1
 
 

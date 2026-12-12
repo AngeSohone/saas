@@ -10,13 +10,14 @@ from gnango_kernel.permissions import Actor, Permission, Role
 from sales.application import customers as cu
 from sales.application import orders as od
 from sales.application import projections as pj
-from sales.domain.model import Channel, OrderStatus, PaymentMethod, PaymentStatus
+from sales.domain.model import Channel, DeliveryAddress, OrderStatus, PaymentMethod, PaymentStatus
 from sales.domain.phone import InvalidPhone, mask_phone, normalise_phone
 from sales.infrastructure.gateways import NoGateway, SandboxGateway
 from sales.infrastructure.memory import InMemorySalesUow
 from sales.infrastructure.receipt_pdf import PdfReceipts, money
 
 SHOP = new_id()
+ADDRESS = DeliveryAddress.of(line="Rue 10, Médina", city="Dakar", country="SN")
 OWNER = Actor.for_role(new_id(), SHOP, Role.OWNER)
 VENDOR = Actor.for_role(new_id(), SHOP, Role.VENDOR)
 NOW = datetime(2026, 12, 6, 9, tzinfo=UTC)
@@ -80,7 +81,7 @@ def uow():
 def place(uow, channel=Channel.FACEBOOK, handle="awa.k", quantity=2, phone="07 01 02 03 04"):
     return od.PlaceOrder(uow, GATEWAY, CLOCK)(
         SHOP, variant_id=WAX, quantity=quantity, phone=phone, name="Awa Koné",
-        channel=channel, social_handle=handle, campaign_id=None,
+        channel=channel, social_handle=handle, campaign_id=None, delivery=ADDRESS,
     )  # fmt: skip
 
 

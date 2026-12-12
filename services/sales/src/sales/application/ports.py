@@ -130,5 +130,13 @@ class PaymentGateway(Protocol):
     def start(self, payment: Payment, order: Order, shop: ShopProfile) -> Checkout: ...
 
 
+class ConsentMessenger(Protocol):
+    """Sends the opt-in request: a WhatsApp message *template approved by Meta*, with Yes / No buttons."""
+
+    def send_optin(self, *, phone: str, shop_name: str, customer_id: UUID, language: str) -> str:
+        """Returns the provider's message id; raises when the message could not be sent."""
+        ...
+
+
 class ReceiptRenderer(Protocol):
     def pdf(self, sale: Sale, shop: ShopProfile) -> bytes: ...

@@ -100,6 +100,17 @@ class ShopProfile:
     subscription_version: int = 0
     stripe_account_id: str | None = None  # the connected account checkouts are created on (acct_…)
     spi_merchant_id: str | None = None  # the shop's beneficiary identifier at the SPI participant
+    # from account.shop.updated.v1, minor units of the shop currency
+    delivery_fee: int = 0
+    free_delivery_from: int | None = None  # order amount from which delivery is free
+
+    def delivery_fee_for(self, subtotal: Money) -> Money | None:
+        """The delivery fee of an order, computed here and never taken from the client (None: no fee)."""
+        if not self.delivery_fee or self.currency is None or subtotal.currency != self.currency:
+            return None
+        if self.free_delivery_from is not None and subtotal.amount_minor >= self.free_delivery_from:
+            return None
+        return Money(self.delivery_fee, self.currency)
 
     def online_methods(self, now: datetime) -> list[PaymentMethod]:
         """The methods a customer may pay this shop with online: none until its payouts are approved, so no
@@ -161,6 +172,23 @@ def _clean_socials(socials: Mapping[str, str | None]) -> dict[str, str]:
     return out
 
 
+class WhatsAppConsent(StrEnum):
+    """Whether the customer agreed to receive the shop's news on WhatsApp (Meta requires an explicit opt-in
+    before any marketing message, and the customer must be able to stop at any time)."""
+
+    UNKNOWN = "unknown"  # never asked: no marketing message
+    REQUESTED = "requested"  # the opt-in message (approved by Meta) was sent; waiting for the answer
+    GRANTED = "granted"
+    DECLINED = "declined"  # answered no: never asked again
+    WITHDRAWN = "withdrawn"  # was granted, then stopped (STOP): never messaged again
+
+
+class ConsentSource(StrEnum):
+    SHOP = "shop"  # the owner or a seller recorded that the customer agreed (in person, by phone)
+    CHECKOUT = "checkout"  # ticked on the payment page
+    REPLY = "reply"  # answered the opt-in message on WhatsApp
+
+
 @dataclass(eq=False)
 class Customer(AggregateRoot):
     """A shop's customer, known by phone number (E.164), with their social accounts."""
@@ -174,6 +202,9 @@ class Customer(AggregateRoot):
     country: str | None = None  # ISO 3166-1 alpha-2, as given by the payer's card or wallet
     city: str | None = None
     socials: dict[str, str] = field(default_factory=dict)  # channel -> account (@handle, page, number)
+    whatsapp_consent: WhatsAppConsent = WhatsAppConsent.UNKNOWN
+    whatsapp_consent_at: datetime | None = None
+    whatsapp_consent_source: ConsentSource | None = None
     notes: str | None = None
     orders_count: int = 0
     total_spent: Money | None = None
@@ -254,6 +285,63 @@ class Customer(AggregateRoot):
             self._changed()
         return changed
 
+    # --- WhatsApp consent -------------------------------------------------------------------------------
+    @property
+    def can_receive_whatsapp_marketing(self) -> bool:
+        return self.whatsapp_consent is WhatsAppConsent.GRANTED
+
+    def can_be_asked_for_whatsapp(self) -> bool:
+        """Only once, and never after a refusal or a STOP."""
+        return self.whatsapp_consent in (WhatsAppConsent.UNKNOWN, WhatsAppConsent.REQUESTED)
+
+    def request_whatsapp_consent(self, at: datetime) -> None:
+        if not self.can_be_asked_for_whatsapp():
+            raise DomainError(
+                "this customer cannot be asked again",
+                code="CONSENT_NOT_ASKABLE",
+                state=self.whatsapp_consent.value,
+            )
+        self.whatsapp_consent, self.whatsapp_consent_at = WhatsAppConsent.REQUESTED, at
+        self.whatsapp_consent_source = None
+        self._changed()
+
+    def agree_whatsapp(self, source: ConsentSource, at: datetime) -> bool:
+        """Yes: ticked on the payment page, answered on WhatsApp, or recorded by the shop. A customer who
+        stopped or declined is only brought back by their own act (checkout or reply), not by a shop."""
+        if self.whatsapp_consent is WhatsAppConsent.GRANTED:
+            return False
+        if source is ConsentSource.SHOP and self.whatsapp_consent in (
+            WhatsAppConsent.DECLINED,
+            WhatsAppConsent.WITHDRAWN,
+        ):
+            raise DomainError(
+                "the customer refused or stopped: they must opt in themselves", code="CONSENT_REFUSED"
+            )
+        self.whatsapp_consent, self.whatsapp_consent_at, self.whatsapp_consent_source = (
+            WhatsAppConsent.GRANTED,
+            at,
+            source,
+        )
+        self._changed()
+        return True
+
+    def refuse_whatsapp(self, at: datetime, *, stop: bool = False) -> bool:
+        """No (to the opt-in message) or STOP (any time): recorded, so nobody asks or messages them again."""
+        target = (
+            WhatsAppConsent.WITHDRAWN
+            if (stop or self.can_receive_whatsapp_marketing)
+            else WhatsAppConsent.DECLINED
+        )
+        if self.whatsapp_consent in (WhatsAppConsent.WITHDRAWN, target):
+            return False
+        self.whatsapp_consent, self.whatsapp_consent_at, self.whatsapp_consent_source = (
+            target,
+            at,
+            ConsentSource.REPLY,
+        )
+        self._changed()
+        return True
+
     def record_purchase(self, total: Money, at: datetime) -> None:
         self.orders_count += 1
         same = self.total_spent is not None and self.total_spent.currency == total.currency
@@ -330,6 +418,34 @@ def _check_lines(lines: list[OrderLine], currency: Currency) -> None:
         raise DomainError("one line per product", code="DUPLICATE_LINE")
 
 
+@dataclass(frozen=True)
+class DeliveryAddress:
+    """Where to deliver an order: a street or district, the city, and a landmark (many addresses have no
+    number: "near the market, blue gate")."""
+
+    line: str
+    city: str
+    country: str | None = None  # ISO 3166-1 alpha-2
+    landmark: str | None = None
+
+    @classmethod
+    def of(
+        cls, *, line: str, city: str, country: str | None = None, landmark: str | None = None
+    ) -> DeliveryAddress:
+        line, city = (line or "").strip(), (city or "").strip()
+        if not (3 <= len(line) <= 200) or not (1 <= len(city) <= 120):
+            raise DomainError(
+                "give the delivery address (3 to 200 characters) and the city", code="INVALID_ADDRESS"
+            )
+        code = (country or "").strip().upper() or None
+        if code is not None and not (len(code) == 2 and code.isalpha()):
+            raise DomainError("the country is a two-letter code", code="INVALID_ADDRESS")
+        return cls(line, city, code, (landmark or "").strip()[:200] or None)
+
+    def as_dict(self) -> dict[str, str | None]:
+        return {"line": self.line, "city": self.city, "country": self.country, "landmark": self.landmark}
+
+
 PERSON_NAMESPACE = UUID("6f1d3a52-6c0e-4d8b-9a37-2b0d1c9e5a10")
 
 
@@ -382,14 +498,20 @@ class Order(AggregateRoot):
     paid_at: datetime | None = None
     closed_reason: str | None = None
     shortages: list[dict[str, Any]] = field(default_factory=list)
+    delivery: DeliveryAddress | None = None
+    delivery_fee: Money | None = None  # charged on top of the lines; None: delivery is free or not charged
     version: int = 1
 
     @property
-    def total(self) -> Money:
+    def subtotal(self) -> Money:
         total = Money.zero(self.currency)
         for line in self.lines:
             total = total + line.total
         return total
+
+    @property
+    def total(self) -> Money:
+        return self.subtotal + self.delivery_fee if self.delivery_fee else self.subtotal
 
     @property
     def units(self) -> int:
@@ -410,13 +532,16 @@ class Order(AggregateRoot):
         window: timedelta = PAYMENT_WINDOW,
         created_by: UUID | None = None,
         note: str | None = None,
+        delivery: DeliveryAddress | None = None,
+        delivery_fee: Money | None = None,
     ) -> Order:
         """An online order (payment page): inventory is asked to hold the units."""
         _check_lines(lines, currency)
         order = cls(
             new_id(), shop_id, number, channel, buyer, list(lines), currency, now,
             expires_at=now + window, campaign_id=campaign_id,
-            created_by=created_by, note=(note or "").strip()[:500] or None,
+            created_by=created_by, note=(note or "").strip()[:500] or None, delivery=delivery,
+            delivery_fee=delivery_fee,
         )  # fmt: skip
         order.record(
             OrderPlaced(
@@ -598,6 +723,7 @@ class Sale(AggregateRoot):
     campaign_id: UUID | None = None
     sold_by: UUID | None = None
     token: str = field(default_factory=public_token)
+    delivery_fee: Money | None = None  # included in `total`, shown on the receipt
     version: int = 1
 
     @classmethod
@@ -607,7 +733,7 @@ class Sale(AggregateRoot):
         sale = cls(
             new_id(), order.shop_id, order.id, order.number, receipt_number, order.channel, order.buyer,
             list(order.lines), order.total, payment.method, order.paid_at,
-            campaign_id=order.campaign_id, sold_by=order.created_by,
+            campaign_id=order.campaign_id, sold_by=order.created_by, delivery_fee=order.delivery_fee,
         )  # fmt: skip
         sale.record(
             SaleCompleted(

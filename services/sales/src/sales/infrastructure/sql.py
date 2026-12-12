@@ -16,7 +16,9 @@ from sales.domain.model import (
     OPEN_STATUSES,
     Buyer,
     Channel,
+    ConsentSource,
     Customer,
+    DeliveryAddress,
     Order,
     OrderLine,
     OrderStatus,
@@ -27,6 +29,7 @@ from sales.domain.model import (
     Sale,
     ShopProfile,
     VariantInfo,
+    WhatsAppConsent,
 )
 from sales.infrastructure.tables import (
     AvailabilityRow,
@@ -122,6 +125,8 @@ class SqlShops:
             subscription_version=r.subscription_version,
             stripe_account_id=r.stripe_account_id,
             spi_merchant_id=r.spi_merchant_id,
+            delivery_fee=r.delivery_fee,
+            free_delivery_from=r.free_delivery_from,
         )
 
     def get(self, shop_id: UUID) -> ShopProfile | None:
@@ -138,6 +143,7 @@ class SqlShops:
         row.subscription_version = shop.subscription_version
         row.stripe_account_id = shop.stripe_account_id
         row.spi_merchant_id = shop.spi_merchant_id
+        row.delivery_fee, row.free_delivery_from = shop.delivery_fee, shop.free_delivery_from
         self._s.add(row)
 
 
@@ -228,6 +234,11 @@ def _customer(r: CustomerRow) -> Customer:
         city=r.city,
         socials=dict(r.socials),
         notes=r.notes,
+        whatsapp_consent=WhatsAppConsent(r.whatsapp_consent),
+        whatsapp_consent_at=r.whatsapp_consent_at,
+        whatsapp_consent_source=ConsentSource(r.whatsapp_consent_source)
+        if r.whatsapp_consent_source
+        else None,
         orders_count=r.orders_count,
         total_spent=(
             Money(r.total_spent_amount, Currency(r.total_spent_currency))
@@ -277,6 +288,9 @@ class SqlCustomers(TrackingRepository):
     def _write(self, row: CustomerRow, c: Customer) -> None:
         row.name, row.email, row.socials, row.notes = c.name, c.email, dict(c.socials), c.notes
         row.country, row.city = c.country, c.city
+        row.whatsapp_consent = c.whatsapp_consent.value
+        row.whatsapp_consent_at = c.whatsapp_consent_at
+        row.whatsapp_consent_source = c.whatsapp_consent_source.value if c.whatsapp_consent_source else None
         row.orders_count = c.orders_count
         row.total_spent_amount = c.total_spent.amount_minor if c.total_spent else None
         row.total_spent_currency = c.total_spent.currency.value if c.total_spent else None
@@ -324,6 +338,8 @@ def _order(r: OrderRow) -> Order:
         paid_at=r.paid_at,
         closed_reason=r.closed_reason,
         shortages=list(r.shortages),
+        delivery=DeliveryAddress(**r.delivery) if r.delivery else None,
+        delivery_fee=Money(r.delivery_fee_amount, Currency(r.currency)) if r.delivery_fee_amount else None,
         version=r.version,
     )
 
@@ -368,6 +384,8 @@ class SqlOrders(TrackingRepository):
         row.status, row.buyer, row.lines = o.status.value, _buyer_dict(o.buyer), _lines_dict(o.lines)
         row.total_amount, row.expires_at, row.note = o.total.amount_minor, o.expires_at, o.note
         row.paid_at, row.closed_reason, row.shortages = o.paid_at, o.closed_reason, list(o.shortages)
+        row.delivery = o.delivery.as_dict() if o.delivery else None
+        row.delivery_fee_amount = o.delivery_fee.amount_minor if o.delivery_fee else 0
         row.version = o.version
         self._s.add(row)
 
@@ -488,6 +506,7 @@ def _sale(r: SaleRow) -> Sale:
         campaign_id=r.campaign_id,
         sold_by=r.sold_by,
         token=r.token,
+        delivery_fee=Money(r.delivery_fee_amount, Currency(r.currency)) if r.delivery_fee_amount else None,
         version=r.version,
     )
 
@@ -528,6 +547,7 @@ class SqlSales(TrackingRepository):
                 paid_at=s.paid_at,
                 campaign_id=s.campaign_id,
                 sold_by=s.sold_by,
+                delivery_fee_amount=s.delivery_fee.amount_minor if s.delivery_fee else 0,
                 version=s.version,
             )
         )

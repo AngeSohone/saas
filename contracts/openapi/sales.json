@@ -672,6 +672,124 @@
         }
       }
     },
+    "/api/v1/customers/{customer_id}/whatsapp-consent": {
+      "put": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "Record that the customer agreed to WhatsApp news (or stopped)",
+        "operationId": "set_whatsapp_consent_api_v1_customers__customer_id__whatsapp_consent_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatsAppConsentIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customers/{customer_id}/whatsapp-consent/request": {
+      "post": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "Send the customer the opt-in message (a template approved by Meta); they answer on WhatsApp",
+        "operationId": "request_whatsapp_consent_api_v1_customers__customer_id__whatsapp_consent_request_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/customers/{customer_id}": {
       "get": {
         "tags": [
@@ -1584,6 +1702,33 @@
             ],
             "title": "Notes"
           },
+          "whatsapp_consent": {
+            "$ref": "#/components/schemas/WhatsAppConsent",
+            "description": "Marketing messages on WhatsApp only when `granted` (opt-in, per shop)",
+            "default": "unknown"
+          },
+          "whatsapp_consent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Consent At"
+          },
+          "whatsapp_consent_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConsentSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -1740,6 +1885,33 @@
             ],
             "title": "Notes"
           },
+          "whatsapp_consent": {
+            "$ref": "#/components/schemas/WhatsAppConsent",
+            "description": "Marketing messages on WhatsApp only when `granted` (opt-in, per shop)",
+            "default": "unknown"
+          },
+          "whatsapp_consent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Consent At"
+          },
+          "whatsapp_consent_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConsentSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -1892,6 +2064,15 @@
         "title": "Channel",
         "description": "Where the order came from."
       },
+      "ConsentSource": {
+        "type": "string",
+        "enum": [
+          "shop",
+          "checkout",
+          "reply"
+        ],
+        "title": "ConsentSource"
+      },
       "Currency": {
         "type": "string",
         "enum": [
@@ -2015,6 +2196,33 @@
             ],
             "title": "Notes"
           },
+          "whatsapp_consent": {
+            "$ref": "#/components/schemas/WhatsAppConsent",
+            "description": "Marketing messages on WhatsApp only when `granted` (opt-in, per shop)",
+            "default": "unknown"
+          },
+          "whatsapp_consent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Consent At"
+          },
+          "whatsapp_consent_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConsentSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -2121,6 +2329,106 @@
           "name"
         ],
         "title": "CustomerUpdateIn"
+      },
+      "DeliveryIn": {
+        "properties": {
+          "line": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Line",
+            "description": "Street or district"
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "City"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country",
+            "description": "ISO 3166-1 alpha-2"
+          },
+          "landmark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark",
+            "description": "A landmark: near the market, blue gate…"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "city"
+        ],
+        "title": "DeliveryIn"
+      },
+      "DeliveryOut": {
+        "properties": {
+          "line": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Line",
+            "description": "Street or district"
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "City"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country",
+            "description": "ISO 3166-1 alpha-2"
+          },
+          "landmark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark",
+            "description": "A landmark: near the market, blue gate…"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "city"
+        ],
+        "title": "DeliveryOut"
       },
       "HTTPValidationError": {
         "properties": {
@@ -2230,6 +2538,20 @@
             "type": "array",
             "title": "Lines"
           },
+          "subtotal": {
+            "$ref": "#/components/schemas/MoneyModel"
+          },
+          "delivery_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Included in `total`"
+          },
           "total": {
             "$ref": "#/components/schemas/MoneyModel"
           },
@@ -2321,6 +2643,17 @@
             "type": "array",
             "title": "Shortages"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where to deliver, when the order is delivered"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -2351,6 +2684,7 @@
           "channel",
           "buyer",
           "lines",
+          "subtotal",
           "total",
           "units",
           "created_at",
@@ -2394,6 +2728,20 @@
             "type": "array",
             "title": "Lines"
           },
+          "subtotal": {
+            "$ref": "#/components/schemas/MoneyModel"
+          },
+          "delivery_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Included in `total`"
+          },
           "total": {
             "$ref": "#/components/schemas/MoneyModel"
           },
@@ -2485,6 +2833,17 @@
             "type": "array",
             "title": "Shortages"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where to deliver, when the order is delivered"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -2498,6 +2857,7 @@
           "channel",
           "buyer",
           "lines",
+          "subtotal",
           "total",
           "units",
           "created_at",
@@ -2820,6 +3180,16 @@
             ],
             "title": "Campaign Id",
             "description": "The `c` parameter of the payment link"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/DeliveryIn",
+            "description": "Where to deliver the order"
+          },
+          "whatsapp_consent": {
+            "type": "boolean",
+            "title": "Whatsapp Consent",
+            "description": "The customer ticked: they agree to receive the shop's news on WhatsApp",
+            "default": false
           }
         },
         "type": "object",
@@ -2828,7 +3198,8 @@
           "quantity",
           "phone",
           "name",
-          "channel"
+          "channel",
+          "delivery"
         ],
         "title": "PlaceOrderIn"
       },
@@ -2861,6 +3232,17 @@
             },
             "type": "array",
             "title": "Lines"
+          },
+          "delivery_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Included in `total`"
           },
           "total": {
             "$ref": "#/components/schemas/MoneyModel"
@@ -2896,6 +3278,16 @@
             },
             "type": "array",
             "title": "Shortages"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "methods": {
             "items": {
@@ -3000,6 +3392,17 @@
             },
             "type": "array",
             "title": "Lines"
+          },
+          "delivery_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Included in `total`"
           },
           "total": {
             "$ref": "#/components/schemas/MoneyModel"
@@ -3127,6 +3530,17 @@
               }
             ],
             "title": "Note"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where to deliver, if the order is delivered"
           }
         },
         "type": "object",
@@ -3163,6 +3577,20 @@
             },
             "type": "array",
             "title": "Lines"
+          },
+          "subtotal": {
+            "$ref": "#/components/schemas/MoneyModel"
+          },
+          "delivery_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Included in `total`"
           },
           "total": {
             "$ref": "#/components/schemas/MoneyModel"
@@ -3255,6 +3683,17 @@
             "type": "array",
             "title": "Shortages"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where to deliver, when the order is delivered"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -3273,6 +3712,7 @@
           "channel",
           "buyer",
           "lines",
+          "subtotal",
           "total",
           "units",
           "created_at",
@@ -3545,6 +3985,28 @@
           "max_quantity": {
             "type": "integer",
             "title": "Max Quantity"
+          },
+          "delivery_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Charged on top of the products, unless free"
+          },
+          "free_delivery_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Order amount from which delivery is free"
           }
         },
         "type": "object",
@@ -3635,6 +4097,32 @@
           "available"
         ],
         "title": "VariantPublicOut"
+      },
+      "WhatsAppConsent": {
+        "type": "string",
+        "enum": [
+          "unknown",
+          "requested",
+          "granted",
+          "declined",
+          "withdrawn"
+        ],
+        "title": "WhatsAppConsent",
+        "description": "Whether the customer agreed to receive the shop's news on WhatsApp (Meta requires an explicit opt-in\nbefore any marketing message, and the customer must be able to stop at any time)."
+      },
+      "WhatsAppConsentIn": {
+        "properties": {
+          "granted": {
+            "type": "boolean",
+            "title": "Granted",
+            "description": "true: the customer agreed (told the shop); false: they stopped (STOP) or withdrew"
+          }
+        },
+        "type": "object",
+        "required": [
+          "granted"
+        ],
+        "title": "WhatsAppConsentIn"
       }
     },
     "securitySchemes": {

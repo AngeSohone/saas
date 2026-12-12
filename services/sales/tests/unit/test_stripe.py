@@ -11,11 +11,12 @@ from gnango_web.errors import UpstreamError
 from sales.application import orders as od
 from sales.application import projections as pj
 from sales.application.stripe_events import HandleStripeEvent
-from sales.domain.model import Channel, OrderStatus, PaymentMethod, PaymentStatus
+from sales.domain.model import Channel, DeliveryAddress, OrderStatus, PaymentMethod, PaymentStatus
 from sales.infrastructure.memory import InMemorySalesUow
 from sales.infrastructure.stripe import RoutingGateway, StripeGateway, verify_signature
 
 SHOP, PRODUCT, VARIANT = new_id(), new_id(), new_id()
+ADDRESS = DeliveryAddress.of(line="Rue 10, Médina", city="Dakar", country="SN")
 ACCOUNT = "acct_1A2b3C4d5E"
 NOW = datetime(2026, 12, 12, 9, tzinfo=UTC)
 CLOCK = FixedClock(NOW)
@@ -99,7 +100,7 @@ def pay(uow, api):
     gw = gateway(api)
     order = od.PlaceOrder(uow, gw, CLOCK)(
         SHOP, variant_id=VARIANT, quantity=2, phone="+33612345678", name="Claire",
-        channel=Channel.FACEBOOK, social_handle="claire", campaign_id=None,
+        channel=Channel.FACEBOOK, social_handle="claire", campaign_id=None, delivery=ADDRESS,
     )  # fmt: skip
     pj.OnReservation(uow)(
         event(
@@ -224,7 +225,7 @@ def _customer(uow, phone):
 def test_the_card_payer_enriches_the_customer_without_creating_another_or_overwriting(uow):
     _, payment = pay(uow, FakeStripe())
     before = _customer(uow, "+33612345678")
-    assert before.email is None and before.country is None
+    assert before.email is None and before.country == "SN"  # the delivery address already told the country
     details = {
         "name": "Claire Dupont",
         "email": "Claire@Example.com",
@@ -238,8 +239,8 @@ def test_the_card_payer_enriches_the_customer_without_creating_another_or_overwr
     assert (after.name, after.email, after.country, after.city) == (
         "Claire",
         "claire@example.com",
-        "FR",
-        "Lyon",
+        "SN",  # the delivery address came first: the card's billing address does not overwrite it
+        "Dakar",
     )
     with uow(SHOP) as u:
         assert len(u.customers.search(q=None, after=None, limit=50)) == 1
@@ -252,7 +253,7 @@ def test_an_email_held_by_another_customer_is_not_taken_twice(uow):
     gw = gateway(FakeStripe())
     other = od.PlaceOrder(uow, gw, CLOCK)(
         SHOP, variant_id=VARIANT, quantity=1, phone="+33698765432", name="Paul",
-        channel=Channel.FACEBOOK, social_handle="paul", campaign_id=None,
+        channel=Channel.FACEBOOK, social_handle="paul", campaign_id=None, delivery=ADDRESS,
     )  # fmt: skip
     pj.OnReservation(uow)(
         event(
@@ -269,4 +270,4 @@ def test_an_email_held_by_another_customer_is_not_taken_twice(uow):
     handle(done)
     paul = _customer(uow, "+33698765432")
     assert paul.email is None  # Claire already has it: one customer per email
-    assert (paul.country, paul.city) == ("FR", "Paris")  # the rest is still learned
+    assert (paul.country, paul.city) == ("SN", "Dakar")  # delivery first; the email stays with Claire

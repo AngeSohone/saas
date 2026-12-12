@@ -196,6 +196,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customers/{customer_id}/whatsapp-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Record that the customer agreed to WhatsApp news (or stopped) */
+        put: operations["set_whatsapp_consent_api_v1_customers__customer_id__whatsapp_consent_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customer_id}/whatsapp-consent/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the customer the opt-in message (a template approved by Meta); they answer on WhatsApp */
+        post: operations["request_whatsapp_consent_api_v1_customers__customer_id__whatsapp_consent_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers/{customer_id}": {
         parameters: {
             query?: never;
@@ -402,6 +436,14 @@ export interface components {
             /** Notes */
             notes: string | null;
             /**
+             * @description Marketing messages on WhatsApp only when `granted` (opt-in, per shop)
+             * @default unknown
+             */
+            whatsapp_consent: components["schemas"]["WhatsAppConsent"];
+            /** Whatsapp Consent At */
+            whatsapp_consent_at?: string | null;
+            whatsapp_consent_source?: components["schemas"]["ConsentSource"] | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -461,6 +503,14 @@ export interface components {
             /** Notes */
             notes: string | null;
             /**
+             * @description Marketing messages on WhatsApp only when `granted` (opt-in, per shop)
+             * @default unknown
+             */
+            whatsapp_consent: components["schemas"]["WhatsAppConsent"];
+            /** Whatsapp Consent At */
+            whatsapp_consent_at?: string | null;
+            whatsapp_consent_source?: components["schemas"]["ConsentSource"] | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -517,6 +567,11 @@ export interface components {
          */
         Channel: "store" | "facebook" | "instagram" | "whatsapp" | "tiktok" | "web" | "other";
         /**
+         * ConsentSource
+         * @enum {string}
+         */
+        ConsentSource: "shop" | "checkout" | "reply";
+        /**
          * Currency
          * @enum {string}
          */
@@ -563,6 +618,14 @@ export interface components {
             /** Notes */
             notes: string | null;
             /**
+             * @description Marketing messages on WhatsApp only when `granted` (opt-in, per shop)
+             * @default unknown
+             */
+            whatsapp_consent: components["schemas"]["WhatsAppConsent"];
+            /** Whatsapp Consent At */
+            whatsapp_consent_at?: string | null;
+            whatsapp_consent_source?: components["schemas"]["ConsentSource"] | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -586,6 +649,46 @@ export interface components {
             socials?: components["schemas"]["Socials"];
             /** Notes */
             notes?: string | null;
+        };
+        /** DeliveryIn */
+        DeliveryIn: {
+            /**
+             * Line
+             * @description Street or district
+             */
+            line: string;
+            /** City */
+            city: string;
+            /**
+             * Country
+             * @description ISO 3166-1 alpha-2
+             */
+            country?: string | null;
+            /**
+             * Landmark
+             * @description A landmark: near the market, blue gate…
+             */
+            landmark?: string | null;
+        };
+        /** DeliveryOut */
+        DeliveryOut: {
+            /**
+             * Line
+             * @description Street or district
+             */
+            line: string;
+            /** City */
+            city: string;
+            /**
+             * Country
+             * @description ISO 3166-1 alpha-2
+             */
+            country?: string | null;
+            /**
+             * Landmark
+             * @description A landmark: near the market, blue gate…
+             */
+            landmark?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -638,6 +741,9 @@ export interface components {
             buyer: components["schemas"]["BuyerOut"];
             /** Lines */
             lines: components["schemas"]["LineOut"][];
+            subtotal: components["schemas"]["MoneyModel"];
+            /** @description Included in `total` */
+            delivery_fee?: components["schemas"]["MoneyModel"] | null;
             total: components["schemas"]["MoneyModel"];
             /** Units */
             units: number;
@@ -665,6 +771,8 @@ export interface components {
             shortages: {
                 [key: string]: unknown;
             }[];
+            /** @description Where to deliver, when the order is delivered */
+            delivery?: components["schemas"]["DeliveryOut"] | null;
             /** Version */
             version: number;
             /** Payments */
@@ -685,6 +793,9 @@ export interface components {
             buyer: components["schemas"]["BuyerOut"];
             /** Lines */
             lines: components["schemas"]["LineOut"][];
+            subtotal: components["schemas"]["MoneyModel"];
+            /** @description Included in `total` */
+            delivery_fee?: components["schemas"]["MoneyModel"] | null;
             total: components["schemas"]["MoneyModel"];
             /** Units */
             units: number;
@@ -712,6 +823,8 @@ export interface components {
             shortages: {
                 [key: string]: unknown;
             }[];
+            /** @description Where to deliver, when the order is delivered */
+            delivery?: components["schemas"]["DeliveryOut"] | null;
             /** Version */
             version: number;
         };
@@ -824,6 +937,14 @@ export interface components {
              * @description The `c` parameter of the payment link
              */
             campaign_id?: string | null;
+            /** @description Where to deliver the order */
+            delivery: components["schemas"]["DeliveryIn"];
+            /**
+             * Whatsapp Consent
+             * @description The customer ticked: they agree to receive the shop's news on WhatsApp
+             * @default false
+             */
+            whatsapp_consent: boolean;
         };
         /**
          * PublicOrderOut
@@ -841,6 +962,8 @@ export interface components {
             buyer_name: string;
             /** Lines */
             lines: components["schemas"]["LineOut"][];
+            /** @description Included in `total` */
+            delivery_fee?: components["schemas"]["MoneyModel"] | null;
             total: components["schemas"]["MoneyModel"];
             /** Expires At */
             expires_at: string | null;
@@ -853,6 +976,7 @@ export interface components {
             shortages: {
                 [key: string]: unknown;
             }[];
+            delivery?: components["schemas"]["DeliveryOut"] | null;
             /** Methods */
             methods: components["schemas"]["PaymentMethod"][];
             /** @description The latest payment attempt */
@@ -890,6 +1014,8 @@ export interface components {
             buyer: components["schemas"]["BuyerOut"];
             /** Lines */
             lines: components["schemas"]["LineOut"][];
+            /** @description Included in `total` */
+            delivery_fee?: components["schemas"]["MoneyModel"] | null;
             total: components["schemas"]["MoneyModel"];
             payment_method: components["schemas"]["PaymentMethod"];
             /**
@@ -929,6 +1055,8 @@ export interface components {
             social_handle?: string | null;
             /** Note */
             note?: string | null;
+            /** @description Where to deliver, if the order is delivered */
+            delivery?: components["schemas"]["DeliveryIn"] | null;
         };
         /** ShopCheckoutOut */
         ShopCheckoutOut: {
@@ -944,6 +1072,9 @@ export interface components {
             buyer: components["schemas"]["BuyerOut"];
             /** Lines */
             lines: components["schemas"]["LineOut"][];
+            subtotal: components["schemas"]["MoneyModel"];
+            /** @description Included in `total` */
+            delivery_fee?: components["schemas"]["MoneyModel"] | null;
             total: components["schemas"]["MoneyModel"];
             /** Units */
             units: number;
@@ -971,6 +1102,8 @@ export interface components {
             shortages: {
                 [key: string]: unknown;
             }[];
+            /** @description Where to deliver, when the order is delivered */
+            delivery?: components["schemas"]["DeliveryOut"] | null;
             /** Version */
             version: number;
             /**
@@ -1064,6 +1197,10 @@ export interface components {
             methods: components["schemas"]["PaymentMethod"][];
             /** Max Quantity */
             max_quantity: number;
+            /** @description Charged on top of the products, unless free */
+            delivery_fee?: components["schemas"]["MoneyModel"] | null;
+            /** @description Order amount from which delivery is free */
+            free_delivery_from?: components["schemas"]["MoneyModel"] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1090,6 +1227,21 @@ export interface components {
             price: components["schemas"]["MoneyModel"] | null;
             /** Available */
             available: boolean;
+        };
+        /**
+         * WhatsAppConsent
+         * @description Whether the customer agreed to receive the shop's news on WhatsApp (Meta requires an explicit opt-in
+         *     before any marketing message, and the customer must be able to stop at any time).
+         * @enum {string}
+         */
+        WhatsAppConsent: "unknown" | "requested" | "granted" | "declined" | "withdrawn";
+        /** WhatsAppConsentIn */
+        WhatsAppConsentIn: {
+            /**
+             * Granted
+             * @description true: the customer agreed (told the shop); false: they stopped (STOP) or withdrew
+             */
+            granted: boolean;
         };
     };
     responses: never;
@@ -1479,6 +1631,72 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_whatsapp_consent_api_v1_customers__customer_id__whatsapp_consent_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppConsentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_whatsapp_consent_api_v1_customers__customer_id__whatsapp_consent_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

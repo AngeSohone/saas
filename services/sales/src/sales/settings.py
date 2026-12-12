@@ -25,6 +25,16 @@ class SalesSettings(ServiceSettings):
     spi_participant_code: str = "PARTICIPANT-CODE"  # Gnango's own identifier at the participant
     spi_payment_ttl_seconds: int = 1200  # how long a payment request stays payable (the order hold)
 
+    # WhatsApp Business Cloud API (Gnango's own number): the opt-in request (a template approved by Meta, see
+    # docs/integrations/whatsapp-consent-template.md) and the webhook that receives the answers. Unset: the
+    # shop can still record consent by hand, but cannot send the request.
+    whatsapp_phone_number_id: str | None = None
+    whatsapp_access_token: SecretStr | None = None
+    whatsapp_app_secret: SecretStr | None = None  # signs the webhook (X-Hub-Signature-256)
+    whatsapp_verify_token: SecretStr | None = None  # the handshake when the webhook is registered
+    whatsapp_optin_template: str = "gnango_optin"
+    whatsapp_api_url: str = "https://graph.facebook.com/v21.0"
+
     @model_validator(mode="after")
     def _sandbox_only_in_dev(self) -> SalesSettings:
         if self.payments_sandbox is None:

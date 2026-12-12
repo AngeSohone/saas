@@ -17,6 +17,7 @@ from sales.infrastructure.receipt_pdf import PdfReceipts
 from sales.infrastructure.spi import SpiGateway
 from sales.infrastructure.sql import sql_uow_factory
 from sales.infrastructure.stripe import RoutingGateway, StripeGateway
+from sales.infrastructure.whatsapp import CloudApiMessenger, NoMessenger, SandboxMessenger
 from sales.interfaces.api.routes_public import router as public_router
 from sales.interfaces.api.routes_v1 import router
 from sales.settings import SalesSettings
@@ -51,6 +52,24 @@ def build_gateway(settings: SalesSettings) -> Any:
     return RoutingGateway(gateways) if gateways else NoGateway()
 
 
+def build_messenger(settings: SalesSettings) -> Any:
+    """Sandbox in dev; the Cloud API when configured; otherwise a messenger that says it is not set up."""
+    if settings.payments_sandbox:
+        return SandboxMessenger()
+    if (
+        settings.whatsapp_phone_number_id
+        and settings.whatsapp_access_token
+        and settings.whatsapp_access_token.get_secret_value()
+    ):
+        return CloudApiMessenger(
+            phone_number_id=settings.whatsapp_phone_number_id,
+            access_token=settings.whatsapp_access_token.get_secret_value(),
+            template=settings.whatsapp_optin_template,
+            api_url=settings.whatsapp_api_url,
+        )
+    return NoMessenger()
+
+
 def build_app(
     settings: SalesSettings | None = None,
     *,
@@ -59,6 +78,7 @@ def build_app(
     cache: Any = None,
     clock: Any = None,
     gateway: Any = None,
+    messenger: Any = None,
 ) -> FastAPI:
     settings = settings or SalesSettings()
     readiness = []
@@ -82,6 +102,7 @@ def build_app(
             "uow_factory": uow_factory,
             "clock": clock or SystemClock(),
             "gateway": gateway if gateway is not None else build_gateway(settings),
+            "messenger": messenger if messenger is not None else build_messenger(settings),
             "receipts": PdfReceipts(),
             "settings": settings,
         },

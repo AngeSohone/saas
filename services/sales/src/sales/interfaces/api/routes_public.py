@@ -7,6 +7,7 @@ for 20 minutes; the gateway also rate-limits these routes per client address (do
 
 from __future__ import annotations
 
+import hmac
 import html
 import io
 import json
@@ -27,7 +28,8 @@ from gnango_web.versioning import api_router
 from sales.application import orders as od
 from sales.application.spi_events import HandleSpiNotification
 from sales.application.stripe_events import HandleStripeEvent
-from sales.infrastructure import spi
+from sales.application.whatsapp_consent import HandleWhatsAppReplies
+from sales.infrastructure import spi, whatsapp
 from sales.infrastructure.stripe import verify_signature
 from sales.interfaces.api.schemas import (
     PayIn,
@@ -97,6 +99,8 @@ def place_order(shop_id: UUID, body: PlaceOrderIn, request: Request) -> Response
             channel=body.channel,
             social_handle=body.social_handle,
             campaign_id=body.campaign_id,
+            whatsapp_consent=body.whatsapp_consent,
+            delivery=body.delivery.to_domain(),
         )
         return guard.remember(_json(_order(request, order.token), status_code=201))
 
@@ -222,6 +226,49 @@ async def stripe_webhook(request: Request) -> Response:
     confirm = od.ConfirmPayment(_uow(request), _clock(request))
     outcome = await run_in_threadpool(HandleStripeEvent(_uow(request), confirm), event)
     return JSONResponse({"received": True, "outcome": outcome})
+
+
+@router.get(
+    "/public/webhooks/whatsapp",
+    summary="Meta's handshake when the WhatsApp webhook is registered",
+    include_in_schema=False,
+)
+def whatsapp_handshake(
+    request: Request,
+    mode: str = Query("", alias="hub.mode"),
+    token: str = Query("", alias="hub.verify_token"),
+    challenge: str = Query("", alias="hub.challenge"),
+) -> Response:
+    secret = request.app.state.settings.whatsapp_verify_token
+    expected = secret.get_secret_value() if secret else ""
+    if not expected or mode != "subscribe" or not hmac.compare_digest(token, expected):
+        raise NotFound("not found")
+    return Response(challenge, media_type="text/plain")
+
+
+@router.post(
+    "/public/webhooks/whatsapp",
+    summary="WhatsApp customers' answers (opt-in yes / no, STOP): signed, never called by the browser",
+    include_in_schema=False,
+)
+async def whatsapp_webhook(request: Request) -> Response:
+    secret = request.app.state.settings.whatsapp_app_secret
+    if not (secret and secret.get_secret_value()):
+        raise NotFound("not found")
+    payload = await request.body()
+    if len(payload) > 1_000_000 or not whatsapp.verify_signature(
+        payload, request.headers.get(whatsapp.SIGNATURE_HEADER, ""), secret.get_secret_value()
+    ):
+        return JSONResponse({"error": "invalid signature"}, status_code=400)
+    try:
+        body = json.loads(payload)
+    except ValueError:
+        return JSONResponse({"error": "invalid payload"}, status_code=400)
+    if not isinstance(body, dict):
+        return JSONResponse({"error": "invalid payload"}, status_code=400)
+    handle = HandleWhatsAppReplies(_uow(request), _clock(request), whatsapp.parse_replies)
+    applied = await run_in_threadpool(handle, body)
+    return JSONResponse({"received": True, "applied": applied})
 
 
 @router.post(

@@ -54,6 +54,11 @@ class OnShopChanged(_Consumer):
         if data.get("country"):
             shop.country = data["country"]
             shop.market = Market(data["market"]) if data.get("market") else market_for_country(shop.country)
+        if "delivery_fee" in data:  # additive fields of account.shop.updated.v1
+            shop.delivery_fee = int(data["delivery_fee"] or 0)
+            shop.free_delivery_from = (
+                int(data["free_delivery_from"]) if data.get("free_delivery_from") else None
+            )
         uow.shops.save(shop)
 
 
