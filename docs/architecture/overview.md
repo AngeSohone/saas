@@ -46,9 +46,9 @@ flowchart LR
 | Service | Owns (bounded context) | Publishes | Consumes | Sync API used by |
 |---|---|---|---|---|
 | **account-service** | shops, memberships (owner/vendor), invitations, settings, subscriptions; syncs users/roles with Keycloak | `account.shop.*`, `account.member.*` | `payment.subscription.*` | gateway (authz), all clients |
-| **catalog-service** | products, variants, categories, providers, sale prices, images | `catalog.product.*`, `catalog.provider.*` | `inventory.supply.received` (cost projection), `import.batch.*` | clients |
-| **inventory-service** | locations, stock items, movements, supplies, counts, reservations | `inventory.supply.received`, `inventory.stock.changed`, `inventory.stock.low` | `sales.sale.completed`, `sales.order.*`, `sales.return.accepted`, `catalog.product.*` | clients, sales (availability check) |
-| **sales-service** | orders, sales, returns, customers, consent, cash sessions | `sales.sale.completed`, `sales.order.*`, `sales.return.accepted`, `sales.customer.*` | `payment.payment.*`, `payment.refund.*`, `catalog.product.*` (local snapshot), `shopify.order.*`, `social.order.*` | clients |
+| **catalog-service** | products, variants, categories, providers, sale prices, images | `catalog.product.*`, `catalog.provider.*` | `account.shop.*` (currency, tax), `inventory.stock.changed` (average-cost projection), `import.batch.*` | clients |
+| **inventory-service** | locations, stock items, movements, supplies, counts, reservations | `inventory.supply.received`, `inventory.stock.changed`, `inventory.stock.low`, `inventory.reservation.held|refused` | `account.shop.*`, `catalog.product.*` (labels, minimum stock), `sales.order.placed|paid|cancelled` (reserve, sell, release); later `sales.return.accepted` | clients |
+| **sales-service** | orders, sales, receipts, customer book, payments until payment-service (ADR-0011); later returns, consent, cash sessions | `sales.sale.completed`, `sales.order.*`, `sales.payment.confirmed`, `sales.return.accepted`, `sales.customer.*` | `account.shop.*`, `catalog.product.*`, `inventory.stock.changed`, `inventory.reservation.*` (local projections); later `payment.payment.*`, `payment.refund.*`, `shopify.order.*`, `social.order.*` | clients, public pages |
 | **payment-service** | payments, refunds, wallets/cashback, Stripe + SPI adapters, platform billing | `payment.payment.confirmed|failed`, `payment.refund.completed`, `payment.cashback.*`, `payment.subscription.*` | `sales.sale.completed`, `sales.return.accepted` | clients (start payment) |
 | **promotion-service** | promotions, promo codes, pricing quotes | `promotion.promotion.*` | `catalog.product.*`, `sales.sale.completed` (usage count) | sales-service, clients (`/quote`) |
 | **marketing-service** | campaigns, channel posts, newsletters, segments | `marketing.campaign.*`, `marketing.post.publish_requested`, `marketing.newsletter.*` | `inventory.supply.received`, `sales.customer.*`, `analytics.segment.refreshed`, `social.post.*` | clients |
@@ -104,6 +104,8 @@ Sale at the counter (online)
   client ─► gateway ─► sales: POST /v1/sales (sync: promotion quote, inventory availability)
   sales ─► payment: POST /v1/payments (sync: create Stripe/SPI request, returns QR/link)
   Stripe/SPI webhook ─► payment ─► payment.payment.confirmed.v1 ─► sales: Sale.complete() ─► sales.sale.completed.v1
+  (today, ADR-0011: payment link ─► sales: sales.order.placed.v1 ─► inventory reserves ─► inventory.reservation.held.v1 ─►
+   customer pays through sales' PaymentGateway ─► sales.order.paid.v1 ─► inventory sale movement; the receipt is numbered in sales)
      ├─► inventory: decrement stock    ├─► payment: schedule cashback
      ├─► promotion: usage count       ├─► analytics, notification (receipt)
 

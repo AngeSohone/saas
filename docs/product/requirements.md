@@ -25,7 +25,7 @@ Roles: `admin` (Gnango staff), `owner` (shop owner), `vendor` (shop staff). See 
 - Admin can view a shop's data **only** through an audited "support session" the owner can see.
 
 **IAM-05** [R1] *As an owner, I want to set my shop profile (name, logo, country, base currency, tax rate, receipt footer, languages).*
-- The country determines the market (UEMOA / Europe / rest of world), default currency (XOF for UEMOA), default VAT (18 % for the five UEMOA countries), payment methods and data-protection texts. Changing country after the first sale requires support (admin).
+- The country determines the market (UEMOA / Europe / rest of world), default currency (XOF for UEMOA), default VAT (the country's standard rate, e.g. 18 % in CI, SN, ML, BF, TG, BJ; 19 % in NE, GW; table `STANDARD_VAT` in `gnango_kernel.markets`), payment methods and data-protection texts. Changing country after the first sale requires support (admin).
 
 ---
 

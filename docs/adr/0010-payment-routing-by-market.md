@@ -9,7 +9,7 @@ Gnango launches in Côte d'Ivoire, Senegal, Mali, Burkina Faso and Togo, all UEM
 
 ## Decision
 
-- Each shop belongs to a **market**, derived from its country: `uemoa` (CI, SN, ML, BF, TG), `europe`, `rest_of_world`.
+- Each shop belongs to a **market**, derived from its country: `uemoa` (the eight WAEMU members: BJ, BF, CI, GW, ML, NE, SN, TG — launch focus CI, SN, ML, BF, TG), `europe`, `rest_of_world`.
 - `uemoa` shops: **SPI** (via a participant's API) + cash + store credit, in XOF; subscriptions billed in XOF via SPI.
 - `europe` / `rest_of_world` shops: **Stripe** (Gnango Connect platform, shop = connected account, direct charges) + cash + store credit, in EUR/USD; subscriptions via Stripe Billing.
 - payment-service selects the `PaymentGateway` adapter from the shop's market (`PaymentGatewayRouter`). Use cases never name a provider.
