@@ -1,4 +1,9 @@
-import { allowedCurrencies, type Currency } from "@gnango/api-client";
+import {
+  allowedCurrencies,
+  amountToInput,
+  type Currency,
+  parseAmount,
+} from "@gnango/api-client";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -48,7 +53,16 @@ function ShopForm({ shop }: { shop: Shop }) {
   const [returnWindow, setReturnWindow] = useState(
     String(shop.return_window_days),
   );
+  const [deliveryFee, setDeliveryFee] = useState(
+    amountToInput(shop.delivery_fee || null, shop.currency),
+  );
+  const [freeFrom, setFreeFrom] = useState(
+    amountToInput(shop.free_delivery_from, shop.currency),
+  );
   const currencies = allowedCurrencies(shop.market);
+  const feeMinor = deliveryFee.trim() ? parseAmount(deliveryFee, currency) : 0;
+  const freeMinor = freeFrom.trim() ? parseAmount(freeFrom, currency) : null;
+  const feesValid = feeMinor !== null && (freeMinor === null || freeMinor > 0);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -59,6 +73,9 @@ function ShopForm({ shop }: { shop: Shop }) {
         currency,
         tax_rate: taxRate,
         return_window_days: Number(returnWindow),
+        delivery_fee: feeMinor ?? 0,
+        free_delivery_from: freeMinor && freeMinor > 0 ? freeMinor : undefined,
+        clear_free_delivery: freeMinor === null,
       },
     });
     toast(t("settings.saved"));
@@ -139,11 +156,42 @@ function ShopForm({ shop }: { shop: Shop }) {
             )}
           </Field>
         </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label={t("settings.deliveryFee", { currency })}
+            hint={t("settings.deliveryFeeHint")}
+            error={fieldError(update.error, "delivery_fee")}
+          >
+            {(p) => (
+              <Input
+                {...p}
+                inputMode="decimal"
+                value={deliveryFee}
+                onChange={(e) => setDeliveryFee(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field
+            label={t("settings.freeDeliveryFrom", { currency })}
+            hint={t("settings.freeDeliveryHint")}
+            error={fieldError(update.error, "free_delivery_from")}
+            optional
+          >
+            {(p) => (
+              <Input
+                {...p}
+                inputMode="decimal"
+                value={freeFrom}
+                onChange={(e) => setFreeFrom(e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
         <div className="flex justify-end">
           <Button
             type="submit"
             loading={update.isPending}
-            disabled={!name.trim()}
+            disabled={!name.trim() || !feesValid}
           >
             {t("common.save")}
           </Button>

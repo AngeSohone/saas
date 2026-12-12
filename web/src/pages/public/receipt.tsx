@@ -18,11 +18,7 @@ export function ReceiptPage({ token }: { token: string }) {
   return <ReceiptView token={token} receipt={receipt.data} />;
 }
 
-export function shareText(
-  receipt: Receipt,
-  url: string,
-  t: TFunction,
-) {
+export function shareText(receipt: Receipt, url: string, t: TFunction) {
   return t("receipt.shareText", {
     shop: receipt.shop.name,
     number: receipt.sale.receipt_number,
@@ -108,6 +104,14 @@ function ReceiptView({ token, receipt }: { token: string; receipt: Receipt }) {
             ))}
           </tbody>
         </table>
+        {sale.delivery_fee && (
+          <div className="mt-2 flex justify-between text-sm text-muted">
+            <span>{t("delivery.fee")}</span>
+            <span className="tabular-nums">
+              {formatMoney(sale.delivery_fee, locale())}
+            </span>
+          </div>
+        )}
         <div className="mt-3 flex justify-between text-lg font-semibold">
           <span>{t("receipt.paid")}</span>
           <span className="tabular-nums">

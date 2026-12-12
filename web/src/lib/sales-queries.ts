@@ -37,6 +37,36 @@ export function useCustomers(q: string, cursor?: string) {
   });
 }
 
+/** Record that the customer agreed to WhatsApp news, or stopped. */
+export function useSetWhatsAppConsent(customerId: string) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (granted: boolean) =>
+      unwrap(
+        api.sales.PUT("/api/v1/customers/{customer_id}/whatsapp-consent", {
+          params: { path: { customer_id: customerId } },
+          body: { granted },
+        }),
+      ),
+    onSettled: () => invalidate("customers"),
+  });
+}
+
+/** Send the customer the opt-in message (a template approved by Meta); they answer on WhatsApp. */
+export function useRequestWhatsAppConsent(customerId: string) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.sales.POST(
+          "/api/v1/customers/{customer_id}/whatsapp-consent/request",
+          { params: { path: { customer_id: customerId } } },
+        ),
+      ),
+    onSettled: () => invalidate("customers"),
+  });
+}
+
 /** Platform admins: the customers of every shop (one record per shop). */
 export function useAdminCustomers(q: string, cursor?: string) {
   const key = useKey();
@@ -253,7 +283,12 @@ export function useRecordSale() {
 export function useStartCheckout() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ key, ...body }: Omit<ShopSaleInput, "method">) =>
+    mutationFn: ({
+      key,
+      ...body
+    }: Omit<ShopSaleInput, "method"> & {
+      delivery?: { line: string; city: string } | null;
+    }) =>
       unwrap(
         api.sales.POST("/api/v1/sales/checkout", {
           headers: { "Idempotency-Key": key },
@@ -292,6 +327,13 @@ export function usePlaceOrder(shopId: string) {
       channel: SalesChannel;
       social_handle?: string | null;
       campaign_id?: string | null;
+      whatsapp_consent: boolean;
+      delivery: {
+        line: string;
+        city: string;
+        country?: string | null;
+        landmark?: string | null;
+      };
     }) =>
       unwrap(
         api.sales.POST("/api/v1/public/shops/{shop_id}/orders", {

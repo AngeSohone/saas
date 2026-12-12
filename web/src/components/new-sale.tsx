@@ -85,6 +85,8 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
   const [handle, setHandle] = useState("");
   const [method, setMethod] = useState<Method>("cash");
   const [note, setNote] = useState("");
+  const [address, setAddress] = useState("");
+  const [city, setCity] = useState("");
   const [done, setDone] = useState<Sale | null>(null);
 
   const digits = useDebounced(phone.replace(/\D/g, ""), 300);
@@ -127,7 +129,8 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
     ) &&
     phone.trim().length >= 6 &&
     (name.trim() || match) &&
-    (!needsHandle || handle.trim());
+    (!needsHandle || handle.trim()) &&
+    (!address.trim() || city.trim());
 
   const submit = () => {
     const common = {
@@ -144,9 +147,17 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
       note: note.trim() || null,
     };
     if (method === ONLINE)
-      checkout.mutate(common, {
-        onSuccess: (o) => setPay({ id: o.id, token: o.token }),
-      });
+      checkout.mutate(
+        {
+          ...common,
+          delivery: address.trim()
+            ? { line: address.trim(), city: city.trim() }
+            : null,
+        },
+        {
+          onSuccess: (o) => setPay({ id: o.id, token: o.token }),
+        },
+      );
     else record.mutate({ ...common, method }, { onSuccess: setDone });
   };
 
@@ -159,6 +170,8 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
     setName("");
     setHandle("");
     setNote("");
+    setAddress("");
+    setCity("");
     setChannel("store");
     setKey(newUuid());
     record.reset();
@@ -385,6 +398,36 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
                 />
               )}
             </Field>
+          )}
+          {method === ONLINE && (
+            <>
+              <Field
+                label={t("delivery.optional")}
+                optional
+                className="sm:col-span-2"
+              >
+                {(p) => (
+                  <Input
+                    {...p}
+                    maxLength={200}
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                  />
+                )}
+              </Field>
+              {address.trim() && (
+                <Field label={t("delivery.city")} className="sm:col-span-2">
+                  {(p) => (
+                    <Input
+                      {...p}
+                      maxLength={120}
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                    />
+                  )}
+                </Field>
+              )}
+            </>
           )}
           <Field label={t("stock.note")} optional className="sm:col-span-2">
             {(p) => (

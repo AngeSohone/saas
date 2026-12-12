@@ -36,6 +36,8 @@ import {
   useCustomer,
   useCustomers,
   useOrders,
+  useRequestWhatsAppConsent,
+  useSetWhatsAppConsent,
   useUpdateCustomer,
 } from "@/lib/sales-queries";
 import { useDebounced } from "@/lib/use-debounced";
@@ -399,6 +401,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
                 </dd>
               </div>
             )}
+            <WhatsAppConsentRow customer={c} />
             <div>
               <dt className="mb-1 text-muted">{t("customers.socials")}</dt>
               <dd>
@@ -461,5 +464,91 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
         <CustomerDialog customer={c} onClose={() => setEditing(false)} />
       )}
     </>
+  );
+}
+
+const CONSENT_TONE = {
+  unknown: undefined,
+  requested: "warning",
+  granted: "brand",
+  declined: "danger",
+  withdrawn: "danger",
+} as const;
+
+/** WhatsApp marketing consent: recorded by the shop, or asked with the opt-in message approved by Meta. */
+function WhatsAppConsentRow({ customer: c }: { customer: Customer }) {
+  const { t } = useTranslation();
+  const shop = useShop();
+  const toast = useToast();
+  const record = useSetWhatsAppConsent(c.id);
+  const ask = useRequestWhatsAppConsent(c.id);
+  const state = c.whatsapp_consent;
+  const canWrite = shop.can("sales.customers.write");
+  const askable = state === "unknown" || state === "requested";
+  return (
+    <div>
+      <dt className="mb-1 text-muted">{t("customers.consent.title")}</dt>
+      <dd className="flex flex-col gap-2">
+        <span>
+          <Badge tone={CONSENT_TONE[state]}>
+            {t(`customers.consent.${state}`)}
+          </Badge>
+          {c.whatsapp_consent_source && (
+            <span className="ml-2 text-xs text-muted">
+              {t(`customers.consent.via.${c.whatsapp_consent_source}`)}
+              {c.whatsapp_consent_at
+                ? ` · ${formatDate(c.whatsapp_consent_at, locale())}`
+                : ""}
+            </span>
+          )}
+        </span>
+        {canWrite && (
+          <span className="flex flex-wrap gap-2">
+            {state !== "granted" &&
+              state !== "declined" &&
+              state !== "withdrawn" && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={record.isPending}
+                  onClick={() => record.mutate(true)}
+                >
+                  {t("customers.consent.record")}
+                </Button>
+              )}
+            {askable && (
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={ask.isPending}
+                onClick={() =>
+                  ask.mutate(undefined, {
+                    onSuccess: () => toast(t("customers.consent.asked")),
+                  })
+                }
+              >
+                {t("customers.consent.ask")}
+              </Button>
+            )}
+            {state === "granted" && (
+              <Button
+                size="sm"
+                variant="ghost"
+                loading={record.isPending}
+                onClick={() => record.mutate(false)}
+              >
+                {t("customers.consent.stop")}
+              </Button>
+            )}
+          </span>
+        )}
+        <ErrorBanner error={record.error ?? ask.error} />
+        {state === "unknown" && (
+          <span className="text-xs text-muted">
+            {t("customers.consent.hint")}
+          </span>
+        )}
+      </dd>
+    </div>
   );
 }

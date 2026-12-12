@@ -412,6 +412,22 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
               ))}
             </tbody>
           </Table>
+          {o.delivery && (
+            <Card>
+              <CardTitle>{t("delivery.title")}</CardTitle>
+              <p className="text-sm">
+                {o.delivery.line}
+                <br />
+                {o.delivery.city}
+                {o.delivery.country ? `, ${o.delivery.country}` : ""}
+                {o.delivery.landmark && (
+                  <span className="mt-1 block text-muted">
+                    {t("delivery.landmark")} : {o.delivery.landmark}
+                  </span>
+                )}
+              </p>
+            </Card>
+          )}
           <Card>
             <CardTitle>{t("payments.title")}</CardTitle>
             {o.payments.length === 0 ? (
@@ -493,6 +509,14 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
               <p className="rounded-md bg-danger-soft px-3 py-2 text-danger">
                 {t("orders.outOfStockNote")}
               </p>
+            )}
+            {o.delivery_fee && (
+              <div className="flex justify-between border-t border-line pt-3">
+                <dt className="text-muted">{t("delivery.fee")}</dt>
+                <dd className="tabular-nums">
+                  {formatMoney(o.delivery_fee, locale())}
+                </dd>
+              </div>
             )}
             <div className="flex justify-between border-t border-line pt-3 text-base font-semibold">
               <dt>{t("common.total")}</dt>

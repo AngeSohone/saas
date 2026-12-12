@@ -15,7 +15,7 @@ import {
   Smartphone,
   XCircle,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -53,6 +53,15 @@ export function OrderStatusPage({ token }: { token: string }) {
 function OrderStatus({ order }: { order: PublicOrder }) {
   const { t } = useTranslation();
   const productId = order.lines[0]?.product_id;
+  // Paid while this page was open: close it once the customer has seen the confirmation. A browser only
+  // lets a script close a page that a script opened, so otherwise the confirmation stays with a close button.
+  const seen = useRef(order.status);
+  useEffect(() => {
+    if (order.status !== "paid") return;
+    if (seen.current === "paid" && !window.opener) return; // came back to an old receipt: leave it open
+    const timer = window.setTimeout(() => window.close(), 3000);
+    return () => window.clearTimeout(timer);
+  }, [order.status]);
   const back = productId ? (
     <Link
       to="/p/$shopId/$productId"
@@ -81,6 +90,7 @@ function OrderStatus({ order }: { order: PublicOrder }) {
           tone="brand"
           icon={<CheckCircle2 className="size-6" aria-hidden />}
           title={t("orderPage.paid", { name: order.buyer_name })}
+          body={t("orderPage.canClose")}
         >
           {order.receipt_token && (
             <Link to="/r/$token" params={{ token: order.receipt_token }}>
@@ -90,6 +100,13 @@ function OrderStatus({ order }: { order: PublicOrder }) {
               </Button>
             </Link>
           )}
+          <Button
+            className="mt-2"
+            variant="secondary"
+            onClick={() => window.close()}
+          >
+            {t("orderPage.closePage")}
+          </Button>
         </State>
       )}
       {order.status === "out_of_stock" && (
@@ -134,12 +151,29 @@ function Summary({ order }: { order: PublicOrder }) {
           </li>
         ))}
       </ul>
+      {order.delivery_fee && (
+        <div className="mt-2 flex justify-between text-sm text-muted">
+          <span>{t("delivery.fee")}</span>
+          <span className="tabular-nums">
+            {formatMoney(order.delivery_fee, locale())}
+          </span>
+        </div>
+      )}
       <div className="mt-3 flex justify-between border-t border-line pt-3 font-semibold">
         <span>{t("common.total")}</span>
         <span className="tabular-nums">
           {formatMoney(order.total, locale())}
         </span>
       </div>
+      {order.delivery && (
+        <p className="mt-3 border-t border-line pt-3 text-sm text-muted">
+          <span className="font-medium text-ink">{t("delivery.title")}</span>
+          <br />
+          {[order.delivery.line, order.delivery.city, order.delivery.landmark]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
     </Card>
   );
 }

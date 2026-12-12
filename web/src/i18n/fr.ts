@@ -30,6 +30,7 @@ const fr = {
     customers: "Clients",
   },
   common: {
+    subtotal: "Sous-total",
     save: "Enregistrer",
     cancel: "Annuler",
     create: "Créer",
@@ -149,6 +150,24 @@ const fr = {
       "Le carnet clients de la boutique : un client par numéro de téléphone, enrichi à chaque vente.",
     new: "Nouveau client",
     location: "Ville et pays",
+    consent: {
+      title: "Actualités WhatsApp",
+      unknown: "Pas encore demandé",
+      requested: "Demande envoyée",
+      granted: "Accepté",
+      declined: "Refusé",
+      withdrawn: "Arrêté (STOP)",
+      via: {
+        shop: "noté par la boutique",
+        checkout: "case cochée au paiement",
+        reply: "réponse sur WhatsApp",
+      },
+      record: "Il a accepté",
+      ask: "Demander son accord",
+      asked: "Message de demande envoyé sur WhatsApp",
+      stop: "Il ne veut plus",
+      hint: "Aucun message promotionnel n'est envoyé sans son accord.",
+    },
     edit: "Modifier le client",
     search: "Nom, téléphone ou compte…",
     empty:
@@ -231,7 +250,18 @@ const fr = {
     poweredBy: "Paiement sécurisé avec Gnango",
     notFound: "Ce lien n'existe pas ou n'est plus valable.",
   },
+  delivery: {
+    title: "Livraison",
+    fee: "Livraison",
+    free: "Offerte",
+    address: "Adresse de livraison",
+    addressHint: "Rue, quartier ou cité",
+    city: "Ville",
+    landmark: "Repère",
+    optional: "Adresse de livraison (si le client est livré)",
+  },
   storefront: {
+    news: "J'accepte de recevoir les nouveautés de {{shop}} sur WhatsApp (je peux répondre STOP à tout moment).",
     variant: "Modèle",
     quantity: "Quantité",
     less: "Moins",
@@ -260,6 +290,8 @@ const fr = {
   orderPage: {
     title: "Commande {{number}}",
     placed: "Nous réservons votre article…",
+    canClose: "Paiement reçu : vous pouvez fermer cette page.",
+    closePage: "Fermer la page",
     held: "Article réservé pour vous : {{time}} pour payer",
     pending: "Votre paiement est en cours.",
     resume: "Reprendre le paiement",
@@ -1050,6 +1082,11 @@ const fr = {
     currency: "Devise",
     taxRate: "TVA par défaut (%)",
     returnWindow: "Délai de retour (jours)",
+    deliveryFee: "Frais de livraison ({{currency}})",
+    deliveryFeeHint:
+      "Ajoutés à chaque commande livrée. 0 : livraison gratuite.",
+    freeDeliveryFrom: "Livraison offerte dès ({{currency}})",
+    freeDeliveryHint: "Laisser vide : jamais offerte.",
     saved: "Boutique mise à jour",
   },
   invitation: {

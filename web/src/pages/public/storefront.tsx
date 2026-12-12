@@ -94,10 +94,23 @@ function ProductOrder({
         : "web",
   );
   const [handle, setHandle] = useState("");
+  const [address, setAddress] = useState("");
+  const [city, setCity] = useState("");
+  const [landmark, setLandmark] = useState("");
+  const [news, setNews] = useState(false); // opt-in to the shop's news on WhatsApp: never pre-ticked
   const variant = page.variants.find((v) => v.variant_id === variantId);
   const total = variant?.price
     ? { ...variant.price, amount: variant.price.amount * quantity }
     : null;
+  // shown before ordering; the server computes the real fee and adds it to the order
+  const fee =
+    page.delivery_fee &&
+    total &&
+    !(page.free_delivery_from && total.amount >= page.free_delivery_from.amount)
+      ? page.delivery_fee
+      : null;
+  const grandTotal =
+    total && fee ? { ...total, amount: total.amount + fee.amount } : total;
   const needsHandle = NEEDS_ACCOUNT.includes(channel);
   const payable = page.methods.length > 0;
   const valid =
@@ -106,6 +119,8 @@ function ProductOrder({
     payable &&
     name.trim() &&
     phone.trim().length >= 6 &&
+    address.trim().length >= 3 &&
+    city.trim() &&
     (!needsHandle || handle.trim());
 
   const submit = () =>
@@ -118,6 +133,13 @@ function ProductOrder({
         phone: phone.trim(),
         channel,
         social_handle: handle.trim() || null,
+        whatsapp_consent: news,
+        delivery: {
+          line: address.trim(),
+          city: city.trim(),
+          country: page.shop.country ?? null,
+          landmark: landmark.trim() || null,
+        },
         // a mangled link must not block the order: only a real campaign id is sent
         campaign_id: search.c && UUID.test(search.c) ? search.c : null,
       },
@@ -233,6 +255,44 @@ function ProductOrder({
               />
             )}
           </Field>
+          <Field
+            label={t("delivery.address")}
+            hint={t("delivery.addressHint")}
+            error={fieldError(place.error, "delivery")}
+          >
+            {(p) => (
+              <Input
+                {...p}
+                autoComplete="street-address"
+                maxLength={200}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+              />
+            )}
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("delivery.city")}>
+              {(p) => (
+                <Input
+                  {...p}
+                  autoComplete="address-level2"
+                  maxLength={120}
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                />
+              )}
+            </Field>
+            <Field label={t("delivery.landmark")} optional>
+              {(p) => (
+                <Input
+                  {...p}
+                  maxLength={200}
+                  value={landmark}
+                  onChange={(e) => setLandmark(e.target.value)}
+                />
+              )}
+            </Field>
+          </div>
           <Field label={t("storefront.channel")}>
             {(p) => (
               <Select
@@ -273,17 +333,44 @@ function ProductOrder({
               )}
             </Field>
           )}
+          <label className="flex items-start gap-2 text-sm text-muted">
+            <input
+              type="checkbox"
+              className="mt-1 size-4"
+              checked={news}
+              onChange={(e) => setNews(e.target.checked)}
+            />
+            <span>{t("storefront.news", { shop: page.shop.name })}</span>
+          </label>
           <ErrorBanner error={place.error} />
           {!payable && (
             <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
               {t("storefront.noOnlinePayment")}
             </p>
           )}
-          <div className="flex items-center justify-between border-t border-line pt-4">
-            <span className="text-sm text-muted">{t("common.total")}</span>
-            <span className="text-xl font-semibold tabular-nums">
-              {formatMoney(total, locale())}
-            </span>
+          <div className="flex flex-col gap-1 border-t border-line pt-4">
+            {page.delivery_fee && (
+              <>
+                <div className="flex justify-between text-sm text-muted">
+                  <span>{t("common.subtotal")}</span>
+                  <span className="tabular-nums">
+                    {formatMoney(total, locale())}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm text-muted">
+                  <span>{t("delivery.fee")}</span>
+                  <span className="tabular-nums">
+                    {fee ? formatMoney(fee, locale()) : t("delivery.free")}
+                  </span>
+                </div>
+              </>
+            )}
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted">{t("common.total")}</span>
+              <span className="text-xl font-semibold tabular-nums">
+                {formatMoney(grandTotal, locale())}
+              </span>
+            </div>
           </div>
           <Button
             className="w-full"
