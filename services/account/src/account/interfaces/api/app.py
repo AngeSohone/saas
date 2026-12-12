@@ -1,0 +1,57 @@
+"""Composition root for the account API."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import FastAPI
+from gnango_db.base import make_engine
+from gnango_kernel.clock import Clock, SystemClock
+from gnango_web.app import build_cache, build_token_verifier, create_app
+from gnango_web.telemetry import instrument_sqlalchemy
+from sqlalchemy import text
+
+from account.infrastructure.payments import NoGateway, SandboxGateway
+from account.infrastructure.secrets import FernetSecretBox
+from account.infrastructure.sql import sql_uow_factory
+from account.interfaces.api.admin_v1 import router as admin_router
+from account.interfaces.api.routes_v1 import router
+from account.settings import AccountSettings
+
+
+def build_app(
+    settings: AccountSettings | None = None,
+    *,
+    uow_factory: Any = None,
+    token_verifier: Any = None,
+    cache: Any = None,
+    clock: Clock | None = None,
+    secret_box: Any = None,
+    payment_gateway: Any = None,
+) -> FastAPI:
+    settings = settings or AccountSettings()
+    readiness = []
+    if uow_factory is None:
+        engine = make_engine(settings.database_url)
+        instrument_sqlalchemy(engine)
+        uow_factory = sql_uow_factory(engine)
+
+        def database() -> None:
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+
+        readiness.append(database)
+    return create_app(
+        settings=settings,
+        routers=[router, admin_router],
+        token_verifier=token_verifier or build_token_verifier(settings),
+        cache=cache or build_cache(settings),
+        readiness=readiness,
+        state={
+            "uow_factory": uow_factory,
+            "clock": clock or SystemClock(),
+            "secret_box": secret_box or FernetSecretBox(settings.encryption_keys),
+            "payment_gateway": payment_gateway
+            or (SandboxGateway(settings.web_app_url) if settings.payments_sandbox else NoGateway()),
+        },
+    )

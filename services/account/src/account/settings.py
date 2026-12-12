@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+from gnango_web.settings import ServiceSettings
+from pydantic import SecretStr, model_validator
+
+from account.infrastructure.secrets import DEV_KEY
+
+
+class AccountSettings(ServiceSettings):
+    service_name: str = "account"
+    invitation_ttl_days: int = 7
+    web_app_url: str = "http://localhost:5173"
+    min_supported_app_version: str = "1.0.0"
+    # Fernet keys encrypting platform integration secrets, comma-separated, newest first (rotation).
+    # Generate one: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    integrations_encryption_keys: SecretStr = SecretStr("")
+    # Off: platform admins create shops and invite their owner. On: anyone signed in may create a shop.
+    self_service_shops: bool = False
+    # Dev only: online subscription payments go to a fake checkout page of the web app (no real money).
+    # Unset: on in dev, off elsewhere. Refused outside dev.
+    payments_sandbox: bool | None = None
+
+    @model_validator(mode="after")
+    def _encryption_keys(self) -> AccountSettings:
+        keys = self.encryption_keys
+        if self.environment == "dev" and not keys:
+            self.integrations_encryption_keys = SecretStr(DEV_KEY)
+        elif not keys or DEV_KEY in keys:
+            raise ValueError("INTEGRATIONS_ENCRYPTION_KEYS must be set (and not the dev key) outside dev")
+        if self.payments_sandbox is None:
+            self.payments_sandbox = self.environment == "dev"
+        elif self.payments_sandbox and self.environment != "dev":
+            raise ValueError("PAYMENTS_SANDBOX takes no real money: it is refused outside dev")
+        return self
+
+    @property
+    def encryption_keys(self) -> list[str]:
+        return [
+            k.strip() for k in self.integrations_encryption_keys.get_secret_value().split(",") if k.strip()
+        ]

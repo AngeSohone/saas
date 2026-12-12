@@ -1,0 +1,473 @@
+from __future__ import annotations
+
+from datetime import datetime
+from decimal import Decimal
+from typing import Literal
+from uuid import UUID
+
+from gnango_kernel.markets import CountryProfile, Market
+from gnango_kernel.money import Currency
+from gnango_kernel.permissions import Role
+from gnango_web.schemas import MoneyModel
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+from account.domain.billing import PaymentMethod, PaymentStatus, SubscriptionPayment
+from account.domain.integrations import IntegrationEnvironment, IntegrationKind, PlatformIntegration, Provider
+from account.domain.model import Invitation, Shop
+from account.domain.subscriptions import PLANS, Feature, Plan, Status, Subscription, SuspensionReason
+
+
+class ShopCreateIn(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"example": {"name": "Boutique Awa", "country": "SN"}})
+
+    name: str = Field(min_length=1, max_length=120)
+    country: str = Field(
+        min_length=2, max_length=2, description="ISO 3166-1 alpha-2, e.g. SN, CI, ML, BF, TG, FR"
+    )
+    currency: Currency | None = Field(default=None, description="Defaults from the market (XOF in UEMOA)")
+
+
+class ShopPatchIn(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    currency: Currency | None = None
+    tax_rate: Decimal | None = Field(default=None, ge=0, le=100)
+    languages: list[str] | None = None
+    return_window_days: int | None = Field(default=None, ge=0, le=90)
+
+
+class MemberOut(BaseModel):
+    user_id: UUID
+    email: str
+    role: Role
+    active: bool
+
+
+class ShopOut(BaseModel):
+    id: UUID
+    name: str
+    country: str
+    market: Market
+    currency: Currency
+    tax_rate: Decimal
+    languages: list[str]
+    return_window_days: int
+    version: int
+
+    @classmethod
+    def of(cls, shop: Shop) -> ShopOut:
+        return cls(
+            id=shop.id,
+            name=shop.name,
+            country=shop.country,
+            market=shop.market,
+            currency=shop.currency,
+            tax_rate=shop.tax_rate,
+            languages=shop.languages,
+            return_window_days=shop.return_window_days,
+            version=shop.version,
+        )
+
+
+class MembershipOut(BaseModel):
+    shop_id: UUID
+    name: str
+    role: Role
+    market: Market
+    currency: Currency
+
+
+class MeOut(BaseModel):
+    user_id: UUID
+    email: str | None
+    name: str | None
+    is_admin: bool
+    shops: list[MembershipOut]
+
+
+class MemberPatchIn(BaseModel):
+    role: Role | None = None
+    active: bool | None = None
+
+
+class InvitationIn(BaseModel):
+    email: EmailStr
+    role: Role = Role.VENDOR
+
+
+class InvitationOut(BaseModel):
+    id: UUID
+    email: str
+    role: Role
+    status: str
+    expires_at: datetime
+    accept_url: str | None = None
+
+    @classmethod
+    def of(cls, inv: Invitation, accept_url: str | None = None) -> InvitationOut:
+        return cls(
+            id=inv.id,
+            email=inv.email,
+            role=inv.role,
+            status=inv.status.value,
+            expires_at=inv.expires_at,
+            accept_url=accept_url,
+        )
+
+
+class AuthzOut(BaseModel):
+    user_id: UUID
+    shop_id: UUID
+    role: Role
+    permissions: list[str]
+    plan: str = "starter"
+    status: str = Field(default="trial", description="trial, active, expired or suspended")
+    blocked: bool = Field(False, description="Expired or suspended: members only reach billing")
+    features: list[str] = Field(
+        default_factory=list, description="Features of the plan, after admin overrides"
+    )
+
+
+class CountryOut(BaseModel):
+    """What a shop opened in this country starts with (ADR-0010)."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "code": "SN",
+                "market": "uemoa",
+                "currency": "XOF",
+                "currencies": ["XOF"],
+                "tax_rate": "18.00",
+                "payout_provider": "spi",
+            }
+        }
+    )
+
+    code: str = Field(description="ISO 3166-1 alpha-2")
+    market: Market
+    currency: Currency = Field(description="Default currency")
+    currencies: list[Currency] = Field(description="Currencies a shop of this country may use")
+    tax_rate: Decimal = Field(description="Standard VAT (%) a new shop starts with; 0 when none")
+    payout_provider: Literal["spi", "stripe"]
+
+    @classmethod
+    def of(cls, p: CountryProfile) -> CountryOut:
+        return cls(
+            code=p.code,
+            market=p.market,
+            currency=p.currency,
+            currencies=list(p.currencies),
+            tax_rate=p.tax_rate,
+            payout_provider="spi" if p.payout_provider == "spi" else "stripe",
+        )
+
+
+class ClientConfigOut(BaseModel):
+    api_versions: list[str]
+    min_supported_app_version: str
+
+
+class IntegrationFieldOut(BaseModel):
+    name: str
+    secret: bool
+    required: bool
+    pattern: str | None = Field(default=None, description="Expected format (regular expression)")
+    value: str | None = Field(default=None, description="Current value; always null for secrets")
+    is_set: bool
+    hint: str | None = Field(default=None, description="Masked secret, e.g. sk_test_…4242")
+
+
+class IntegrationOut(BaseModel):
+    provider: Provider
+    kind: IntegrationKind
+    markets: list[str]
+    environment: IntegrationEnvironment
+    enabled: bool
+    configured: bool = Field(description="Every required field is set")
+    missing: list[str]
+    fields: list[IntegrationFieldOut]
+    version: int = Field(description="0 when never configured")
+    updated_at: datetime | None
+    updated_by: UUID | None
+
+    @classmethod
+    def of(cls, i: PlatformIntegration) -> IntegrationOut:
+        fields = []
+        for f in i.spec.fields:
+            sealed = i.secrets.get(f.name) if f.secret else None
+            value = None if f.secret else i.settings.get(f.name)
+            fields.append(
+                IntegrationFieldOut(
+                    name=f.name,
+                    secret=f.secret,
+                    required=f.required,
+                    pattern=f.pattern,
+                    value=value,
+                    is_set=bool(sealed or value),
+                    hint=sealed.hint if sealed else None,
+                )
+            )
+        return cls(
+            provider=i.provider,
+            kind=i.spec.kind,
+            markets=list(i.spec.markets),
+            environment=i.environment,
+            enabled=i.enabled,
+            configured=not i.missing,
+            missing=i.missing,
+            fields=fields,
+            version=i.version,
+            updated_at=i.updated_at,
+            updated_by=i.updated_by,
+        )
+
+
+class IntegrationPatchIn(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "environment": "sandbox",
+                "settings": {"publishable_key": "pk_test_51Abc..."},
+                "secrets": {"secret_key": "sk_test_51Abc...", "webhook_secret": "whsec_..."},
+                "enabled": True,
+            }
+        }
+    )
+
+    environment: IntegrationEnvironment | None = None
+    enabled: bool | None = None
+    settings: dict[str, str | None] = Field(
+        default_factory=dict, description="Public values; null clears an optional field"
+    )
+    secrets: dict[str, str | None] = Field(
+        default_factory=dict,
+        description="Write-only: omit a secret to keep it, null clears an optional one. Never returned.",
+    )
+
+
+class PaymentAccountsOut(BaseModel):
+    spi_enabled: bool
+    spi_merchant_id: str | None
+    stripe_enabled: bool
+    stripe_account_id: str | None
+    spi_pending: bool = Field(False, description="Entered by the owner, waiting for a platform admin")
+    stripe_pending: bool = False
+    submitted_at: datetime | None = None
+    provider: Literal["spi", "stripe"] = Field(description="How the shop is paid, by market (ADR-0010)")
+
+
+class PayoutAccountIn(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"example": {"account_id": "MERCH-CI-0042"}})
+
+    account_id: str = Field(min_length=3, max_length=120, description="SPI merchant id, or Stripe acct_…")
+
+
+class SuspensionOut(BaseModel):
+    reason: SuspensionReason
+    note: str | None
+    since: datetime
+
+
+class SubscriptionOut(BaseModel):
+    plan: Plan
+    status: Status
+    blocked: bool = Field(description="Expired or suspended: the shop cannot be used until reactivated")
+    suspension: SuspensionOut | None = None
+    trial_ends_at: datetime | None
+    period_start: datetime | None
+    period_end: datetime | None
+    ends_at: datetime | None
+    features: list[Feature] = Field(
+        description="Effective features (plan + overrides, payments when enabled)"
+    )
+    overrides: dict[Feature, bool]
+    max_users: int | None
+    max_products: int | None
+    payments: PaymentAccountsOut
+    version: int
+
+    @classmethod
+    def of(cls, s: Subscription, now: datetime) -> SubscriptionOut:
+        return cls(
+            plan=s.plan,
+            status=s.status(now),
+            blocked=s.blocked(now),
+            suspension=SuspensionOut(
+                reason=s.suspension.reason, note=s.suspension.note, since=s.suspension.since
+            )
+            if s.suspension
+            else None,
+            trial_ends_at=s.trial_ends_at,
+            period_start=s.period_start,
+            period_end=s.period_end,
+            ends_at=s.ends_at(),
+            features=sorted(s.features(now)),
+            overrides=dict(s.overrides),
+            max_users=s.limits.max_users,
+            max_products=s.limits.max_products,
+            payments=PaymentAccountsOut(
+                **{k: v for k, v in vars(s.payments).items() if k != "submitted_by"},
+                provider=s.payout_provider,
+            ),
+            version=s.version,
+        )
+
+
+class PlanOut(BaseModel):
+    plan: Plan
+    features: list[Feature]
+    max_users: int | None
+    max_products: int | None
+    trial_days: int | None = None
+
+
+class AdminShopOut(BaseModel):
+    id: UUID
+    name: str
+    country: str
+    market: Market
+    currency: Currency
+    tax_rate: Decimal = Field(description="Shop default VAT (%)")
+    owners: list[str] = Field(description="E-mails of the active owners")
+    members: int
+    pending_owner: str | None = Field(default=None, description="Invited owner who has not joined yet")
+    subscription: SubscriptionOut | None
+
+
+class AdminShopCreateIn(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {"name": "Boutique Awa", "country": "SN", "owner_email": "user-test@example.com"}
+        }
+    )
+
+    name: str = Field(min_length=1, max_length=120)
+    country: str = Field(min_length=2, max_length=2)
+    owner_email: EmailStr
+    currency: Currency | None = None
+    trial_days: int = Field(default=30, ge=1, le=365)
+
+
+class AdminShopCreatedOut(BaseModel):
+    shop: AdminShopOut
+    invitation_url: str
+
+
+class PaymentSwitchIn(BaseModel):
+    enabled: bool
+    account_id: str | None = Field(default=None, description="SPI merchant id, or Stripe acct_…")
+
+
+class SubscriptionPatchIn(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "plan": "standard",
+                "period_start": "2026-12-04T00:00:00Z",
+                "period_end": "2027-12-04T00:00:00Z",
+                "features": {"social.tiktok": True},
+                "spi": {"enabled": True, "account_id": "MERCH-SN-0042"},
+            }
+        }
+    )
+
+    plan: Plan | None = None
+    trial_ends_at: datetime | None = Field(default=None, description="End of the Starter demo")
+    period_start: datetime | None = None
+    period_end: datetime | None = Field(default=None, description="End of the paid period")
+    features: dict[Feature, bool | None] = Field(
+        default_factory=dict,
+        description="true/false overrides the plan for this shop; null restores the plan",
+    )
+    spi: PaymentSwitchIn | None = None
+    stripe: PaymentSwitchIn | None = None
+
+
+def plan_catalogue() -> list[PlanOut]:
+    from account.domain.subscriptions import TRIAL_DAYS
+
+    return [
+        PlanOut(
+            plan=p.plan,
+            features=sorted(p.features),
+            max_users=p.max_users,
+            max_products=p.max_products,
+            trial_days=TRIAL_DAYS if p.plan is Plan.STARTER else None,
+        )
+        for p in PLANS.values()
+    ]
+
+
+class PaymentOut(BaseModel):
+    id: UUID
+    plan: Plan
+    months: int
+    amount: MoneyModel
+    method: PaymentMethod
+    status: PaymentStatus
+    reference: str | None
+    checkout_url: str | None = Field(description="Where the owner pays (pending online payments)")
+    created_at: datetime
+    paid_at: datetime | None
+
+    @classmethod
+    def of(cls, p: SubscriptionPayment) -> PaymentOut:
+        return cls(
+            id=p.id,
+            plan=p.plan,
+            months=p.months,
+            amount=MoneyModel(amount=p.amount.amount_minor, currency=p.amount.currency),
+            method=p.method,
+            status=p.status,
+            reference=p.reference,
+            checkout_url=p.checkout_url if p.status is PaymentStatus.PENDING else None,
+            created_at=p.created_at,
+            paid_at=p.paid_at,
+        )
+
+
+class PlanPriceOut(BaseModel):
+    plan: Plan
+    monthly: MoneyModel
+
+
+class BillingOut(BaseModel):
+    subscription: SubscriptionOut
+    method: PaymentMethod = Field(description="How this shop pays online: SPI (UEMOA) or Stripe")
+    online: bool = Field(description="Online payment is available; otherwise contact Gnango")
+    prices: list[PlanPriceOut]
+    payments: list[PaymentOut]
+
+
+class StartPaymentIn(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"example": {"plan": "standard", "months": 12}})
+
+    plan: Plan
+    months: int = Field(ge=1, le=24)
+
+
+class SandboxOutcomeIn(BaseModel):
+    paid: bool
+
+
+class SuspendIn(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"example": {"reason": "non_payment", "note": "Facture de novembre"}}
+    )
+
+    reason: SuspensionReason
+    note: str | None = Field(default=None, max_length=500)
+
+
+class RecordPaymentIn(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {"plan": "standard", "months": 12, "method": "mobile_money", "reference": "OM-88213"}
+        }
+    )
+
+    plan: Plan
+    months: int = Field(ge=1, le=24)
+    method: PaymentMethod
+    amount: MoneyModel | None = Field(default=None, description="Defaults to the plan's price")
+    reference: str | None = Field(default=None, max_length=120)
