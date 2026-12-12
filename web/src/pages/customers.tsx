@@ -382,6 +382,23 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
                 <dd className="font-medium">{c.email}</dd>
               </div>
             )}
+            {(c.city || c.country) && (
+              <div>
+                <dt className="text-muted">{t("customers.location")}</dt>
+                <dd className="font-medium">
+                  {[
+                    c.city,
+                    c.country
+                      ? (new Intl.DisplayNames([locale()], {
+                          type: "region",
+                        }).of(c.country) ?? c.country)
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </dd>
+              </div>
+            )}
             <div>
               <dt className="mb-1 text-muted">{t("customers.socials")}</dt>
               <dd>

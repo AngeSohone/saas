@@ -50,6 +50,7 @@ import { TeamPage } from "@/pages/team";
 import { TransfersPage } from "@/pages/transfers";
 import { IntegrationPage } from "@/pages/admin/integration";
 import { IntegrationsPage } from "@/pages/admin/integrations";
+import { AdminCustomersPage } from "@/pages/admin/customers";
 import { AdminShopPage } from "@/pages/admin/shop";
 import { ShopsPage } from "@/pages/admin/shops";
 import { BillingPage, SandboxCheckoutPage } from "@/pages/billing";
@@ -296,6 +297,11 @@ const routeTree = root.addChildren([
   route("/billing", BillingPage),
   sandboxRoute,
   invitationRoute,
+  route("/admin/customers", () => (
+    <AdminOnly>
+      <AdminCustomersPage />
+    </AdminOnly>
+  )),
   route("/admin/integrations", () => (
     <AdminOnly>
       <IntegrationsPage />

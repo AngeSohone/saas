@@ -37,6 +37,36 @@ export function useCustomers(q: string, cursor?: string) {
   });
 }
 
+/** Platform admins: the customers of every shop (one record per shop). */
+export function useAdminCustomers(q: string, cursor?: string) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("admin-customers", "list", q, cursor ?? ""),
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/admin/customers", {
+          params: { query: { q: q || undefined, cursor, limit: PAGE } },
+        }),
+      ),
+  });
+}
+
+/** One customer record and the same person's records in the other shops. */
+export function useAdminCustomer(id: string | null) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("admin-customers", id),
+    enabled: id !== null,
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/admin/customers/{customer_id}", {
+          params: { path: { customer_id: id! } },
+        }),
+      ),
+  });
+}
+
 export function useCustomer(id: string) {
   const key = useKey();
   return useQuery({
@@ -175,6 +205,20 @@ export function useSales(filters: {
   });
 }
 
+/** The latest paid sales, followed every 15 s (the owner's notifications). */
+export function useRecentSales(enabled = true) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("sales", "recent"),
+    enabled,
+    refetchInterval: 15_000,
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/sales", { params: { query: { limit: 10 } } }),
+      ),
+  });
+}
+
 export interface ShopSaleInput {
   key: string;
   lines: {
@@ -202,6 +246,21 @@ export function useRecordSale() {
       ),
     onSettled: () =>
       invalidate("sales", "orders", "payments", "customers", "stock"),
+  });
+}
+
+/** A vendor rings up products and the customer pays by link or QR code (stock is held meanwhile). */
+export function useStartCheckout() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ key, ...body }: Omit<ShopSaleInput, "method">) =>
+      unwrap(
+        api.sales.POST("/api/v1/sales/checkout", {
+          headers: { "Idempotency-Key": key },
+          body,
+        }),
+      ),
+    onSettled: () => invalidate("orders", "stock"),
   });
 }
 

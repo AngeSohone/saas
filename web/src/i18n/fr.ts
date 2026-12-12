@@ -6,6 +6,7 @@ const fr = {
   nav: {
     dashboard: "Accueil",
     gettingStarted: "Prise en main",
+    adminCustomers: "Clients (plateforme)",
     products: "Produits",
     stock: "Stock",
     supplies: "Approvisionnements",
@@ -147,6 +148,7 @@ const fr = {
     subtitle:
       "Le carnet clients de la boutique : un client par numéro de téléphone, enrichi à chaque vente.",
     new: "Nouveau client",
+    location: "Ville et pays",
     edit: "Modifier le client",
     search: "Nom, téléphone ou compte…",
     empty:
@@ -178,8 +180,39 @@ const fr = {
     cash: "Espèces",
     mobile_money: "Mobile money",
   },
+  notifications: {
+    title: "Ventes payées",
+    bell: "Notifications : {{count}} nouvelle(s) vente(s)",
+    empty: "Aucune vente payée pour le moment.",
+    toast: "Nouvelle vente payée : {{customer}} · {{total}}",
+  },
   newSale: {
     title: "Nouvelle vente",
+    online: "Paiement en ligne (lien ou QR code)",
+    submitOnline: "Générer le paiement ({{total}})",
+    payTitle: "Paiement de la commande {{number}}",
+    payWaiting:
+      "Le client scanne ce code ou ouvre le lien pour payer {{total}}.",
+    qrAlt: "QR code de paiement",
+    payMethods:
+      "Portefeuille mobile (SPI), Apple Pay ou carte bancaire, selon sa boutique et son téléphone.",
+    copyLink: "Copier le lien",
+    linkCopied: "Lien copié",
+    sendLinkWhatsApp: "Envoyer par WhatsApp",
+    openLink: "Ouvrir la page",
+    linkText: "{{shop}} : payez {{total}} en ligne 👉 {{url}}",
+    holdNote:
+      "Les articles sont réservés pendant le paiement. Le stock baisse une fois le paiement confirmé ; s'il échoue ou expire, les articles sont libérés.",
+    payPaid:
+      "Paiement confirmé : la vente est enregistrée et le stock est mis à jour.",
+    payClosed: {
+      cancelled:
+        "Le paiement a échoué : les articles sont libérés, rien n'est vendu.",
+      expired:
+        "Le délai est dépassé : les articles sont libérés, rien n'est vendu.",
+      out_of_stock:
+        "Stock insuffisant : la commande est refusée, rien n'est vendu.",
+    },
     channel: "Canal",
     method: "Paiement",
     submit: "Encaisser {{total}}",
@@ -475,7 +508,7 @@ const fr = {
       "Les étapes pour démarrer {{shop}} : produits, import, réseaux sociaux et paiement.",
     subtitleSeller: "Ce que vous pouvez faire dans {{shop}}, et comment.",
     sellerNote:
-      "Vous êtes vendeur : vous vendez, gérez le stock et préparez les produits. Ajouter des produits, publier sur les réseaux sociaux et les paramètres sont réservés au propriétaire.",
+      "Vous êtes vendeur : vous enregistrez les ventes (en boutique ou par lien de paiement), gérez le stock et suivez les commandes et les clients. Ajouter des produits et les paramètres sont réservés au propriétaire.",
     progress: "{{done}} étape(s) faite(s) sur {{total}}",
     complete: "Tout est prêt",
     done: "Fait",
@@ -541,10 +574,10 @@ const fr = {
       },
       sale: {
         title: "Enregistrer une vente en boutique",
-        body: "Espèces ou mobile money : le stock baisse et un reçu numéroté est créé.",
+        body: "Espèces, mobile money, ou paiement en ligne par lien et QR code : le stock baisse une fois le paiement confirmé.",
         how1: "Ouvrez Ventes, puis Nouvelle vente.",
-        how2: "Cherchez ou scannez le produit, indiquez la quantité et le client.",
-        how3: "Choisissez le moyen de paiement : le reçu s'envoie par WhatsApp ou en PDF.",
+        how2: "Cherchez ou scannez les produits, indiquez les quantités et le client.",
+        how3: "Choisissez Espèces ou Mobile money, ou Paiement en ligne : un QR code et un lien (portefeuille mobile, Apple Pay, carte) sont générés. Si le paiement échoue, les articles sont libérés.",
         action: "Nouvelle vente",
       },
       customers: {
@@ -1027,6 +1060,14 @@ const fr = {
       "Connectez-vous avec l'adresse e-mail qui a reçu l'invitation.",
   },
   admin: {
+    customers: {
+      title: "Clients de toutes les boutiques",
+      subtitle:
+        "Chaque boutique a ses propres clients. Une même personne (même numéro de téléphone) peut être cliente de plusieurs boutiques.",
+      shop: "Boutique",
+      otherShops: "Même personne dans d'autres boutiques",
+      onlyHere: "Présent dans une seule boutique pour le moment.",
+    },
     social: {
       title: "Réseaux sociaux",
       hint: "La boutique partage son catalogue Meta et sa boutique TikTok avec le Business Manager de Gnango, puis vous saisissez les identifiants ici. Les identifiants de la plateforme (Intégrations) publient.",

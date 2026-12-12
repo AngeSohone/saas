@@ -37,7 +37,10 @@ function useTour() {
     shop.me?.userId ?? "",
   );
   const auto = useAutoDone();
-  const steps = STEPS.map((s) => ({
+  // publishing is the owner's alone: a seller does not even see those steps
+  const steps = STEPS.filter(
+    (s) => !s.permission.startsWith("marketing.") || shop.can(s.permission),
+  ).map((s) => ({
     step: s,
     allowed: shop.can(s.permission),
     done: auto.has(s.id) || progress.done.has(s.id),

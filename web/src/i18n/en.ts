@@ -8,6 +8,7 @@ const en: Messages = {
   nav: {
     dashboard: "Home",
     gettingStarted: "Getting started",
+    adminCustomers: "Customers (platform)",
     products: "Products",
     stock: "Stock",
     supplies: "Supplies",
@@ -152,6 +153,7 @@ const en: Messages = {
     subtitle:
       "The shop's customer book: one customer per phone number, enriched by every sale.",
     new: "New customer",
+    location: "City and country",
     edit: "Edit customer",
     search: "Name, phone or account…",
     empty: "The book is empty. It fills up with every order and sale.",
@@ -182,8 +184,35 @@ const en: Messages = {
     cash: "Cash",
     mobile_money: "Mobile money",
   },
+  notifications: {
+    title: "Paid sales",
+    bell: "Notifications: {{count}} new sale(s)",
+    empty: "No paid sale yet.",
+    toast: "New paid sale: {{customer}} · {{total}}",
+  },
   newSale: {
     title: "New sale",
+    online: "Online payment (link or QR code)",
+    submitOnline: "Generate payment ({{total}})",
+    payTitle: "Payment for order {{number}}",
+    payWaiting:
+      "The customer scans this code or opens the link to pay {{total}}.",
+    qrAlt: "Payment QR code",
+    payMethods:
+      "Mobile wallet (SPI), Apple Pay or bank card, depending on the shop and their phone.",
+    copyLink: "Copy the link",
+    linkCopied: "Link copied",
+    sendLinkWhatsApp: "Send on WhatsApp",
+    openLink: "Open the page",
+    linkText: "{{shop}}: pay {{total}} online 👉 {{url}}",
+    holdNote:
+      "The items are held while paying. Stock goes down once the payment is confirmed; if it fails or expires, the items are released.",
+    payPaid: "Payment confirmed: the sale is recorded and stock is updated.",
+    payClosed: {
+      cancelled: "The payment failed: the items are released, nothing is sold.",
+      expired: "Time is up: the items are released, nothing is sold.",
+      out_of_stock: "Not enough stock: the order is refused, nothing is sold.",
+    },
     channel: "Channel",
     method: "Payment",
     submit: "Take {{total}}",
@@ -468,7 +497,7 @@ const en: Messages = {
       "The steps to get {{shop}} going: products, import, social networks and payment.",
     subtitleSeller: "What you can do in {{shop}}, and how.",
     sellerNote:
-      "You are a seller: you sell, manage stock and prepare products. Adding products, publishing on social networks and settings are reserved for the owner.",
+      "You are a seller: you record sales (in the shop or by payment link), manage stock and follow orders and customers. Adding products and settings are reserved for the owner.",
     progress: "{{done}} of {{total}} step(s) done",
     complete: "All set",
     done: "Done",
@@ -534,10 +563,10 @@ const en: Messages = {
       },
       sale: {
         title: "Record a sale in the shop",
-        body: "Cash or mobile money: stock goes down and a numbered receipt is created.",
+        body: "Cash, mobile money, or online payment by link and QR code: stock goes down once the payment is confirmed.",
         how1: "Open Sales, then New sale.",
-        how2: "Search or scan the product, set the quantity and the customer.",
-        how3: "Choose the payment method: the receipt can be sent by WhatsApp or as a PDF.",
+        how2: "Search or scan the products, set the quantities and the customer.",
+        how3: "Choose Cash or Mobile money, or Online payment: a QR code and a link (mobile wallet, Apple Pay, card) are generated. If the payment fails, the items are released.",
         action: "New sale",
       },
       customers: {
@@ -1010,6 +1039,14 @@ const en: Messages = {
     signInFirst: "Sign in with the email address that received the invitation.",
   },
   admin: {
+    customers: {
+      title: "Customers of every shop",
+      subtitle:
+        "Each shop has its own customers. The same person (same phone number) can be a customer of several shops.",
+      shop: "Shop",
+      otherShops: "Same person in other shops",
+      onlyHere: "A customer of this shop only, so far.",
+    },
     social: {
       title: "Social networks",
       hint: "The shop shares its Meta catalogue and TikTok shop with Gnango's Business Manager, then you enter the ids here. The platform credentials (Integrations) publish.",

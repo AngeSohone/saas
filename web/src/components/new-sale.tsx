@@ -8,10 +8,21 @@ import {
   type SalesChannel,
 } from "@gnango/api-client";
 import { Link } from "@tanstack/react-router";
-import { MessageCircle, Receipt, Trash2, UserCheck } from "lucide-react";
+import {
+  CheckCircle2,
+  Copy,
+  Link2,
+  MessageCircle,
+  Receipt,
+  Trash2,
+  UserCheck,
+  XCircle,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useToast } from "@/components/toast";
+import { config } from "@/config";
 import { type PickedVariant, ProductPicker } from "@/components/product-picker";
 import {
   Button,
@@ -23,7 +34,12 @@ import {
 } from "@/components/ui";
 import { locale } from "@/i18n";
 import { useDebounced } from "@/lib/use-debounced";
-import { useCustomers, useRecordSale } from "@/lib/sales-queries";
+import {
+  useCustomers,
+  useOrder,
+  useRecordSale,
+  useStartCheckout,
+} from "@/lib/sales-queries";
 import { useShop } from "@/shop";
 
 const CHANNELS: SalesChannel[] = [
@@ -36,6 +52,9 @@ const CHANNELS: SalesChannel[] = [
 ];
 const SOCIAL: SalesChannel[] = ["facebook", "instagram", "tiktok", "whatsapp"];
 const METHODS: SalePaymentMethod[] = ["cash", "mobile_money"];
+/** Not a received-by-the-shop method: the customer pays online from a link or QR code. */
+const ONLINE = "online";
+type Method = SalePaymentMethod | typeof ONLINE;
 
 interface Line {
   variantId: string;
@@ -56,13 +75,15 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
   const shop = useShop().current;
   const currency = shop?.currency ?? "XOF";
   const record = useRecordSale();
+  const checkout = useStartCheckout();
+  const [pay, setPay] = useState<{ id: string; token: string } | null>(null);
   const [key, setKey] = useState(newUuid);
   const [lines, setLines] = useState<Line[]>([]);
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [channel, setChannel] = useState<SalesChannel>("store");
   const [handle, setHandle] = useState("");
-  const [method, setMethod] = useState<SalePaymentMethod>("cash");
+  const [method, setMethod] = useState<Method>("cash");
   const [note, setNote] = useState("");
   const [done, setDone] = useState<Sale | null>(null);
 
@@ -108,27 +129,31 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
     (name.trim() || match) &&
     (!needsHandle || handle.trim());
 
-  const submit = () =>
-    record.mutate(
-      {
-        key,
-        lines: parsed.map((l) => ({
-          variant_id: l.variantId,
-          quantity: l.qty,
-          unit_price: { amount: l.amount!, currency },
-        })),
-        phone: phone.trim(),
-        name: name.trim() || match?.name || "",
-        method,
-        channel,
-        social_handle: handle.trim() || knownHandle,
-        note: note.trim() || null,
-      },
-      { onSuccess: setDone },
-    );
+  const submit = () => {
+    const common = {
+      key,
+      lines: parsed.map((l) => ({
+        variant_id: l.variantId,
+        quantity: l.qty,
+        unit_price: { amount: l.amount!, currency },
+      })),
+      phone: phone.trim(),
+      name: name.trim() || match?.name || "",
+      channel,
+      social_handle: handle.trim() || knownHandle,
+      note: note.trim() || null,
+    };
+    if (method === ONLINE)
+      checkout.mutate(common, {
+        onSuccess: (o) => setPay({ id: o.id, token: o.token }),
+      });
+    else record.mutate({ ...common, method }, { onSuccess: setDone });
+  };
 
   const again = () => {
     setDone(null);
+    setPay(null);
+    checkout.reset();
     setLines([]);
     setPhone("");
     setName("");
@@ -138,6 +163,17 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
     setKey(newUuid());
     record.reset();
   };
+
+  if (pay)
+    return (
+      <PayByLink
+        orderId={pay.id}
+        token={pay.token}
+        phone={phone}
+        onClose={onClose}
+        again={again}
+      />
+    );
 
   if (done) {
     const receiptUrl = `${window.location.origin}/r/${done.receipt_token}`;
@@ -203,8 +239,12 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
           <Button variant="secondary" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button loading={record.isPending} disabled={!valid} onClick={submit}>
-            {t("newSale.submit", {
+          <Button
+            loading={record.isPending || checkout.isPending}
+            disabled={!valid}
+            onClick={submit}
+          >
+            {t(method === ONLINE ? "newSale.submitOnline" : "newSale.submit", {
               total: formatMoney({ amount: total, currency }, locale()),
             })}
           </Button>
@@ -309,13 +349,14 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
               <Select
                 {...p}
                 value={method}
-                onChange={(e) => setMethod(e.target.value as SalePaymentMethod)}
+                onChange={(e) => setMethod(e.target.value as Method)}
               >
                 {METHODS.map((m) => (
                   <option key={m} value={m}>
                     {t(`salePaymentMethods.${m}`)}
                   </option>
                 ))}
+                <option value={ONLINE}>{t("newSale.online")}</option>
               </Select>
             )}
           </Field>
@@ -362,8 +403,115 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
             {t("newSale.inBook", { count: match.orders_count })}
           </p>
         )}
-        <ErrorBanner error={record.error} />
+        <ErrorBanner error={record.error ?? checkout.error} />
       </div>
+    </Dialog>
+  );
+}
+
+/**
+ * The customer pays from a link or QR code (wallet, card, Apple Pay): the units are held meanwhile. The
+ * screen follows the order: paid -> the sale and its receipt; failed or expired -> the units are released.
+ */
+function PayByLink({
+  orderId,
+  token,
+  phone,
+  onClose,
+  again,
+}: {
+  orderId: string;
+  token: string;
+  phone: string;
+  onClose: () => void;
+  again: () => void;
+}) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const shop = useShop().current;
+  const order = useOrder(orderId);
+  const o = order.data;
+  const api = (config.apiBaseUrl || window.location.origin).replace(/\/$/, "");
+  const link = `${window.location.origin}/o/${token}`;
+  const status = o?.status ?? "placed";
+  const waiting = status === "placed" || status === "awaiting_payment";
+  const text = t("newSale.linkText", {
+    shop: shop?.name ?? "",
+    total: o ? formatMoney(o.total, locale()) : "",
+    url: link,
+  });
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t("newSale.payTitle", { number: o?.number ?? "" })}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t("common.close")}
+          </Button>
+          {!waiting && <Button onClick={again}>{t("newSale.another")}</Button>}
+        </>
+      }
+    >
+      {waiting ? (
+        <div className="flex flex-col items-center gap-3 text-center">
+          <p className="text-sm">
+            {t("newSale.payWaiting", {
+              total: o ? formatMoney(o.total, locale()) : "",
+            })}
+          </p>
+          <img
+            src={`${api}/api/v1/public/orders/${token}/qr.svg`}
+            alt={t("newSale.qrAlt")}
+            className="size-52 rounded-lg border border-line bg-white p-2"
+          />
+          <p className="text-xs text-muted">{t("newSale.payMethods")}</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(link)
+                  .then(() => toast(t("newSale.linkCopied")))
+              }
+            >
+              <Copy className="size-4" aria-hidden />
+              {t("newSale.copyLink")}
+            </Button>
+            <a
+              href={`https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(text)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Button size="sm" variant="secondary">
+                <MessageCircle className="size-4" aria-hidden />
+                {t("newSale.sendLinkWhatsApp")}
+              </Button>
+            </a>
+            <a href={link} target="_blank" rel="noreferrer">
+              <Button size="sm" variant="ghost">
+                <Link2 className="size-4" aria-hidden />
+                {t("newSale.openLink")}
+              </Button>
+            </a>
+          </div>
+          <p className="text-xs text-muted">{t("newSale.holdNote")}</p>
+        </div>
+      ) : status === "paid" ? (
+        <p className="flex items-center gap-2 text-sm text-brand-dark">
+          <CheckCircle2 className="size-5" aria-hidden />
+          {t("newSale.payPaid")}
+        </p>
+      ) : (
+        <p className="flex items-center gap-2 text-sm text-danger">
+          <XCircle className="size-5" aria-hidden />
+          {t(
+            `newSale.payClosed.${status === "expired" ? "expired" : status === "out_of_stock" ? "out_of_stock" : "cancelled"}`,
+          )}
+        </p>
+      )}
     </Dialog>
   );
 }

@@ -20,6 +20,7 @@ import {
   Store,
   Settings,
   Truck,
+  Contact,
   Users,
   Warehouse,
   X,
@@ -30,6 +31,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/auth/auth";
 import { GuardedOutlet } from "@/components/guard";
 import { PlanBanner } from "@/components/plan";
+import { SaleNotifications } from "@/components/sale-notifications";
 import { LANGUAGES } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Permission, useShop } from "@/shop";
@@ -221,6 +223,12 @@ export function AppShell() {
     },
     { to: "/admin/shops", label: t("nav.shops"), icon: Store, admin: true },
     {
+      to: "/admin/customers",
+      label: t("nav.adminCustomers"),
+      icon: Contact,
+      admin: true,
+    },
+    {
       to: "/admin/integrations",
       label: t("nav.integrations"),
       icon: Plug,
@@ -333,15 +341,18 @@ export function AppShell() {
           <img src="/logo.png" alt={t("app.name")} className="h-7 w-auto" />
           {shop.current?.name}
         </span>
-        <button
-          type="button"
-          onClick={() => setOpen(!open)}
-          aria-label="Menu"
-          aria-expanded={open}
-          className="p-2"
-        >
-          {open ? <X className="size-6" /> : <Menu className="size-6" />}
-        </button>
+        <div className="flex items-center">
+          <SaleNotifications />
+          <button
+            type="button"
+            onClick={() => setOpen(!open)}
+            aria-label="Menu"
+            aria-expanded={open}
+            className="p-2"
+          >
+            {open ? <X className="size-6" /> : <Menu className="size-6" />}
+          </button>
+        </div>
       </header>
       <aside
         className={cn(
@@ -350,7 +361,10 @@ export function AppShell() {
         )}
       >
         <div className="flex flex-col items-start gap-2 px-2 pt-2">
-          <img src="/logo.png" alt={t("app.name")} className="h-10 w-auto" />
+          <div className="flex w-full items-center justify-between">
+            <img src="/logo.png" alt={t("app.name")} className="h-10 w-auto" />
+            <SaleNotifications announce />
+          </div>
           <div className="min-w-0 max-w-full">
             <div className="truncate text-sm text-muted">
               {shop.current?.name ??

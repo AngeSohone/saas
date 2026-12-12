@@ -17,6 +17,8 @@ const SERVICES: Record<string, string[]> = {
     "shop/whatsapp-group",
     "admin/shops/[^/]+/channels",
   ],
+  // the same service under a distinct key: it must come before account's `admin` prefix
+  "http://localhost:8005/": ["admin/customers"],
   "http://localhost:8001": [
     "me",
     "shops",
