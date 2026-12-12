@@ -985,6 +985,16 @@ export interface components {
             languages: string[];
             /** Return Window Days */
             return_window_days: number;
+            /**
+             * Delivery Fee
+             * @description Minor units of the shop currency
+             */
+            delivery_fee: number;
+            /**
+             * Free Delivery From
+             * @description Order amount from which delivery is free
+             */
+            free_delivery_from: number | null;
             /** Version */
             version: number;
         };
@@ -999,6 +1009,22 @@ export interface components {
             languages?: string[] | null;
             /** Return Window Days */
             return_window_days?: number | null;
+            /**
+             * Delivery Fee
+             * @description Minor units of the shop currency (XOF: francs)
+             */
+            delivery_fee?: number | null;
+            /**
+             * Free Delivery From
+             * @description Order amount from which delivery is free
+             */
+            free_delivery_from?: number | null;
+            /**
+             * Clear Free Delivery
+             * @description true: delivery is never free
+             * @default false
+             */
+            clear_free_delivery: boolean;
         };
         /**
          * StartPaymentIn

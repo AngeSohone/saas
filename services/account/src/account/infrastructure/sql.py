@@ -41,6 +41,8 @@ def _to_shop(row: ShopRow, members: list[MemberRow]) -> Shop:
         tax_rate=row.tax_rate,
         languages=list(row.languages),
         return_window_days=row.return_window_days,
+        delivery_fee=row.delivery_fee,
+        free_delivery_from=row.free_delivery_from,
         members=[Member(m.user_id, m.email, Role(m.role), m.active) for m in members],
         version=row.version,
     )
@@ -83,6 +85,8 @@ class SqlShopRepository(TrackingRepository):
                 tax_rate=shop.tax_rate,
                 languages=shop.languages,
                 return_window_days=shop.return_window_days,
+                delivery_fee=shop.delivery_fee,
+                free_delivery_from=shop.free_delivery_from,
                 version=shop.version,
             )
         )
@@ -96,6 +100,7 @@ class SqlShopRepository(TrackingRepository):
             raise VersionConflict("shop was modified by someone else")
         row.name, row.currency, row.tax_rate = shop.name, shop.currency.value, shop.tax_rate
         row.languages, row.return_window_days = list(shop.languages), shop.return_window_days
+        row.delivery_fee, row.free_delivery_from = shop.delivery_fee, shop.free_delivery_from
         row.version = shop.version = shop.version + 1
         self._s.add(row)
         self._write_members(shop)

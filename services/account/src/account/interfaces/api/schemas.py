@@ -33,6 +33,13 @@ class ShopPatchIn(BaseModel):
     tax_rate: Decimal | None = Field(default=None, ge=0, le=100)
     languages: list[str] | None = None
     return_window_days: int | None = Field(default=None, ge=0, le=90)
+    delivery_fee: int | None = Field(
+        default=None, ge=0, le=100_000_000, description="Minor units of the shop currency (XOF: francs)"
+    )
+    free_delivery_from: int | None = Field(
+        default=None, gt=0, le=100_000_000, description="Order amount from which delivery is free"
+    )
+    clear_free_delivery: bool = Field(default=False, description="true: delivery is never free")
 
 
 class MemberOut(BaseModel):
@@ -51,6 +58,8 @@ class ShopOut(BaseModel):
     tax_rate: Decimal
     languages: list[str]
     return_window_days: int
+    delivery_fee: int = Field(description="Minor units of the shop currency")
+    free_delivery_from: int | None = Field(description="Order amount from which delivery is free")
     version: int
 
     @classmethod
@@ -64,6 +73,8 @@ class ShopOut(BaseModel):
             tax_rate=shop.tax_rate,
             languages=shop.languages,
             return_window_days=shop.return_window_days,
+            delivery_fee=shop.delivery_fee,
+            free_delivery_from=shop.free_delivery_from,
             version=shop.version,
         )
 

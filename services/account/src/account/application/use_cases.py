@@ -76,6 +76,9 @@ class UpdateShop:
         tax_rate: Decimal | None = None,
         languages: list[str] | None = None,
         return_window_days: int | None = None,
+        delivery_fee: int | None = None,
+        free_delivery_from: int | None = None,
+        clear_free_delivery: bool = False,
     ) -> Shop:
         actor.require(Permission.SHOP_SETTINGS_WRITE)
         with self.uow(actor.shop_id) as uow:
@@ -89,6 +92,9 @@ class UpdateShop:
                 tax_rate=tax_rate,
                 languages=languages,
                 return_window_days=return_window_days,
+                delivery_fee=delivery_fee,
+                free_delivery_from=free_delivery_from,
+                clear_free_delivery=clear_free_delivery,
             )
             uow.shops.save(shop)
             uow.commit()

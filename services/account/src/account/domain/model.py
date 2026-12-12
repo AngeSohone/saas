@@ -69,6 +69,9 @@ class Member:
     active: bool = True
 
 
+MAX_DELIVERY_AMOUNT = 100_000_000  # minor units: far above any real fee, below any overflow
+
+
 @dataclass(eq=False)
 class Shop(AggregateRoot):
     id: UUID
@@ -78,6 +81,10 @@ class Shop(AggregateRoot):
     tax_rate: Decimal
     languages: list[str] = field(default_factory=lambda: ["fr", "en"])
     return_window_days: int = 7
+    # delivery of online orders, in minor units of the shop currency: the fee, and the order amount from
+    # which delivery is free (None: never free)
+    delivery_fee: int = 0
+    free_delivery_from: int | None = None
     members: list[Member] = field(default_factory=list)
     version: int = 1
 
@@ -175,6 +182,9 @@ class Shop(AggregateRoot):
         tax_rate: Decimal | None = None,
         languages: list[str] | None = None,
         return_window_days: int | None = None,
+        delivery_fee: int | None = None,
+        free_delivery_from: int | None = None,
+        clear_free_delivery: bool = False,
     ) -> None:
         if name is not None:
             self.name = _clean_name(name)
@@ -195,6 +205,16 @@ class Shop(AggregateRoot):
             if not 0 <= return_window_days <= 90:
                 raise DomainError("return window must be 0-90 days", code="INVALID_RETURN_WINDOW")
             self.return_window_days = return_window_days
+        if delivery_fee is not None:
+            if not 0 <= delivery_fee <= MAX_DELIVERY_AMOUNT:
+                raise DomainError("delivery fee out of range", code="INVALID_DELIVERY_FEE")
+            self.delivery_fee = delivery_fee
+        if clear_free_delivery:
+            self.free_delivery_from = None
+        elif free_delivery_from is not None:
+            if not 0 < free_delivery_from <= MAX_DELIVERY_AMOUNT:
+                raise DomainError("free delivery threshold out of range", code="INVALID_DELIVERY_FEE")
+            self.free_delivery_from = free_delivery_from
         self.record(
             ShopUpdated(
                 shop_id=self.id,
@@ -205,6 +225,8 @@ class Shop(AggregateRoot):
                 tax_rate=self.tax_rate,
                 languages=self.languages,
                 return_window_days=self.return_window_days,
+                delivery_fee=self.delivery_fee,
+                free_delivery_from=self.free_delivery_from,
                 country=self.country,
                 market=self.market,
             )

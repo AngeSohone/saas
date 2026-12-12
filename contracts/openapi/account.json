@@ -2659,6 +2659,23 @@
             "type": "integer",
             "title": "Return Window Days"
           },
+          "delivery_fee": {
+            "type": "integer",
+            "title": "Delivery Fee",
+            "description": "Minor units of the shop currency"
+          },
+          "free_delivery_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Delivery From",
+            "description": "Order amount from which delivery is free"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -2674,6 +2691,8 @@
           "tax_rate",
           "languages",
           "return_window_days",
+          "delivery_fee",
+          "free_delivery_from",
           "version"
         ],
         "title": "ShopOut"
@@ -2745,6 +2764,40 @@
               }
             ],
             "title": "Return Window Days"
+          },
+          "delivery_fee": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Fee",
+            "description": "Minor units of the shop currency (XOF: francs)"
+          },
+          "free_delivery_from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Delivery From",
+            "description": "Order amount from which delivery is free"
+          },
+          "clear_free_delivery": {
+            "type": "boolean",
+            "title": "Clear Free Delivery",
+            "description": "true: delivery is never free",
+            "default": false
           }
         },
         "type": "object",

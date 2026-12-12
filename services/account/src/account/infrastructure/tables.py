@@ -25,6 +25,8 @@ class ShopRow(Timestamped, Table, table=True):
     tax_rate: Decimal = Field(sa_type=Numeric(5, 2))
     languages: list[str] = Field(sa_type=JSON)
     return_window_days: int = 7
+    delivery_fee: int = 0
+    free_delivery_from: int | None = None
     version: int = 1
 
 
