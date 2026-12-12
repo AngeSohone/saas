@@ -1,0 +1,31 @@
+[project]
+name = "gnango-web"
+version = "0.1.0"
+description = "FastAPI service toolkit: auth (Keycloak JWT), problem+json, versioning, HTTP caching, idempotency, OpenTelemetry"
+requires-python = ">=3.13"
+dependencies = [
+  "gnango-kernel",
+  "gnango-messaging",
+  "gnango-db",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "pydantic>=2.10",
+  "pydantic-settings>=2.6",
+  "pyjwt[crypto]>=2.10",
+  "redis>=5.2",
+  "opentelemetry-api>=1.29",
+  "opentelemetry-sdk>=1.29",
+  "opentelemetry-exporter-otlp-proto-http>=1.29",
+  "opentelemetry-instrumentation-fastapi>=0.50b0",
+  "opentelemetry-instrumentation-sqlalchemy>=0.50b0",
+  "opentelemetry-instrumentation-redis>=0.50b0",
+]
+
+[tool.uv.sources]
+gnango-kernel = { workspace = true }
+gnango-messaging = { workspace = true }
+gnango-db = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.8,<0.9"]
+build-backend = "uv_build"

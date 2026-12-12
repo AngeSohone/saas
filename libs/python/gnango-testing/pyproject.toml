@@ -1,0 +1,23 @@
+[project]
+name = "gnango-testing"
+version = "0.1.0"
+description = "Test helpers: token issuer (fake Keycloak), gateway headers, Podman testcontainers fixtures"
+requires-python = ">=3.13"
+dependencies = [
+  "gnango-web",
+  "pyjwt[crypto]>=2.10",
+  "cryptography>=44",
+  "httpx>=0.28",
+  "pytest>=8.3",
+  "testcontainers[postgres,rabbitmq]>=4.9",
+]
+
+[tool.uv.sources]
+gnango-web = { workspace = true }
+
+[project.entry-points.pytest11]
+gnango = "gnango_testing.plugin"
+
+[build-system]
+requires = ["uv_build>=0.8,<0.9"]
+build-backend = "uv_build"

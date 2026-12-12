@@ -1,0 +1,18 @@
+[project]
+name = "gnango-messaging"
+version = "0.1.0"
+description = "CloudEvents envelope, transactional outbox/inbox, RabbitMQ publisher and consumer"
+requires-python = ">=3.13"
+dependencies = [
+  "gnango-kernel",
+  "sqlmodel>=0.0.22",
+  "aio-pika>=9.5",
+  "opentelemetry-api>=1.29",
+]
+
+[tool.uv.sources]
+gnango-kernel = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.8,<0.9"]
+build-backend = "uv_build"

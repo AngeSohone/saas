@@ -1,0 +1,21 @@
+[project]
+name = "gnango-db"
+version = "0.1.0"
+description = "PostgreSQL access: tenant sessions with RLS, base unit of work with outbox/inbox"
+requires-python = ">=3.13"
+dependencies = [
+  "gnango-kernel",
+  "gnango-messaging",
+  "sqlmodel>=0.0.22",
+  "sqlalchemy>=2.0.36,<2.1",  # opentelemetry-instrumentation-sqlalchemy does not support 2.1 yet
+  "psycopg[binary]>=3.2",
+  "alembic>=1.14",
+]
+
+[tool.uv.sources]
+gnango-kernel = { workspace = true }
+gnango-messaging = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.8,<0.9"]
+build-backend = "uv_build"
