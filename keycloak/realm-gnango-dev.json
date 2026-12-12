@@ -1,0 +1,236 @@
+{
+  "realm": "gnango",
+  "displayName": "gnango",
+  "enabled": true,
+  "loginWithEmailAllowed": true,
+  "registrationEmailAsUsername": true,
+  "registrationAllowed": false,
+  "resetPasswordAllowed": true,
+  "rememberMe": true,
+  "sslRequired": "external",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "fr",
+    "en"
+  ],
+  "defaultLocale": "fr",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 2592000,
+  "ssoSessionMaxLifespan": 2592000,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Gnango platform staff"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "gnango-web",
+      "name": "Gnango web",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "profile",
+        "roles",
+        "email",
+        "basic"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
+      ],
+      "protocolMappers": [
+        {
+          "name": "gnango-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "gnango-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "gnango-mobile",
+      "name": "Gnango mobile",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "gnango://*",
+        "exp://*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "profile",
+        "roles",
+        "email",
+        "basic"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
+      ],
+      "protocolMappers": [
+        {
+          "name": "gnango-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "gnango-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "gnango-dev",
+      "name": "Scripts and tests (dev realm only)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "profile",
+        "roles",
+        "email",
+        "basic"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
+      ],
+      "protocolMappers": [
+        {
+          "name": "gnango-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "gnango-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "user-test@example.com",
+      "email": "user-test@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Awa",
+      "lastName": "Diop",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "gnango-dev",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-gnango"
+      ],
+      "id": "e20426e7-6b5f-4702-b93f-77496562e95b"
+    },
+    {
+      "username": "moussa@example.com",
+      "email": "moussa@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Moussa",
+      "lastName": "Traoré",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "gnango-dev",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-gnango"
+      ],
+      "id": "f9df2be6-aa05-43ae-8083-b2137798c094"
+    },
+    {
+      "id": "0b9f2a64-5c1e-4c2a-9d3e-6a1d2f7c8e01",
+      "username": "admin@exemple.com",
+      "email": "admin@exemple.com",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Admin",
+      "lastName": "Gnango",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin-gnandev",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-gnango",
+        "admin"
+      ]
+    }
+  ],
+  "identityProviders": [
+    {
+      "alias": "google",
+      "providerId": "google",
+      "displayName": "Google",
+      "enabled": false,
+      "trustEmail": true,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "${GOOGLE_CLIENT_ID:set-me}",
+        "clientSecret": "${GOOGLE_CLIENT_SECRET:set-me}",
+        "defaultScope": "openid email profile",
+        "syncMode": "IMPORT"
+      },
+      "hideOnLogin": true
+    }
+  ],
+  "loginTheme": "gnango"
+}

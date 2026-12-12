@@ -1,0 +1,10 @@
+packages:
+  - web
+  - mobile
+  - packages/*
+
+# React Native (Metro) resolves dependencies more reliably from a flat node_modules
+minimumReleaseAgeExclude:
+  - i18next@27.2.11
+
+nodeLinker: hoisted

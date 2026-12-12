@@ -1,0 +1,187 @@
+# Local stack: `make up` (podman compose). Keycloak on :8080 (see keycloak/README.md). The APISIX gateway is
+# not included yet: the web app's dev server routes /api/v1/* to the services and sends the shop headers itself.
+# `make dev-token` tokens are accepted too (dev only), e.g. for Swagger UI at http://localhost:800x/docs.
+name: gnango
+
+x-service: &service
+  restart: unless-stopped
+  env_file:
+    - path: .dev/jwt.env
+      required: false
+  environment: &env
+    ENVIRONMENT: dev
+    JWT_ISSUER: http://localhost:8080/realms/gnango
+    JWKS_URL: http://keycloak:8080/realms/gnango/protocol/openid-connect/certs
+    RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    REDIS_URL: redis://redis:6379/0
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    LOG_LEVEL: INFO
+    CORS_ORIGINS: '["http://localhost:5173"]'
+  depends_on: &deps
+    postgres: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+    redis: { condition: service_started }
+
+x-api-health: &api-health
+  # no spaces in the snippet: Podman splits the healthcheck command on whitespace
+  test: ["CMD", "python", "-c", "__import__('urllib.request').request.urlopen('http://127.0.0.1:8000/health')"]
+  interval: 60s
+  timeout: 5s
+  start_period: 20s
+
+services:
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    environment: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres }
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/local/postgres-init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro,Z
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres"], interval: 5s, retries: 20 }
+
+  rabbitmq:
+    image: docker.io/library/rabbitmq:4-management-alpine
+    hostname: rabbitmq  # the data directory is tied to the node name
+    user: rabbitmq      # so the root healthcheck cannot create an .erlang.cookie the server can't read
+    ports: ["5672:5672", "15672:15672"]
+    volumes: [rabbitdata:/var/lib/rabbitmq]
+    healthcheck: { test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"], interval: 10s, retries: 20 }
+
+  redis:
+    image: docker.io/library/redis:7-alpine
+    ports: ["6379:6379"]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8080          # public issuer, also seen by the browser
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"     # services reach it as http://keycloak:8080
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    ports: ["8080:8080"]
+    volumes:
+      - ./keycloak/realm-gnango-dev.json:/opt/keycloak/data/import/realm-gnango-dev.json:ro,Z
+      - ./keycloak/themes/gnango:/opt/keycloak/themes/gnango:ro,Z
+
+  # --- account -----------------------------------------------------------------------------------------
+  account-migrate:
+    <<: *service
+    image: localhost/gnango-account:dev
+    build: { context: ., dockerfile: Containerfile, args: { SERVICE: account } }
+    command: ["migrate"]
+    restart: "no"
+    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://account:account@postgres:5432/account" }
+  account-api:
+    <<: *service
+    image: localhost/gnango-account:dev
+    ports: ["8001:8000"]
+    healthcheck: *api-health
+    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://account:account@postgres:5432/account" }
+    depends_on: { <<: *deps, account-migrate: { condition: service_completed_successfully } }
+  account-worker:
+    <<: *service
+    image: localhost/gnango-account:dev
+    command: ["worker"]
+    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://account:account@postgres:5432/account" }
+    depends_on: { <<: *deps, account-migrate: { condition: service_completed_successfully } }
+
+  # --- catalog -----------------------------------------------------------------------------------------
+  catalog-migrate:
+    <<: *service
+    image: localhost/gnango-catalog:dev
+    build: { context: ., dockerfile: Containerfile, args: { SERVICE: catalog } }
+    command: ["migrate"]
+    restart: "no"
+    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://catalog:catalog@postgres:5432/catalog" }
+  catalog-api:
+    <<: *service
+    image: localhost/gnango-catalog:dev
+    ports: ["8002:8000"]
+    healthcheck: *api-health
+    volumes: ["catalog-media:/data/media"]
+    environment:
+      <<: *env
+      DATABASE_URL: "postgresql+psycopg://catalog:catalog@postgres:5432/catalog"
+      MEDIA_DIR: /data/media
+      MEDIA_PUBLIC_URL: http://localhost:5173/media  # the web dev server proxies /media to catalog
+    depends_on: { <<: *deps, catalog-migrate: { condition: service_completed_successfully } }
+  catalog-worker:
+    <<: *service
+    image: localhost/gnango-catalog:dev
+    command: ["worker"]
+    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://catalog:catalog@postgres:5432/catalog" }
+    depends_on: { <<: *deps, catalog-migrate: { condition: service_completed_successfully } }
+
+  # --- inventory ---------------------------------------------------------------------------------------
+  inventory-migrate:
+    <<: *service
+    image: localhost/gnango-inventory:dev
+    build: { context: ., dockerfile: Containerfile, args: { SERVICE: inventory } }
+    command: ["migrate"]
+    restart: "no"
+    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://inventory:inventory@postgres:5432/inventory" }
+  inventory-api:
+    <<: *service
+    image: localhost/gnango-inventory:dev
+    ports: ["8003:8000"]
+    healthcheck: *api-health
+    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://inventory:inventory@postgres:5432/inventory" }
+    depends_on: { <<: *deps, inventory-migrate: { condition: service_completed_successfully } }
+  inventory-worker:
+    <<: *service
+    image: localhost/gnango-inventory:dev
+    command: ["worker"]
+    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://inventory:inventory@postgres:5432/inventory" }
+    depends_on: { <<: *deps, inventory-migrate: { condition: service_completed_successfully } }
+
+  # --- marketing ---------------------------------------------------------------------------------------
+  marketing-migrate:
+    <<: *service
+    image: localhost/gnango-marketing:dev
+    build: { context: ., dockerfile: Containerfile, args: { SERVICE: marketing } }
+    command: ["migrate"]
+    restart: "no"
+    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://marketing:marketing@postgres:5432/marketing" }
+  marketing-api:
+    <<: *service
+    image: localhost/gnango-marketing:dev
+    ports: ["8004:8000"]
+    healthcheck: *api-health
+    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://marketing:marketing@postgres:5432/marketing" }
+    depends_on: { <<: *deps, marketing-migrate: { condition: service_completed_successfully } }
+  marketing-worker:
+    <<: *service
+    image: localhost/gnango-marketing:dev
+    command: ["worker"]
+    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://marketing:marketing@postgres:5432/marketing" }
+    depends_on: { <<: *deps, marketing-migrate: { condition: service_completed_successfully } }
+
+  # --- sales ---------------------------------------------------------------------------------------------
+  sales-migrate:
+    <<: *service
+    image: localhost/gnango-sales:dev
+    build: { context: ., dockerfile: Containerfile, args: { SERVICE: sales } }
+    command: ["migrate"]
+    restart: "no"
+    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://sales:sales@postgres:5432/sales" }
+  sales-api:
+    <<: *service
+    image: localhost/gnango-sales:dev
+    ports: ["8005:8000"]
+    healthcheck: *api-health
+    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://sales:sales@postgres:5432/sales" }
+    depends_on: { <<: *deps, sales-migrate: { condition: service_completed_successfully } }
+  sales-worker:
+    <<: *service
+    image: localhost/gnango-sales:dev
+    command: ["worker"]
+    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://sales:sales@postgres:5432/sales" }
+    depends_on: { <<: *deps, sales-migrate: { condition: service_completed_successfully } }
+
+volumes:
+  pgdata:
+  catalog-media:
+  rabbitdata:

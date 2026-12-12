@@ -1,0 +1,12 @@
+{
+  "name": "gnango",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "generate": "pnpm --filter @gnango/api-client generate",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint"
+  }
+}

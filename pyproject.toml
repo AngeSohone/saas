@@ -1,0 +1,116 @@
+[project]
+name = "gnango-workspace"
+version = "0.0.0"
+description = "Gnango backend monorepo (uv workspace)"
+requires-python = ">=3.13"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["libs/python/*", "services/*"]
+
+[tool.uv.sources]
+gnango-kernel = { workspace = true }
+gnango-messaging = { workspace = true }
+gnango-db = { workspace = true }
+gnango-web = { workspace = true }
+gnango-testing = { workspace = true }
+gnango-account = { workspace = true }
+gnango-catalog = { workspace = true }
+gnango-inventory = { workspace = true }
+gnango-marketing = { workspace = true }
+gnango-sales = { workspace = true }
+
+[dependency-groups]
+dev = [
+  "gnango-testing",
+  "gnango-account",
+  "gnango-catalog",
+  "gnango-inventory",
+  "gnango-marketing",
+  "gnango-sales",
+  "pytest>=8.3",
+  "pytest-asyncio>=0.25",
+  "pytest-cov>=6.0",
+  "hypothesis>=6.120",
+  "ruff>=0.8",
+  "mypy>=1.13",
+  "import-linter>=2.1",
+  "openpyxl>=3.1",  # samples/import generator (and later import-service)
+]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --import-mode=importlib -m 'not integration'"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+  "integration: needs Podman (testcontainers: PostgreSQL, RabbitMQ)",
+]
+testpaths = ["libs/python", "services"]
+filterwarnings = ["ignore::DeprecationWarning:testcontainers.*"]
+
+[tool.coverage.run]
+branch = true
+source = ["libs/python", "services"]
+omit = ["*/tests/*", "*/migrations/*"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
+ignore = ["S101", "B008", "RUF012"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S105", "S106", "S311"]
+"libs/python/gnango-testing/**" = ["S105", "S106"]  # throwaway test-container credentials
+"samples/**" = ["E501"]  # sample data and French help texts
+
+[tool.mypy]
+python_version = "3.13"
+ignore_missing_imports = true
+check_untyped_defs = true
+
+[tool.importlinter]
+root_packages = ["gnango_kernel", "account", "catalog", "inventory", "marketing", "sales"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "account layers"
+type = "layers"
+layers = ["account.interfaces", "account.infrastructure", "account.application", "account.domain"]
+
+[[tool.importlinter.contracts]]
+name = "catalog layers"
+type = "layers"
+layers = ["catalog.interfaces", "catalog.infrastructure", "catalog.application", "catalog.domain"]
+
+[[tool.importlinter.contracts]]
+name = "inventory layers"
+type = "layers"
+layers = ["inventory.interfaces", "inventory.infrastructure", "inventory.application", "inventory.domain"]
+
+[[tool.importlinter.contracts]]
+name = "marketing layers"
+type = "layers"
+layers = ["marketing.interfaces", "marketing.infrastructure", "marketing.application", "marketing.domain"]
+
+[[tool.importlinter.contracts]]
+name = "sales layers"
+type = "layers"
+layers = ["sales.interfaces", "sales.infrastructure", "sales.application", "sales.domain"]
+
+[[tool.importlinter.contracts]]
+name = "Services are independent"
+type = "independence"
+modules = ["account", "catalog", "inventory", "marketing", "sales"]
+
+[[tool.importlinter.contracts]]
+name = "Domains are framework-free"
+type = "forbidden"
+source_modules = ["account.domain", "catalog.domain", "inventory.domain", "marketing.domain", "sales.domain", "gnango_kernel"]
+forbidden_modules = ["sqlmodel", "sqlalchemy", "fastapi", "aio_pika", "redis", "httpx"]
+allow_indirect_imports = true

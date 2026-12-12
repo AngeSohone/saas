@@ -1,0 +1,120 @@
+/* Gnango identity for Keycloak (colours from packages/ui-tokens; keep in sync). Fonts self-hosted. */
+@font-face { font-family: "Poppins"; font-weight: 600; font-display: swap; src: url("../fonts/poppins-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-weight: 700; font-display: swap; src: url("../fonts/poppins-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 100 900; font-display: swap; src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2"); }
+
+:root {
+  --gn-brand: #1f6f5c;
+  --gn-brand-dark: #164f42;
+  --gn-brand-soft: #e3f1ec;
+  --gn-accent: #e9a23b;
+  --gn-ink: #1b1f1d;
+  --gn-muted: #5d6762;
+  --gn-line: #dde3e0;
+  --gn-danger: #b5462b;
+  --gn-danger-soft: #f8e3dd;
+}
+
+html, body, .login-pf body, .login-pf-page {
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important;
+  color: var(--gn-ink);
+}
+
+/* page: soft green with ochre glow, no stock photo */
+.login-pf body, body.login-pf {
+  background:
+    radial-gradient(60rem 30rem at 110% -10%, rgb(233 162 59 / 0.22), transparent 60%),
+    radial-gradient(50rem 30rem at -10% 110%, rgb(31 111 92 / 0.18), transparent 60%),
+    var(--gn-brand-soft) !important;
+  background-image: none;
+}
+.login-pf-page { padding-top: 6vh; }
+
+/* header: the Gnango logo (from gnango.com) replaces the realm's display name */
+#kc-header { color: var(--gn-ink); overflow: visible; white-space: normal; }
+#kc-header-wrapper {
+  display: flex; flex-direction: column; align-items: center; gap: 0.9rem;
+  font-size: 0 !important; line-height: 1; color: transparent; padding: 1.5rem 0 1.75rem;
+}
+#kc-header-wrapper::before {
+  content: ""; width: 168px; height: 72px;
+  background: url("../img/logo.png") center / contain no-repeat;
+}
+#kc-header-wrapper::after {
+  content: "Votre stock, vos ventes, vos fournisseurs.";
+  font-family: "Inter", sans-serif; font-size: 0.95rem; font-weight: 400; letter-spacing: 0; text-transform: none;
+  color: var(--gn-muted);
+}
+html[lang="en"] #kc-header-wrapper::after { content: "Your stock, your sales, your providers."; }
+
+/* card */
+.card-pf, .login-pf-page .card-pf {
+  max-width: 440px; margin-inline: auto; border: 1px solid var(--gn-line) !important; border-top: 4px solid var(--gn-brand) !important;
+  border-radius: 20px !important; box-shadow: 0 24px 60px -24px rgb(22 79 66 / 0.35) !important; padding: 2rem 2.25rem !important;
+}
+#kc-page-title, .login-pf-page .login-pf-header h1 {
+  font-family: "Poppins", "Inter", sans-serif !important; font-weight: 600; font-size: 1.5rem; color: var(--gn-ink); text-align: center;
+}
+
+/* fields */
+.pf-c-form-control, .form-control, input[type="text"], input[type="password"], input[type="email"] {
+  min-height: 48px; border-radius: 10px !important; border: 1px solid var(--gn-line) !important; background: #fff;
+  font-size: 1rem; padding-inline: 0.85rem;
+}
+.pf-c-form-control:focus, .form-control:focus, input:focus {
+  border-color: var(--gn-brand) !important; box-shadow: 0 0 0 3px rgb(31 111 92 / 0.18) !important; outline: none;
+}
+.pf-c-form__label-text, label { font-weight: 600; color: var(--gn-ink); }
+.pf-c-input-group button, .pf-c-button.pf-m-control { border-radius: 0 10px 10px 0 !important; }
+
+/* buttons */
+.pf-c-button.pf-m-primary, .btn-primary, #kc-login, input[type="submit"] {
+  min-height: 48px; border-radius: 10px !important; border: 0 !important; background: var(--gn-brand) !important;
+  font-family: "Poppins", "Inter", sans-serif; font-weight: 600; font-size: 1rem; letter-spacing: 0.01em; transition: background 0.15s;
+}
+.pf-c-button.pf-m-primary:hover, .btn-primary:hover, #kc-login:hover { background: var(--gn-brand-dark) !important; }
+
+/* links and messages */
+a, .pf-c-button.pf-m-link { color: var(--gn-brand-dark); font-weight: 500; }
+a:hover { color: var(--gn-brand); }
+.pf-c-alert, .alert { border-radius: 10px !important; }
+.pf-c-alert.pf-m-danger, .alert-error { background: var(--gn-danger-soft) !important; border-color: var(--gn-danger) !important; }
+
+/* errors. The stock theme tiles its "!" icon inside invalid fields once our `background` shorthand
+   resets background-repeat: drop that icon, mark the field with a red border instead, and show the
+   message as one clear alert under the e-mail field. */
+.pf-c-form-control[aria-invalid="true"], input[aria-invalid="true"] {
+  background-image: none !important; background-color: #fff !important;
+  border-color: var(--gn-danger) !important; padding-right: 0.85rem !important;
+}
+.pf-c-form-control[aria-invalid="true"]:focus, input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px rgb(181 70 43 / 0.18) !important;
+}
+#input-error, .kc-feedback-text.pf-m-error {
+  display: flex !important; align-items: flex-start; gap: 0.6rem; margin-top: 0.75rem;
+  padding: 0.75rem 0.9rem; border-radius: 10px; border: 1px solid rgb(181 70 43 / 0.3);
+  background: var(--gn-danger-soft); color: var(--gn-danger) !important;
+  font-size: 0.925rem; font-weight: 500; line-height: 1.4;
+}
+#input-error::before, .kc-feedback-text.pf-m-error::before {
+  content: "!"; flex: none; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; margin-top: 0.05rem;
+  border-radius: 999px; background: var(--gn-danger); color: #fff; font-size: 0.8rem; font-weight: 700;
+}
+#kc-info, #kc-registration { text-align: center; }
+#kc-locale ul { border-radius: 10px; }
+
+/* footer band ("Nouvel utilisateur ?") inside the rounded card */
+.card-pf { overflow: hidden; }
+#kc-info {
+  margin: 1.5rem -2.25rem -2rem !important; padding: 1rem !important; background: var(--gn-brand-soft) !important;
+  border: 0 !important; border-top: 1px solid var(--gn-line) !important;
+}
+#kc-info-wrapper, #kc-registration-container, #kc-registration, .login-pf-signup {
+  margin: 0 !important; padding: 0 !important; background: transparent !important; border: 0 !important;
+}
+/* password visibility toggle joined to its field */
+.pf-c-input-group > .pf-c-form-control, .pf-c-input-group > input { border-radius: 10px 0 0 10px !important; }
+.pf-c-input-group > .pf-c-button {
+  min-height: 48px; border: 1px solid var(--gn-line) !important; border-left: 0 !important; background: #fff;
+  border-radius: 0 10px 10px 0 !important;
+}
