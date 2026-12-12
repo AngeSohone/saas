@@ -238,3 +238,17 @@ def test_a_webhook_is_closed_when_its_provider_is_not_configured(tokens, uow):
     with TestClient(app) as c:
         assert c.post("/api/v1/public/webhooks/spi", content=b"{}").status_code == 404
         assert c.post("/api/v1/public/webhooks/stripe", content=b"{}").status_code == 404
+
+
+def test_the_share_link_carries_the_preview_tags_then_leads_to_the_payment_page(client):
+    url = f"/api/v1/public/share/{SHOP}/{PRODUCT}?v={VARIANT}&ch=whatsapp"
+    page = client.get(url)
+    assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
+    body = page.text
+    assert '<meta property="og:title" content="Wax · 15 000 XOF">' in body
+    assert '<meta property="og:image" content="https://img/w.jpg">' in body
+    assert 'property="product:price:amount" content="15000"' in body
+    target = f"http://localhost:5173/p/{SHOP}/{PRODUCT}?v={VARIANT}&amp;ch=whatsapp"
+    assert f'<meta http-equiv="refresh" content="0;url={target}">' in body
+    assert client.get(f"/api/v1/public/share/{SHOP}/{new_id()}").status_code == 404
+    assert client.get(url.replace("whatsapp", 'evil"><script>')).status_code == 422  # no markup injection

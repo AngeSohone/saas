@@ -7,16 +7,18 @@ for 20 minutes; the gateway also rate-limits these routes per client address (do
 
 from __future__ import annotations
 
+import html
 import io
 import json
 from typing import Any
+from urllib.parse import urlencode
 from uuid import UUID
 
 import segno
 from fastapi import Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from gnango_kernel.errors import NotFound
 from gnango_web.http_cache import NO_STORE
 from gnango_web.idempotency import IdempotencyGuard, idempotency_key
@@ -115,6 +117,54 @@ def public_order(token: str, request: Request) -> Response:
 def start_payment(token: str, body: PayIn, request: Request) -> Response:
     payment = od.StartPayment(_uow(request), _gateway(request), _clock(request))(token, body.method)
     return _json(PaymentOut.of(payment), status_code=201)
+
+
+@router.get(
+    "/public/share/{shop_id}/{product_id}",
+    summary="The link to post in a chat group: a preview card (image, name, price), then the payment page",
+    response_class=HTMLResponse,
+    responses={200: {"content": {"text/html": {}}}},
+)
+def share_page(
+    shop_id: UUID,
+    product_id: UUID,
+    request: Request,
+    v: UUID | None = None,
+    c: UUID | None = None,
+    ch: str | None = Query(default=None, pattern="^(facebook|instagram|whatsapp|tiktok|web|other)$"),
+) -> Response:
+    """Chat apps build their link preview from the page's Open Graph tags without running scripts, and a
+    single-page app has none: this page carries them, then sends the person to the payment page."""
+    page = od.GetStorefront(_uow(request), _gateway(request), _clock(request))(shop_id, product_id)
+    query = urlencode({k: str(val) for k, val in (("v", v), ("c", c), ("ch", ch)) if val})
+    web = request.app.state.settings.web_app_url.rstrip("/")
+    target = f"{web}/p/{shop_id}/{product_id}" + (f"?{query}" if query else "")
+    prices = [x.price for x in page.variants if x.price is not None]
+    price = min(prices, key=lambda m: m.amount_minor) if prices else None
+    price_text = f"{price.to_decimal():,.{price.currency.exponent}f}".replace(",", " ") if price else ""
+    e = html.escape
+    title = f"{page.product.name} · {price_text} {price.currency.value}" if price else page.product.name
+    about = (page.product.description or "").strip()[:160] or page.shop.name
+    tags = [
+        ("og:type", "product"),
+        ("og:site_name", page.shop.name),
+        ("og:title", title),
+        ("og:description", f"{page.shop.name} · {about}" if page.product.description else about),
+        ("og:url", str(request.url)),
+    ]
+    if page.product.images:
+        tags.append(("og:image", page.product.images[0]))
+    if price:
+        tags += [("product:price:amount", f"{price.to_decimal():.{price.currency.exponent}f}"),
+                 ("product:price:currency", price.currency.value)]  # fmt: skip
+    meta = "\n".join(f'<meta property="{e(k)}" content="{e(val, quote=True)}">' for k, val in tags)
+    body = (
+        f'<!doctype html><html><head><meta charset="utf-8"><title>{e(title)}</title>\n{meta}\n'
+        f'<meta name="twitter:card" content="summary_large_image">\n'
+        f'<meta http-equiv="refresh" content="0;url={e(target, quote=True)}"></head>'
+        f'<body><a href="{e(target, quote=True)}">{e(page.product.name)}</a></body></html>'
+    )
+    return HTMLResponse(body, headers={"Cache-Control": "public, max-age=300"})
 
 
 @router.get(
