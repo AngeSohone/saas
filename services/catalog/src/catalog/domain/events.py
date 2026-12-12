@@ -1,0 +1,62 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+from uuid import UUID
+
+from gnango_kernel.events import DomainEvent
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProductCreated(DomainEvent):
+    TYPE = "catalog.product.created.v1"
+    name: str
+    category_id: UUID | None
+    brand: str | None
+    unit: str
+    images: list[str]
+    variants: list[dict[str, Any]] = field(default_factory=list)
+    provider_id: UUID | None = None  # main provider (additive field: still v1)
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProductUpdated(DomainEvent):
+    TYPE = "catalog.product.updated.v1"
+    name: str
+    category_id: UUID | None
+    brand: str | None
+    unit: str
+    images: list[str]
+    active: bool
+    variants: list[dict[str, Any]] = field(default_factory=list)
+    provider_id: UUID | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProductOpeningStock(DomainEvent):
+    """Stock on hand and purchase cost declared by an import. Inventory applies it to variants that never
+    had a stock movement (so importing a file again never adds the stock twice)."""
+
+    TYPE = "catalog.product.opening-stock.v1"
+    lines: list[dict[str, Any]] = field(default_factory=list)  # variant_id, quantity (or null), unit_cost
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProductArchived(DomainEvent):
+    TYPE = "catalog.product.archived.v1"
+    variant_ids: list[UUID]
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProviderCreated(DomainEvent):
+    TYPE = "catalog.provider.created.v1"
+    name: str
+    lead_time_days: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProviderUpdated(DomainEvent):
+    TYPE = "catalog.provider.updated.v1"
+    name: str
+    lead_time_days: int
+    active: bool
