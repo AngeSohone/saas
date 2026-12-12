@@ -1,0 +1,1482 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Gnango marketing API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/campaigns": {
+      "get": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Campaigns, newest first",
+        "operationId": "list_campaigns_api_v1_campaigns_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "supply_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The campaign of this supply (0 or 1 item)",
+              "title": "Supply Id"
+            },
+            "description": "The campaign of this supply (0 or 1 item)"
+          },
+          {
+            "name": "product_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "This product's own campaign (0 or 1 item)",
+              "title": "Product Id"
+            },
+            "description": "This product's own campaign (0 or 1 item)"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_CampaignOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner: prepare a supply's campaign (received before marketing listened) or a product's own post; returns the existing one if any",
+        "operationId": "prepare_campaign_api_v1_campaigns_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}": {
+      "get": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Get Campaign",
+        "operationId": "get_campaign_api_v1_campaigns__campaign_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/publish": {
+      "post": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner: publish the campaign's products on the chosen channels (If-Match: current version)",
+        "operationId": "publish_campaign_api_v1_campaigns__campaign_id__publish_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shop/channels": {
+      "get": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Social channels of the shop",
+        "operationId": "shop_channels_api_v1_shop_channels_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChannelOut"
+                  },
+                  "type": "array",
+                  "title": "Response Shop Channels Api V1 Shop Channels Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
+    "/api/v1/shop/social-accounts": {
+      "get": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner: the shop's Facebook / WhatsApp catalogues and TikTok Shop, and each channel's state",
+        "operationId": "own_social_accounts_api_v1_shop_social_accounts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopChannelsOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
+    "/api/v1/shop/social-accounts/connect": {
+      "post": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner, step 1: where to send the browser to sign in with Facebook or TikTok",
+        "description": "The network returns the owner to `<web app>/connect/callback?code=…&state=…`. Nothing about the network account is trusted until step 2.",
+        "operationId": "connect_social_api_v1_shop_social_accounts_connect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
+    "/api/v1/shop/social-accounts/connect/callback": {
+      "post": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner, step 2: the network's code; lists the catalogues / shops the owner administers",
+        "operationId": "connect_social_callback_api_v1_shop_social_accounts_connect_callback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectCallbackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginAccountsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
+    "/api/v1/shop/social-accounts/link": {
+      "post": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner, step 3: link one of those accounts to the shop's channels (If-Match: current version)",
+        "description": "Only an account listed by step 2 can be linked, and only for the channels it can feed. One Gnango shop per account (`409 SOCIAL_ACCOUNT_TAKEN`).",
+        "operationId": "link_social_api_v1_shop_social_accounts_link_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkFromLoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopChannelsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
+    "/api/v1/shop/social-accounts/{channel}": {
+      "delete": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner: unlink a channel (If-Match: current version)",
+        "operationId": "unlink_social_api_v1_shop_social_accounts__channel__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Channel"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopChannelsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/shops/{shop_id}/channels": {
+      "get": {
+        "tags": [
+          "marketing",
+          "admin"
+        ],
+        "summary": "Admin: the shop's social accounts (catalogue and shop ids)",
+        "operationId": "admin_shop_channels_api_v1_admin_shops__shop_id__channels_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopChannelsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "marketing",
+          "admin"
+        ],
+        "summary": "Admin: link the shop's Meta catalogues and TikTok Shop (Gnango's platform credentials publish)",
+        "operationId": "admin_link_channels_api_v1_admin_shops__shop_id__channels_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopChannelsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopChannelsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CampaignItemOut": {
+        "properties": {
+          "variant_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Variant Id"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "Received quantity; null on a product's own post"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "product_version": {
+            "type": "integer",
+            "title": "Product Version",
+            "description": "Catalog version shown; behind the product's means an update is on its way"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "Why social shops would refuse it: no_price, no_image, unknown_product"
+          }
+        },
+        "type": "object",
+        "required": [
+          "variant_id",
+          "product_id",
+          "title",
+          "quantity",
+          "price",
+          "image",
+          "product_version",
+          "problems"
+        ],
+        "title": "CampaignItemOut"
+      },
+      "CampaignOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "supply_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supply Id"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CampaignStatus"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "publications": {
+            "items": {
+              "$ref": "#/components/schemas/PublicationOut"
+            },
+            "type": "array",
+            "title": "Publications"
+          },
+          "links": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Links",
+            "description": "Variant id -> its payment page, as posted"
+          },
+          "listings": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ListingOut"
+            },
+            "type": "object",
+            "title": "Listings",
+            "description": "Variant id -> its listing, as the social shops get it"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "supply_id",
+          "product_id",
+          "created_at",
+          "status",
+          "items",
+          "publications",
+          "links",
+          "listings",
+          "version"
+        ],
+        "title": "CampaignOut"
+      },
+      "CampaignStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "published"
+        ],
+        "title": "CampaignStatus"
+      },
+      "Channel": {
+        "type": "string",
+        "enum": [
+          "facebook",
+          "whatsapp",
+          "tiktok"
+        ],
+        "title": "Channel"
+      },
+      "ChannelOut": {
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/Channel"
+          },
+          "included": {
+            "type": "boolean",
+            "title": "Included",
+            "description": "In the shop's plan"
+          },
+          "linked": {
+            "type": "boolean",
+            "title": "Linked",
+            "description": "A Gnango admin linked the shop's account"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "Gnango can publish there today"
+          },
+          "sandbox": {
+            "type": "boolean",
+            "title": "Sandbox",
+            "description": "Dev: nothing is really published"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel",
+          "included",
+          "linked",
+          "available",
+          "sandbox"
+        ],
+        "title": "ChannelOut"
+      },
+      "ConnectCallbackIn": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "state": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "state"
+        ],
+        "title": "ConnectCallbackIn"
+      },
+      "ConnectIn": {
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/SocialProvider"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider"
+        ],
+        "title": "ConnectIn"
+      },
+      "ConnectOut": {
+        "properties": {
+          "authorize_url": {
+            "type": "string",
+            "title": "Authorize Url",
+            "description": "Send the owner's browser here; the network returns them to the web app"
+          }
+        },
+        "type": "object",
+        "required": [
+          "authorize_url"
+        ],
+        "title": "ConnectOut"
+      },
+      "Currency": {
+        "type": "string",
+        "enum": [
+          "XOF",
+          "EUR",
+          "USD"
+        ],
+        "title": "Currency"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "LinkFromLoginIn": {
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Ticket"
+          },
+          "account_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Account Id"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/Channel"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Channels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket",
+          "account_id",
+          "channels"
+        ],
+        "title": "LinkFromLoginIn"
+      },
+      "ListingOut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "images": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Images",
+            "description": "Main photo first"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link",
+            "description": "The Gnango payment page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "description",
+          "brand",
+          "price",
+          "images",
+          "link"
+        ],
+        "title": "ListingOut",
+        "description": "What the social shops receive for this item: the owner's preview shows exactly this."
+      },
+      "LoginAccountsOut": {
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/SocialProvider"
+          },
+          "ticket": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "Signed list of these accounts, valid 10 minutes; sent back with the choice"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/SocialOptionOut"
+            },
+            "type": "array",
+            "title": "Options"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "ticket",
+          "options"
+        ],
+        "title": "LoginAccountsOut"
+      },
+      "MoneyModel": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "description": "Amount in minor units (XOF has none; EUR/USD cents)"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "MoneyModel",
+        "description": "`amount` is in minor units: XOF francs, EUR/USD cents.",
+        "example": {
+          "amount": 15000,
+          "currency": "XOF"
+        }
+      },
+      "Page_CampaignOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "Page[CampaignOut]"
+      },
+      "PrepareIn": {
+        "properties": {
+          "supply_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supply Id"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PrepareLineIn"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Lines"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          }
+        },
+        "type": "object",
+        "title": "PrepareIn",
+        "description": "Either a supply and its received lines, or a product (its own post)."
+      },
+      "PrepareLineIn": {
+        "properties": {
+          "variant_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Variant Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 250,
+            "title": "Label",
+            "default": ""
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Quantity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "variant_id",
+          "quantity"
+        ],
+        "title": "PrepareLineIn"
+      },
+      "PublicationOut": {
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/Channel"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Published At"
+          },
+          "published": {
+            "type": "integer",
+            "title": "Published"
+          },
+          "failed": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Failed",
+            "description": "Variant id -> reason"
+          },
+          "sandbox": {
+            "type": "boolean",
+            "title": "Sandbox"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel",
+          "published_at",
+          "published",
+          "failed",
+          "sandbox"
+        ],
+        "title": "PublicationOut"
+      },
+      "PublishIn": {
+        "properties": {
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/Channel"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Channels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channels"
+        ],
+        "title": "PublishIn"
+      },
+      "ShopChannelsIn": {
+        "properties": {
+          "facebook_catalog_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facebook Catalog Id",
+            "description": "Meta commerce catalogue id"
+          },
+          "whatsapp_catalog_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Catalog Id",
+            "description": "Catalogue linked to the WhatsApp Business account"
+          },
+          "tiktok_shop_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiktok Shop Id"
+          }
+        },
+        "type": "object",
+        "title": "ShopChannelsIn"
+      },
+      "ShopChannelsOut": {
+        "properties": {
+          "facebook_catalog_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facebook Catalog Id",
+            "description": "Meta commerce catalogue id"
+          },
+          "whatsapp_catalog_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Catalog Id",
+            "description": "Catalogue linked to the WhatsApp Business account"
+          },
+          "tiktok_shop_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiktok Shop Id"
+          },
+          "shop_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Shop Id"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelOut"
+            },
+            "type": "array",
+            "title": "Channels"
+          },
+          "verified_channels": {
+            "items": {
+              "$ref": "#/components/schemas/Channel"
+            },
+            "type": "array",
+            "title": "Verified Channels",
+            "description": "Channels whose account the owner proved by signing in to the network (the others were linked by a Gnango admin)"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sharing",
+            "description": "Only right after a sign-in link: `done` (the catalogue was shared with Gnango's business), `manual` (the owner must share it) or `not_needed`"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shop_id",
+          "channels",
+          "verified_channels",
+          "version"
+        ],
+        "title": "ShopChannelsOut"
+      },
+      "SocialOptionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/Channel"
+            },
+            "type": "array",
+            "title": "Channels",
+            "description": "The shop's channels this account can feed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "detail",
+          "channels"
+        ],
+        "title": "SocialOptionOut"
+      },
+      "SocialProvider": {
+        "type": "string",
+        "enum": [
+          "meta",
+          "tiktok"
+        ],
+        "title": "SocialProvider"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "Keycloak access token",
+        "scheme": "bearer"
+      },
+      "GatewayShopId": {
+        "type": "apiKey",
+        "description": "Set by the gateway. Local development only: the shop id",
+        "in": "header",
+        "name": "X-Gnango-Shop-Id"
+      },
+      "GatewayRole": {
+        "type": "apiKey",
+        "description": "Set by the gateway. Local development only: owner or vendor",
+        "in": "header",
+        "name": "X-Gnango-Role"
+      }
+    }
+  }
+}

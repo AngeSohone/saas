@@ -1,0 +1,87 @@
+/** Friendly aliases for the generated OpenAPI schemas. */
+import type { components as A } from "./generated/account";
+import type { components as C } from "./generated/catalog";
+import type { components as I } from "./generated/inventory";
+import type { components as M } from "./generated/marketing";
+import type { components as S } from "./generated/sales";
+
+export type Me = A["schemas"]["MeOut"];
+export type Membership = A["schemas"]["MembershipOut"];
+export type Shop = A["schemas"]["ShopOut"];
+export type ShopCreate = A["schemas"]["ShopCreateIn"];
+export type ShopPatch = A["schemas"]["ShopPatchIn"];
+export type Member = A["schemas"]["MemberOut"];
+export type Invitation = A["schemas"]["InvitationOut"];
+export type Role = A["schemas"]["Role"];
+export type Integration = A["schemas"]["IntegrationOut"];
+export type IntegrationField = A["schemas"]["IntegrationFieldOut"];
+export type IntegrationPatch = A["schemas"]["IntegrationPatchIn"];
+export type AdminShop = A["schemas"]["AdminShopOut"];
+export type Country = A["schemas"]["CountryOut"];
+export type AdminShopCreate = A["schemas"]["AdminShopCreateIn"];
+export type Subscription = A["schemas"]["SubscriptionOut"];
+export type SubscriptionPatch = A["schemas"]["SubscriptionPatchIn"];
+export type Plan = A["schemas"]["Plan"];
+export type PlanInfo = A["schemas"]["PlanOut"];
+export type Feature = A["schemas"]["Feature"];
+export type Billing = A["schemas"]["BillingOut"];
+export type SubscriptionPayment = A["schemas"]["PaymentOut"];
+export type PaymentMethod = A["schemas"]["PaymentMethod"];
+export type SuspensionReason = A["schemas"]["SuspensionReason"];
+export type RecordPayment = A["schemas"]["RecordPaymentIn"];
+export type SubscriptionStatus = A["schemas"]["Status"];
+
+export type Product = C["schemas"]["ProductOut"];
+export type ProductCreate = C["schemas"]["ProductCreateIn"];
+export type ProductPatch = C["schemas"]["ProductPatchIn"];
+export type Variant = C["schemas"]["VariantOut"];
+export type VariantInput = C["schemas"]["VariantIn"];
+export type Category = C["schemas"]["CategoryOut"];
+export type ImportPlan = C["schemas"]["ImportOut"];
+export type Provider = C["schemas"]["ProviderOut"];
+export type ProviderInput = C["schemas"]["ProviderIn"];
+export type Unit = C["schemas"]["Unit"];
+
+export type Location = I["schemas"]["LocationOut"];
+export type StockItem = I["schemas"]["StockItemOut"];
+export type Availability = I["schemas"]["AvailabilityOut"];
+export type Movement = I["schemas"]["MovementOut"];
+export type MovementReason = I["schemas"]["MovementReason"];
+export type Provenance = I["schemas"]["ProvenanceOut"];
+export type Supply = I["schemas"]["SupplyOut"];
+export type SupplyInput = I["schemas"]["SupplyIn"];
+export type SupplyLine = I["schemas"]["SupplyLineOut"];
+export type SupplyStatus = I["schemas"]["SupplyStatus"];
+export type Reception = I["schemas"]["ReceptionOut"];
+
+export interface Page<T> {
+  items: T[];
+  next_cursor: string | null;
+}
+export type Campaign = M["schemas"]["CampaignOut"];
+export type CampaignItem = M["schemas"]["CampaignItemOut"];
+export type Listing = M["schemas"]["ListingOut"];
+export type SocialChannel = M["schemas"]["Channel"];
+export type ChannelState = M["schemas"]["ChannelOut"];
+export type ShopChannels = M["schemas"]["ShopChannelsOut"];
+export type SocialLoginAccounts = M["schemas"]["LoginAccountsOut"];
+export type SocialProvider = M["schemas"]["SocialProvider"];
+export type Valuation = I["schemas"]["ValuationOut"];
+export type Transfer = I["schemas"]["TransferOut"];
+export type StockCount = I["schemas"]["CountOut"];
+export type StockCountLine = I["schemas"]["CountLineOut"];
+export type Reservation = I["schemas"]["ReservationOut"];
+export type Customer = S["schemas"]["CustomerOut"];
+export type Socials = S["schemas"]["Socials"];
+export type Order = S["schemas"]["OrderOut"];
+export type OrderDetail = S["schemas"]["OrderDetailOut"];
+export type OrderStatus = S["schemas"]["OrderStatus"];
+export type OrderLine = S["schemas"]["LineOut"];
+export type SalePayment = S["schemas"]["PaymentOut"];
+export type SalePaymentStatus = S["schemas"]["PaymentStatus"];
+export type SalePaymentMethod = S["schemas"]["PaymentMethod"];
+export type Sale = S["schemas"]["SaleOut"];
+export type SalesChannel = S["schemas"]["Channel"];
+export type Storefront = S["schemas"]["StorefrontOut"];
+export type PublicOrder = S["schemas"]["PublicOrderOut"];
+export type Receipt = S["schemas"]["ReceiptOut"];
