@@ -21,6 +21,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SocialPreview } from "@/components/social-preview";
+import { WhatsAppGroupShare } from "@/components/whatsapp-group-share";
 import { useToast } from "@/components/toast";
 import {
   Badge,
@@ -151,19 +152,24 @@ function CampaignView({
   const toast = useToast();
   const publish = usePublishCampaign(campaign);
   const states = new Map(channels.map((c) => [c.channel, c]));
-  const [chosen, setChosen] = useState<SocialChannel[]>(() =>
-    CHANNELS.filter((c) => !blocker(states.get(c))),
-  );
   const publishable = campaign.items.filter((i) => i.problems.length === 0);
   const [previewing, setPreviewing] = useState<string | null>(null);
   const previewItem = campaign.items.find((i) => i.variant_id === previewing);
   const previewListing = previewing ? campaign.listings[previewing] : undefined;
-  const toggle = (c: SocialChannel) =>
-    setChosen((cur) =>
-      cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c],
-    );
-  const usable = chosen.filter((c) => !blocker(states.get(c)));
-  const sandbox = usable.some((c) => states.get(c)?.sandbox);
+  // one click: every network the shop can publish on, or just one
+  const usable = CHANNELS.filter((c) => !blocker(states.get(c)));
+  const publishTo = (targets: SocialChannel[]) =>
+    publish.mutate(targets, {
+      onSuccess: () =>
+        toast(
+          t("social.published"),
+          "success",
+          targets.some((c) => states.get(c)?.sandbox)
+            ? t("social.sandboxBody")
+            : undefined,
+        ),
+    });
+  const publishingOne = publish.isPending && publish.variables?.length === 1;
 
   return (
     <div className="flex flex-col gap-5">
@@ -232,10 +238,10 @@ function CampaignView({
         })}
       </ul>
 
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium">
+      <section aria-labelledby="social-channels">
+        <h3 id="social-channels" className="mb-2 text-sm font-medium">
           {t("social.channels")}
-        </legend>
+        </h3>
         <div className="grid gap-2 sm:grid-cols-3">
           {CHANNELS.map((c) => {
             const state = states.get(c);
@@ -244,29 +250,27 @@ function CampaignView({
               .reverse()
               .find((p) => p.channel === c);
             return (
-              <label
+              <div
                 key={c}
-                className={`flex flex-col gap-1 rounded-lg border p-3 text-sm ${
-                  why
-                    ? "border-line bg-canvas text-muted"
-                    : chosen.includes(c)
-                      ? "border-brand bg-brand-soft"
-                      : "border-line"
+                className={`flex flex-col gap-2 rounded-lg border p-3 text-sm ${
+                  why ? "border-line bg-canvas text-muted" : "border-line"
                 }`}
               >
                 <span className="flex items-center gap-2 font-medium text-ink">
-                  <input
-                    type="checkbox"
-                    disabled={!!why || !owner}
-                    checked={!why && chosen.includes(c)}
-                    onChange={() => toggle(c)}
-                  />
                   {t(`social.channel.${c}`)}
                   {state?.sandbox && !why && (
                     <Badge tone="warning">{t("social.sandbox")}</Badge>
                   )}
                 </span>
                 {why && <span>{t(`social.blocked.${why}`)}</span>}
+                {why === "notLinked" && owner && (
+                  <Link
+                    to="/settings"
+                    className="text-brand-dark hover:underline"
+                  >
+                    {t("social.linkAccount")}
+                  </Link>
+                )}
                 {last && (
                   <span
                     className={
@@ -284,11 +288,27 @@ function CampaignView({
                       ` · ${t("social.failed", { count: Object.keys(last.failed).length })}`}
                   </span>
                 )}
-              </label>
+                {c === "whatsapp" && <WhatsAppGroupShare campaign={campaign} />}
+                {owner && !why && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="mt-auto"
+                    disabled={!publishable.length || publish.isPending}
+                    loading={publishingOne && publish.variables?.[0] === c}
+                    onClick={() => publishTo([c])}
+                  >
+                    <Send className="size-4" aria-hidden />
+                    {t("social.publishOne", {
+                      network: t(`social.channel.${c}`),
+                    })}
+                  </Button>
+                )}
+              </div>
             );
           })}
         </div>
-      </fieldset>
+      </section>
 
       {publishable.length < campaign.items.length && (
         <p className="text-sm text-muted">
@@ -312,21 +332,17 @@ function CampaignView({
       {owner ? (
         <div className="flex flex-wrap items-center gap-3">
           <Button
-            disabled={!usable.length || !publishable.length}
-            loading={publish.isPending}
-            onClick={() =>
-              publish.mutate(usable, {
-                onSuccess: () =>
-                  toast(
-                    t("social.published"),
-                    "success",
-                    sandbox ? t("social.sandboxBody") : undefined,
-                  ),
-              })
+            disabled={
+              !usable.length || !publishable.length || publish.isPending
             }
+            loading={publish.isPending && !publishingOne}
+            onClick={() => publishTo(usable)}
           >
             <Send className="size-4" aria-hidden />
-            {t("social.publish", { count: publishable.length })}
+            {t("social.publishAll", {
+              count: publishable.length,
+              networks: usable.length,
+            })}
           </Button>
           <span className="text-sm text-muted">{t("social.paymentHint")}</span>
         </div>

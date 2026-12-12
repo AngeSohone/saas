@@ -570,10 +570,11 @@ export function useCreateShop() {
   });
 }
 
-export function useMembers() {
+export function useMembers(enabled = true) {
   const key = useKey();
   return useQuery({
     queryKey: key("members"),
+    enabled,
     queryFn: () => unwrap(api.account.GET("/api/v1/members")),
   });
 }
@@ -1035,6 +1036,18 @@ export function useOwnSocialAccounts(enabled = true) {
     queryKey: key("social-accounts"),
     enabled,
     queryFn: () => unwrap(api.marketing.GET("/api/v1/shop/social-accounts")),
+  });
+}
+
+/** Owner: the WhatsApp group (invite link) the shop tests its posts in; empty clears it. */
+export function useSetWhatsAppGroup() {
+  const after = useAfterSocialChange();
+  return useMutation({
+    mutationFn: (link: string) =>
+      unwrap(
+        api.marketing.PUT("/api/v1/shop/whatsapp-group", { body: { link } }),
+      ),
+    onSuccess: after,
   });
 }
 
