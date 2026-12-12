@@ -1,0 +1,554 @@
+"""Orders, payments, sales and receipts.
+
+Online (the public payment page `/p/{shop}/{product}`): the customer gives their phone number, name and
+social account and places the order; inventory holds the units (`sales.order.placed.v1`); the customer
+pays (SPI or card, ADR-0010); the confirmed payment turns the order into a sale with a numbered receipt.
+
+In the shop: a vendor records the sale with the customer's phone number; it is paid at once (cash or
+mobile money received by the shop) and gets its receipt too.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from uuid import UUID
+
+from gnango_kernel.clock import Clock
+from gnango_kernel.errors import DomainError, NotFound
+from gnango_kernel.money import Money
+from gnango_kernel.permissions import Actor, Permission
+
+from sales.application.customers import customer_for, page_size
+from sales.application.ports import PaymentGateway, ReceiptRenderer, SalesUnitOfWork, UowFactory
+from sales.domain.model import (
+    SOCIAL_CHANNELS,
+    Buyer,
+    Channel,
+    Customer,
+    InvalidOrderState,
+    Order,
+    OrderLine,
+    OrderStatus,
+    Payment,
+    PaymentMethod,
+    PaymentStatus,
+    ProductRef,
+    Sale,
+    ShopProfile,
+    clean_handle,
+    order_number,
+    receipt_number,
+)
+
+MAX_ONLINE_UNITS = 20  # per online order: a public page must not let anyone hold the whole stock
+
+
+class PaymentUnavailable(DomainError):
+    code = "PAYMENT_UNAVAILABLE"
+
+
+class ProductUnavailable(DomainError):
+    code = "PRODUCT_UNAVAILABLE"
+
+
+class SocialAccountRequired(DomainError):
+    code = "SOCIAL_ACCOUNT_REQUIRED"
+
+
+def _shop(uow: SalesUnitOfWork, shop_id: UUID) -> ShopProfile:
+    shop = uow.shops.get(shop_id)
+    if shop is None or shop.currency is None or not shop.name:
+        raise NotFound("shop not found")
+    return shop
+
+
+def _handle(channel: Channel, handle: str | None) -> str | None:
+    """Social orders keep the buyer's account: required on Facebook, Instagram and TikTok; on WhatsApp
+    the phone number is the account unless another is given (see `_buyer`)."""
+    handle = clean_handle(handle)
+    if channel in SOCIAL_CHANNELS and channel is not Channel.WHATSAPP and handle is None:
+        raise SocialAccountRequired(f"give the customer's {channel.value} account", channel=channel.value)
+    return handle
+
+
+def _line(
+    product: ProductRef | None, variant_id: UUID, quantity: int, shop: ShopProfile, price: Money | None
+):
+    variant = product.variants.get(variant_id) if product and product.active else None
+    if product is None or variant is None:
+        raise ProductUnavailable("this product is not on sale", variant_id=variant_id)
+    unit_price = price if price is not None else variant.price(shop.currency)
+    if unit_price is None:
+        raise ProductUnavailable("this product has no price in the shop currency", variant_id=variant_id)
+    return OrderLine(variant_id, product.product_id, product.title(variant_id), quantity, unit_price)
+
+
+def _buyer(customer: Customer, name: str, channel: Channel, handle: str | None) -> Buyer:
+    if channel is Channel.WHATSAPP and handle is None:
+        handle = customer.phone
+    return Buyer(customer.id, name.strip() or customer.name, customer.phone, handle)
+
+
+def _complete(uow: SalesUnitOfWork, order: Order, payment: Payment, now: datetime) -> Sale:
+    """Payment confirmed: the order is paid, the sale and its receipt number are recorded, and the
+    customer's history is updated."""
+    if order.status is not OrderStatus.PAID:
+        order.mark_paid(now)
+    number = uow.counters.next(order.shop_id, f"receipt:{now.year}")
+    sale = Sale.of(order, payment, receipt_number(now.year, number))
+    uow.sales.add(sale)
+    customer = uow.customers.get(order.buyer.customer_id, for_update=True)
+    if customer is not None:
+        customer.record_purchase(order.total, now)
+        uow.customers.save(customer)
+    return sale
+
+
+# --- views -----------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class StorefrontVariant:
+    variant_id: UUID
+    label: str
+    price: Money | None
+    available: bool
+
+
+@dataclass(frozen=True)
+class Storefront:
+    shop: ShopProfile
+    product: ProductRef
+    variants: list[StorefrontVariant]
+    methods: list[PaymentMethod]
+    max_quantity: int = MAX_ONLINE_UNITS
+
+
+@dataclass(frozen=True)
+class OrderView:
+    order: Order
+    shop: ShopProfile
+    payments: list[Payment] = field(default_factory=list)
+    sale: Sale | None = None
+    methods: list[PaymentMethod] = field(default_factory=list)
+
+
+def _methods(shop: ShopProfile, gateway: PaymentGateway, now: datetime) -> list[PaymentMethod]:
+    """Allowed for the shop (plan, approved payouts, not blocked) and supported by the gateway."""
+    return [m for m in shop.online_methods(now) if gateway.available(m)]
+
+
+def _view(
+    uow: SalesUnitOfWork, order: Order, gateway: PaymentGateway | None = None, now: datetime | None = None
+) -> OrderView:
+    shop = uow.shops.get(order.shop_id) or ShopProfile(order.shop_id)
+    return OrderView(
+        order=order,
+        shop=shop,
+        payments=uow.payments.for_order(order.id),
+        sale=uow.sales.for_order(order.id),
+        methods=_methods(shop, gateway, now) if gateway and now else [],
+    )
+
+
+def _by_token(uow_factory: UowFactory, token: str) -> Order:
+    """Public pages know an order by its token only: find its shop across tenants (read only)."""
+    with uow_factory(system=True) as uow:
+        order = uow.orders.by_token(token) if 10 <= len(token) <= 64 else None
+    if order is None:
+        raise NotFound("order not found")
+    return order
+
+
+# --- public: the payment page ----------------------------------------------------------------------------
+@dataclass(frozen=True)
+class GetStorefront:
+    uow: UowFactory
+    gateway: PaymentGateway
+    clock: Clock
+
+    def __call__(self, shop_id: UUID, product_id: UUID) -> Storefront:
+        with self.uow(shop_id) as uow:
+            shop = _shop(uow, shop_id)
+            product = uow.products.get(product_id)
+            if product is None or not product.active or not product.variants:
+                raise NotFound("product not found")
+            available = uow.availability.available(list(product.variants))
+        variants = [
+            StorefrontVariant(
+                variant_id=variant_id,
+                label=info.label() or product.name,
+                price=info.price(shop.currency),
+                available=available.get(variant_id, 0) > 0,
+            )
+            for variant_id, info in product.variants.items()
+        ]
+        return Storefront(shop, product, variants, _methods(shop, self.gateway, self.clock.now()))
+
+
+@dataclass(frozen=True)
+class PlaceOrder:
+    uow: UowFactory
+    gateway: PaymentGateway
+    clock: Clock
+
+    def __call__(
+        self,
+        shop_id: UUID,
+        *,
+        variant_id: UUID,
+        quantity: int,
+        phone: str,
+        name: str,
+        channel: Channel,
+        social_handle: str | None = None,
+        campaign_id: UUID | None = None,
+    ) -> Order:
+        if channel is Channel.STORE:
+            raise DomainError("online orders come from a channel, not the shop", code="INVALID_CHANNEL")
+        if not 1 <= quantity <= MAX_ONLINE_UNITS:
+            raise DomainError(
+                f"order 1 to {MAX_ONLINE_UNITS} units online", code="INVALID_QUANTITY", max=MAX_ONLINE_UNITS
+            )
+        now = self.clock.now()
+        with self.uow(shop_id) as uow:
+            shop = _shop(uow, shop_id)
+            if not _methods(shop, self.gateway, now):
+                # no stock is held, and no customer data kept, for an order that could never be paid
+                raise PaymentUnavailable("this shop does not take online payments yet")
+            line = _line(uow.products.by_variant(variant_id), variant_id, quantity, shop, None)
+            handle = _handle(channel, social_handle)
+            customer = customer_for(
+                uow, shop, phone=phone, name=name, channel=channel, handle=handle, now=now
+            )
+            order = Order.place(
+                shop_id=shop_id,
+                number=order_number(uow.counters.next(shop_id, "order")),
+                channel=channel,
+                buyer=_buyer(customer, name, channel, handle),
+                lines=[line],
+                currency=shop.currency,  # type: ignore[arg-type]  # _shop checked it
+                now=now,
+                campaign_id=campaign_id,
+            )
+            uow.orders.add(order)
+            uow.commit()
+        return order
+
+
+@dataclass(frozen=True)
+class GetPublicOrder:
+    uow: UowFactory
+    gateway: PaymentGateway
+    clock: Clock
+
+    def __call__(self, token: str) -> OrderView:
+        found = _by_token(self.uow, token)
+        with self.uow(found.shop_id) as uow:
+            order = uow.orders.get(found.id)
+            assert order is not None
+            return _view(uow, order, self.gateway, self.clock.now())
+
+
+@dataclass(frozen=True)
+class StartPayment:
+    """The customer chose to pay online: a pending payment and where to pay it."""
+
+    uow: UowFactory
+    gateway: PaymentGateway
+    clock: Clock
+
+    def __call__(self, token: str, method: PaymentMethod) -> Payment:
+        found = _by_token(self.uow, token)
+        now = self.clock.now()
+        with self.uow(found.shop_id) as uow:
+            order = uow.orders.get(found.id, for_update=True)
+            assert order is not None
+            shop = _shop(uow, order.shop_id)
+            if not order.can_pay(now):
+                raise InvalidOrderState(
+                    f"this order cannot be paid ({order.status})", status=order.status.value
+                )
+            if method not in _methods(shop, self.gateway, now):
+                raise PaymentUnavailable("this payment method is not available for this shop")
+            pending = [
+                p
+                for p in uow.payments.for_order(order.id)
+                if p.status is PaymentStatus.PENDING and p.method is method
+            ]
+            if pending:
+                return pending[0]  # paying again: same checkout
+            payment = Payment.online(order=order, method=method, now=now)
+            checkout = self.gateway.start(payment, order, shop)
+            payment.started(checkout.provider_ref, checkout.checkout_url, checkout.qr_payload)
+            uow.payments.add(payment)
+            uow.commit()
+        return payment
+
+
+@dataclass(frozen=True)
+class ConfirmPayment:
+    """The provider's answer (webhook, or the dev sandbox): paid -> sale and receipt; failed -> the
+    customer can try again while the order is still held. Idempotent."""
+
+    uow: UowFactory
+    clock: Clock
+
+    def __call__(self, shop_id: UUID, payment_id: UUID, *, paid: bool, reason: str = "refused") -> Payment:
+        now = self.clock.now()
+        with self.uow(shop_id) as uow:
+            payment = uow.payments.get(payment_id, for_update=True)
+            if payment is None:
+                raise NotFound("payment not found")
+            if payment.status is not PaymentStatus.PENDING:
+                return payment  # already answered (provider retries)
+            if not paid:
+                payment.fail(reason)
+                uow.payments.save(payment)
+                uow.commit()
+                return payment
+            payment.confirm(now)
+            uow.payments.save(payment)
+            order = uow.orders.get(payment.order_id, for_update=True)
+            assert order is not None
+            if order.status is not OrderStatus.PAID:
+                _complete(uow, order, payment, now)
+                uow.orders.save(order)
+            uow.commit()
+        return payment
+
+
+@dataclass(frozen=True)
+class SandboxOutcome:
+    """Dev only: the customer plays the provider on the sandbox page."""
+
+    uow: UowFactory
+    confirm: ConfirmPayment
+
+    def __call__(self, token: str, payment_id: UUID, *, paid: bool) -> Payment:
+        order = _by_token(self.uow, token)
+        with self.uow(order.shop_id) as uow:
+            payment = uow.payments.get(payment_id)
+        if payment is None or payment.order_id != order.id:
+            raise NotFound("payment not found")
+        return self.confirm(order.shop_id, payment_id, paid=paid, reason="sandbox: refused")
+
+
+@dataclass(frozen=True)
+class GetPaymentQrTarget:
+    """Where a QR code on the payment page must lead: the checkout of the order's pending payment, so the
+    customer can finish on another device (the phone that holds the wallet)."""
+
+    uow: UowFactory
+
+    def __call__(self, token: str, payment_id: UUID) -> str:
+        order = _by_token(self.uow, token)
+        with self.uow(order.shop_id) as uow:
+            payment = uow.payments.get(payment_id)
+        if payment is None or payment.order_id != order.id or not payment.checkout_url:
+            raise NotFound("payment not found")
+        if payment.status is not PaymentStatus.PENDING:
+            raise NotFound("this payment is no longer waiting")
+        return payment.qr_payload or payment.checkout_url
+
+
+@dataclass(frozen=True)
+class ExpireOrders:
+    """Worker, every minute: open orders past their deadline are closed (inventory gives the units back)."""
+
+    uow: UowFactory
+    clock: Clock
+    batch: int = 200
+
+    def __call__(self) -> int:
+        now = self.clock.now()
+        with self.uow(system=True) as uow:
+            due = [(o.shop_id, o.id) for o in uow.orders.overdue(now, self.batch)]
+        for shop_id, order_id in due:
+            with self.uow(shop_id) as uow:
+                order = uow.orders.get(order_id, for_update=True)
+                pending = [p for p in uow.payments.for_order(order_id) if p.status is PaymentStatus.PENDING]
+                if order is None or not order.is_overdue(now) or pending:
+                    continue  # paid meanwhile, or a payment is still in progress at the provider
+                order.expire(now)
+                uow.orders.save(order)
+                uow.commit()
+        return len(due)
+
+
+# --- receipts (public) -----------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class GetReceipt:
+    uow: UowFactory
+
+    def __call__(self, token: str) -> tuple[Sale, ShopProfile]:
+        with self.uow(system=True) as uow:
+            sale = uow.sales.by_token(token) if 10 <= len(token) <= 64 else None
+            shop = uow.shops.get(sale.shop_id) if sale else None
+        if sale is None:
+            raise NotFound("receipt not found")
+        return sale, shop or ShopProfile(sale.shop_id)
+
+
+@dataclass(frozen=True)
+class ReceiptPdf:
+    get: GetReceipt
+    renderer: ReceiptRenderer
+
+    def __call__(self, token: str) -> tuple[Sale, bytes]:
+        sale, shop = self.get(token)
+        return sale, self.renderer.pdf(sale, shop)
+
+
+# --- back office -----------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class ShopSaleLine:
+    variant_id: UUID
+    quantity: int
+    unit_price: Money | None = None  # None: the catalogue price (a negotiated price otherwise)
+
+
+@dataclass(frozen=True)
+class RecordShopSale:
+    """A sale made in the shop (or an order taken by phone/WhatsApp and paid directly to the shop)."""
+
+    uow: UowFactory
+    clock: Clock
+
+    def __call__(
+        self,
+        actor: Actor,
+        *,
+        lines: list[ShopSaleLine],
+        phone: str,
+        name: str,
+        method: PaymentMethod,
+        channel: Channel = Channel.STORE,
+        social_handle: str | None = None,
+        note: str | None = None,
+    ) -> Sale:
+        actor.require(Permission.SALE_CREATE)
+        now = self.clock.now()
+        with self.uow(actor.shop_id) as uow:
+            shop = _shop(uow, actor.shop_id)
+            order_lines = [
+                _line(uow.products.by_variant(x.variant_id), x.variant_id, x.quantity, shop, x.unit_price)
+                for x in lines
+            ]
+            handle = _handle(channel, social_handle)
+            customer = customer_for(
+                uow, shop, phone=phone, name=name, channel=channel, handle=handle, now=now
+            )
+            order = Order.in_shop(
+                shop_id=actor.shop_id,
+                number=order_number(uow.counters.next(actor.shop_id, "order")),
+                channel=channel,
+                buyer=_buyer(customer, name, channel, handle),
+                lines=order_lines,
+                currency=shop.currency,  # type: ignore[arg-type]
+                now=now,
+                vendor_id=actor.user_id,
+                note=note,
+            )
+            payment = Payment.in_shop(order=order, method=method, now=now)
+            sale = _complete(uow, order, payment, now)
+            uow.orders.add(order)
+            uow.payments.add(payment)
+            uow.commit()
+        return sale
+
+
+@dataclass(frozen=True)
+class ListOrders:
+    uow: UowFactory
+
+    def __call__(
+        self,
+        actor: Actor,
+        *,
+        status: OrderStatus | None = None,
+        channel: Channel | None = None,
+        customer_id: UUID | None = None,
+        after: UUID | None = None,
+        limit: int = 50,
+    ) -> list[Order]:
+        actor.require(Permission.SALES_READ)
+        with self.uow(actor.shop_id) as uow:
+            return uow.orders.search(
+                status=status, channel=channel, customer_id=customer_id, after=after, limit=page_size(limit)
+            )
+
+
+@dataclass(frozen=True)
+class GetOrder:
+    uow: UowFactory
+
+    def __call__(self, actor: Actor, order_id: UUID) -> OrderView:
+        actor.require(Permission.SALES_READ)
+        with self.uow(actor.shop_id) as uow:
+            order = uow.orders.get(order_id)
+            if order is None:
+                raise NotFound("order not found")
+            return _view(uow, order)
+
+
+@dataclass(frozen=True)
+class CancelOrder:
+    uow: UowFactory
+
+    def __call__(self, actor: Actor, order_id: UUID, *, reason: str | None = None) -> Order:
+        actor.require(Permission.ORDERS_MANAGE)
+        with self.uow(actor.shop_id) as uow:
+            order = uow.orders.get(order_id, for_update=True)
+            if order is None:
+                raise NotFound("order not found")
+            if any(p.status is PaymentStatus.PENDING for p in uow.payments.for_order(order_id)):
+                raise InvalidOrderState("a payment is in progress: wait for its result")
+            order.cancel((reason or "").strip() or "cancelled")
+            uow.orders.save(order)
+            uow.commit()
+        return order
+
+
+@dataclass(frozen=True)
+class ListPayments:
+    uow: UowFactory
+
+    def __call__(
+        self, actor: Actor, *, status: PaymentStatus | None = None, after: UUID | None = None, limit: int = 50
+    ) -> list[Payment]:
+        actor.require(Permission.SALES_READ)
+        with self.uow(actor.shop_id) as uow:
+            return uow.payments.search(status=status, after=after, limit=page_size(limit))
+
+
+@dataclass(frozen=True)
+class ListSales:
+    uow: UowFactory
+
+    def __call__(
+        self,
+        actor: Actor,
+        *,
+        channel: Channel | None = None,
+        customer_id: UUID | None = None,
+        after: UUID | None = None,
+        limit: int = 50,
+    ) -> list[Sale]:
+        actor.require(Permission.SALES_READ)
+        with self.uow(actor.shop_id) as uow:
+            return uow.sales.search(
+                channel=channel, customer_id=customer_id, after=after, limit=page_size(limit)
+            )
+
+
+@dataclass(frozen=True)
+class GetSale:
+    uow: UowFactory
+
+    def __call__(self, actor: Actor, sale_id: UUID) -> Sale:
+        actor.require(Permission.SALES_READ)
+        with self.uow(actor.shop_id) as uow:
+            sale = uow.sales.get(sale_id)
+        if sale is None:
+            raise NotFound("sale not found")
+        return sale

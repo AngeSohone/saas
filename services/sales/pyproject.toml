@@ -1,0 +1,30 @@
+[project]
+name = "gnango-sales"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+  "gnango-kernel",
+  "gnango-messaging",
+  "gnango-db",
+  "gnango-web",
+  "phonenumbers>=8.13",  # customer phone numbers to E.164 (the customer book's key)
+  "fpdf2>=2.8",  # receipt PDFs
+  "segno>=1.6",  # the QR code of a payment link
+  "httpx>=0.28",  # payment providers (Stripe, the SPI participant)
+]
+
+[project.scripts]
+gnango-sales = "sales.interfaces.cli:main"
+
+[tool.uv.sources]
+gnango-kernel = { workspace = true }
+gnango-messaging = { workspace = true }
+gnango-db = { workspace = true }
+gnango-web = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.8,<0.9"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "sales"

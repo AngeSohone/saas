@@ -1,0 +1,580 @@
+"""Sales: the customer book, orders (online and in the shop), payments and sales with their receipts.
+
+An order records where it came from (channel, campaign) and who bought (customer snapshot: name, phone,
+social account). Online orders wait for their stock (inventory holds it), then for the payment; a paid
+order always becomes a sale with a numbered receipt. Sales in the shop are paid at once.
+"""
+
+from __future__ import annotations
+
+import secrets
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from enum import StrEnum
+from typing import Any
+from uuid import UUID
+
+from gnango_kernel.errors import DomainError
+from gnango_kernel.events import AggregateRoot
+from gnango_kernel.ids import new_id
+from gnango_kernel.markets import Market
+from gnango_kernel.money import Currency, Money
+
+from sales.domain.events import (
+    CustomerChanged,
+    OrderCancelled,
+    OrderPaid,
+    OrderPlaced,
+    PaymentConfirmed,
+    SaleCompleted,
+)
+
+PAYMENT_WINDOW = timedelta(minutes=20)  # an online order not paid in time gives its units back
+MAX_LINES = 50
+MAX_QUANTITY = 999
+NAME_MAX, HANDLE_MAX, NOTES_MAX = 120, 200, 2000
+
+
+class Channel(StrEnum):
+    """Where the order came from."""
+
+    STORE = "store"  # in the shop
+    FACEBOOK = "facebook"
+    INSTAGRAM = "instagram"
+    WHATSAPP = "whatsapp"
+    TIKTOK = "tiktok"
+    WEB = "web"  # the payment link shared elsewhere (SMS, website…)
+    OTHER = "other"
+
+
+SOCIAL_CHANNELS = frozenset({Channel.FACEBOOK, Channel.INSTAGRAM, Channel.WHATSAPP, Channel.TIKTOK})
+
+
+class PaymentMethod(StrEnum):
+    SPI = "spi"  # BCEAO instant payment (UEMOA), online
+    CARD = "card"  # Stripe, online (Europe, rest of the world)
+    CASH = "cash"  # in the shop
+    MOBILE_MONEY = "mobile_money"  # received directly by the shop (Wave, Orange Money…), in the shop
+
+
+ONLINE_METHODS = frozenset({PaymentMethod.SPI, PaymentMethod.CARD})
+SHOP_METHODS = frozenset({PaymentMethod.CASH, PaymentMethod.MOBILE_MONEY})
+
+
+def online_methods(market: Market | None) -> list[PaymentMethod]:
+    """ADR-0010: SPI in the UEMOA, card (Stripe) elsewhere."""
+    if market is None:
+        return []
+    return [PaymentMethod.SPI] if market is Market.UEMOA else [PaymentMethod.CARD]
+
+
+#: the account feature that says the shop's payouts for a method are approved
+PAYOUT_FEATURES: dict[PaymentMethod, str] = {
+    PaymentMethod.SPI: "payments.spi",
+    PaymentMethod.CARD: "payments.stripe",
+}
+
+
+class InvalidOrderState(DomainError):
+    code = "INVALID_ORDER_STATE"
+
+
+class InvalidPaymentState(DomainError):
+    code = "INVALID_PAYMENT_STATE"
+
+
+# --- projections from other services ---------------------------------------------------------------------
+@dataclass
+class ShopProfile:
+    shop_id: UUID
+    name: str = ""
+    currency: Currency | None = None
+    country: str | None = None
+    market: Market | None = None
+    # from account.subscription.changed.v1: a payment feature is granted only when the plan includes it AND a
+    # platform admin has checked the shop's payout account (SPI merchant id / Stripe account)
+    features: frozenset[str] = frozenset()
+    blocked: bool = False  # suspended, or expired when the event was sent
+    plan_ends_at: datetime | None = None  # the plan also ends by itself, without any event
+    subscription_version: int = 0
+    stripe_account_id: str | None = None  # the connected account checkouts are created on (acct_…)
+    spi_merchant_id: str | None = None  # the shop's beneficiary identifier at the SPI participant
+
+    def online_methods(self, now: datetime) -> list[PaymentMethod]:
+        """The methods a customer may pay this shop with online: none until its payouts are approved, so no
+        money is ever taken for a shop that has no checked account to receive it."""
+        if self.blocked or (self.plan_ends_at is not None and now >= self.plan_ends_at):
+            return []
+        return [m for m in online_methods(self.market) if PAYOUT_FEATURES[m] in self.features]
+
+
+@dataclass(frozen=True)
+class VariantInfo:
+    sku: str
+    attributes: dict[str, str]
+    prices: tuple[Money, ...]
+
+    def price(self, currency: Currency | None) -> Money | None:
+        return next((p for p in self.prices if p.currency == currency), None)
+
+    def label(self) -> str:
+        return " / ".join(v for v in self.attributes.values() if v)
+
+
+@dataclass
+class ProductRef:
+    """What the payment page shows, from catalog events."""
+
+    product_id: UUID
+    shop_id: UUID
+    name: str
+    description: str | None = None
+    brand: str | None = None
+    images: list[str] = field(default_factory=list)
+    active: bool = True
+    variants: dict[UUID, VariantInfo] = field(default_factory=dict)
+    version: int = 0
+
+    def title(self, variant_id: UUID) -> str:
+        variant = self.variants.get(variant_id)
+        suffix = variant.label() if variant else ""
+        return f"{self.name} ({suffix})" if suffix and len(self.variants) > 1 else self.name
+
+
+# --- the customer book -----------------------------------------------------------------------------------
+def clean_handle(value: str | None) -> str | None:
+    """`@awa.k ` -> `awa.k`; empty -> None."""
+    text = (value or "").strip()
+    if text.startswith("@"):
+        text = text[1:]
+    return text[:HANDLE_MAX] or None
+
+
+def _clean_socials(socials: Mapping[str, str | None]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for channel, handle in socials.items():
+        if Channel(channel) not in SOCIAL_CHANNELS:
+            raise DomainError(f"{channel} is not a social network", code="INVALID_SOCIAL_CHANNEL")
+        if cleaned := clean_handle(handle):
+            out[Channel(channel).value] = cleaned
+    return out
+
+
+@dataclass(eq=False)
+class Customer(AggregateRoot):
+    """A shop's customer, known by phone number (E.164), with their social accounts."""
+
+    id: UUID
+    shop_id: UUID
+    phone: str
+    name: str
+    created_at: datetime
+    email: str | None = None
+    socials: dict[str, str] = field(default_factory=dict)  # channel -> account (@handle, page, number)
+    notes: str | None = None
+    orders_count: int = 0
+    total_spent: Money | None = None
+    first_purchase_at: datetime | None = None
+    last_purchase_at: datetime | None = None
+    version: int = 1
+
+    @classmethod
+    def create(
+        cls,
+        *,
+        shop_id: UUID,
+        phone: str,
+        name: str,
+        now: datetime,
+        email: str | None = None,
+        socials: Mapping[str, str | None] | None = None,
+        notes: str | None = None,
+    ) -> Customer:
+        customer = cls(new_id(), shop_id, phone, "", now)
+        customer._set(name=name, email=email, socials=socials or {}, notes=notes)
+        customer._changed()
+        return customer
+
+    def _set(
+        self, *, name: str, email: str | None, socials: Mapping[str, str | None], notes: str | None
+    ) -> None:
+        name = (name or "").strip()
+        if not 1 <= len(name) <= NAME_MAX:
+            raise DomainError("the customer needs a name (1 to 120 characters)", code="INVALID_NAME")
+        email = (email or "").strip() or None
+        if email and ("@" not in email or len(email) > 200):
+            raise DomainError("invalid email address", code="INVALID_EMAIL")
+        self.name, self.email = name, email
+        self.socials = _clean_socials(socials)
+        self.notes = (notes or "").strip()[:NOTES_MAX] or None
+
+    def update(
+        self, *, name: str, email: str | None, socials: Mapping[str, str | None], notes: str | None
+    ) -> None:
+        self._set(name=name, email=email, socials=socials, notes=notes)
+        self._changed()
+
+    def learn(self, *, name: str, channel: Channel, handle: str | None) -> bool:
+        """An order tells us more: a name if we had none, the social account it came from."""
+        changed = False
+        if name.strip() and not self.name:
+            self.name, changed = name.strip()[:NAME_MAX], True
+        handle = clean_handle(handle)
+        if handle and channel in SOCIAL_CHANNELS and self.socials.get(channel.value) != handle:
+            self.socials = {**self.socials, channel.value: handle}
+            changed = True
+        if changed:
+            self._changed()
+        return changed
+
+    def record_purchase(self, total: Money, at: datetime) -> None:
+        self.orders_count += 1
+        same = self.total_spent is not None and self.total_spent.currency == total.currency
+        self.total_spent = self.total_spent + total if same and self.total_spent else total
+        self.first_purchase_at = self.first_purchase_at or at
+        self.last_purchase_at = at
+
+    def _changed(self) -> None:
+        self.record(
+            CustomerChanged(
+                shop_id=self.shop_id,
+                aggregate_id=self.id,
+                aggregate_version=self.version + 1,
+                phone=self.phone,
+                name=self.name,
+                socials=dict(self.socials),
+            )
+        )
+
+
+# --- orders ----------------------------------------------------------------------------------------------
+class OrderStatus(StrEnum):
+    PLACED = "placed"  # online: waiting for inventory to hold the units
+    AWAITING_PAYMENT = "awaiting_payment"  # units held until expires_at
+    PAID = "paid"  # a sale with its receipt
+    OUT_OF_STOCK = "out_of_stock"  # inventory refused: nothing held, nothing to pay
+    CANCELLED = "cancelled"
+    EXPIRED = "expired"  # not paid in time
+
+
+OPEN_STATUSES = frozenset({OrderStatus.PLACED, OrderStatus.AWAITING_PAYMENT})
+
+
+@dataclass(frozen=True)
+class OrderLine:
+    variant_id: UUID
+    product_id: UUID | None
+    label: str
+    quantity: int
+    unit_price: Money
+
+    @property
+    def total(self) -> Money:
+        return self.unit_price.times(self.quantity)
+
+    def as_event(self) -> dict[str, Any]:
+        return {"variant_id": str(self.variant_id), "quantity": self.quantity}
+
+
+@dataclass(frozen=True)
+class Buyer:
+    """Who ordered, as they were at the time (the customer book may change later)."""
+
+    customer_id: UUID
+    name: str
+    phone: str
+    social_handle: str | None = None  # their account on the order's channel
+
+
+def public_token() -> str:
+    """Unguessable: order status and receipt pages are public to whoever has the link."""
+    return secrets.token_urlsafe(18)
+
+
+def _check_lines(lines: list[OrderLine], currency: Currency) -> None:
+    if not 1 <= len(lines) <= MAX_LINES:
+        raise DomainError("an order has 1 to 50 lines", code="LINES_REQUIRED")
+    for line in lines:
+        if not 1 <= line.quantity <= MAX_QUANTITY:
+            raise DomainError("quantities go from 1 to 999", code="INVALID_QUANTITY")
+        if line.unit_price.currency != currency or line.unit_price.is_negative():
+            raise DomainError("every line is priced in the shop currency", code="INVALID_PRICE")
+    if len({line.variant_id for line in lines}) != len(lines):
+        raise DomainError("one line per product", code="DUPLICATE_LINE")
+
+
+@dataclass(eq=False)
+class Order(AggregateRoot):
+    id: UUID
+    shop_id: UUID
+    number: str  # C-000042, per shop
+    channel: Channel
+    buyer: Buyer
+    lines: list[OrderLine]
+    currency: Currency
+    created_at: datetime
+    status: OrderStatus = OrderStatus.PLACED
+    token: str = field(default_factory=public_token)
+    expires_at: datetime | None = None
+    campaign_id: UUID | None = None
+    created_by: UUID | None = None  # the vendor, for sales in the shop
+    note: str | None = None
+    paid_at: datetime | None = None
+    closed_reason: str | None = None
+    shortages: list[dict[str, Any]] = field(default_factory=list)
+    version: int = 1
+
+    @property
+    def total(self) -> Money:
+        total = Money.zero(self.currency)
+        for line in self.lines:
+            total = total + line.total
+        return total
+
+    @property
+    def units(self) -> int:
+        return sum(line.quantity for line in self.lines)
+
+    @classmethod
+    def place(
+        cls,
+        *,
+        shop_id: UUID,
+        number: str,
+        channel: Channel,
+        buyer: Buyer,
+        lines: list[OrderLine],
+        currency: Currency,
+        now: datetime,
+        campaign_id: UUID | None = None,
+        window: timedelta = PAYMENT_WINDOW,
+    ) -> Order:
+        """An online order (payment page): inventory is asked to hold the units."""
+        _check_lines(lines, currency)
+        order = cls(
+            new_id(), shop_id, number, channel, buyer, list(lines), currency, now,
+            expires_at=now + window, campaign_id=campaign_id,
+        )  # fmt: skip
+        order.record(
+            OrderPlaced(
+                shop_id=shop_id,
+                aggregate_id=order.id,
+                number=number,
+                channel=channel.value,
+                expires_at=order.expires_at.isoformat() if order.expires_at else "",
+                lines=[line.as_event() for line in lines],
+            )
+        )
+        return order
+
+    @classmethod
+    def in_shop(
+        cls,
+        *,
+        shop_id: UUID,
+        number: str,
+        channel: Channel,
+        buyer: Buyer,
+        lines: list[OrderLine],
+        currency: Currency,
+        now: datetime,
+        vendor_id: UUID,
+        note: str | None = None,
+    ) -> Order:
+        """Recorded by a vendor and paid at once (cash, mobile money received by the shop)."""
+        _check_lines(lines, currency)
+        order = cls(
+            new_id(), shop_id, number, channel, buyer, list(lines), currency, now,
+            created_by=vendor_id, note=(note or "").strip()[:500] or None,
+        )  # fmt: skip
+        order.mark_paid(now)
+        return order
+
+    def stock_held(self, expires_at: datetime) -> None:
+        if self.status is OrderStatus.PLACED:
+            self.status = OrderStatus.AWAITING_PAYMENT
+            self.expires_at = min(self.expires_at or expires_at, expires_at)
+
+    def stock_refused(self, shortages: list[dict[str, Any]]) -> None:
+        if self.status is OrderStatus.PLACED:
+            self.status, self.shortages, self.closed_reason = (
+                OrderStatus.OUT_OF_STOCK,
+                shortages,
+                "out_of_stock",
+            )
+
+    def can_pay(self, now: datetime) -> bool:
+        return self.status is OrderStatus.AWAITING_PAYMENT and not self.is_overdue(now)
+
+    def is_overdue(self, now: datetime) -> bool:
+        return self.status in OPEN_STATUSES and self.expires_at is not None and now >= self.expires_at
+
+    def mark_paid(self, now: datetime) -> None:
+        """Money received. A paid order always becomes a sale, even if it expired or was cancelled in the
+        meantime (the customer paid: the owner sees it and decides, e.g. a refund)."""
+        if self.status is OrderStatus.PAID:
+            raise InvalidOrderState("the order is already paid")
+        if self.status is OrderStatus.OUT_OF_STOCK:
+            raise InvalidOrderState("the order was refused: out of stock")
+        self.status, self.paid_at, self.closed_reason = OrderStatus.PAID, now, None
+        self.record(
+            OrderPaid(
+                shop_id=self.shop_id,
+                aggregate_id=self.id,
+                aggregate_version=self.version + 1,
+                number=self.number,
+                channel=self.channel.value,
+                customer_id=self.buyer.customer_id,
+                total=self.total,
+                lines=[line.as_event() for line in self.lines],
+            )
+        )
+
+    def cancel(self, reason: str = "cancelled") -> None:
+        if self.status not in OPEN_STATUSES:
+            raise InvalidOrderState(f"a {self.status} order cannot be cancelled")
+        self._close(OrderStatus.CANCELLED, reason)
+
+    def expire(self, now: datetime) -> None:
+        if not self.is_overdue(now):
+            raise InvalidOrderState("the order is not overdue")
+        self._close(OrderStatus.EXPIRED, "expired")
+
+    def _close(self, status: OrderStatus, reason: str) -> None:
+        self.status, self.closed_reason = status, reason[:200]
+        self.record(
+            OrderCancelled(
+                shop_id=self.shop_id,
+                aggregate_id=self.id,
+                aggregate_version=self.version + 1,
+                number=self.number,
+                reason=self.closed_reason,
+                lines=[line.as_event() for line in self.lines],
+            )
+        )
+
+
+# --- payments --------------------------------------------------------------------------------------------
+class PaymentStatus(StrEnum):
+    PENDING = "pending"  # the customer is at the provider (SPI, card)
+    CONFIRMED = "confirmed"
+    FAILED = "failed"
+
+
+@dataclass(eq=False)
+class Payment(AggregateRoot):
+    id: UUID
+    shop_id: UUID
+    order_id: UUID
+    method: PaymentMethod
+    amount: Money
+    created_at: datetime
+    status: PaymentStatus = PaymentStatus.PENDING
+    provider_ref: str | None = None
+    checkout_url: str | None = None
+    qr_payload: str | None = None  # what the payment QR code encodes, when the provider gives one (SPI)
+    confirmed_at: datetime | None = None
+    failure_reason: str | None = None
+    version: int = 1
+
+    @classmethod
+    def online(cls, *, order: Order, method: PaymentMethod, now: datetime) -> Payment:
+        if method not in ONLINE_METHODS:
+            raise DomainError("choose an online payment method", code="INVALID_PAYMENT_METHOD")
+        return cls(new_id(), order.shop_id, order.id, method, order.total, now)
+
+    @classmethod
+    def in_shop(cls, *, order: Order, method: PaymentMethod, now: datetime) -> Payment:
+        if method not in SHOP_METHODS:
+            raise DomainError("choose cash or mobile money", code="INVALID_PAYMENT_METHOD")
+        payment = cls(new_id(), order.shop_id, order.id, method, order.total, now)
+        payment.confirm(now)
+        return payment
+
+    def started(self, provider_ref: str, checkout_url: str, qr_payload: str | None = None) -> None:
+        self.provider_ref, self.checkout_url = provider_ref[:100], checkout_url[:500]
+        self.qr_payload = qr_payload[:1000] if qr_payload else None
+
+    def confirm(self, now: datetime) -> None:
+        if self.status is not PaymentStatus.PENDING:
+            raise InvalidPaymentState(f"the payment is already {self.status}")
+        self.status, self.confirmed_at = PaymentStatus.CONFIRMED, now
+        self.record(
+            PaymentConfirmed(
+                shop_id=self.shop_id,
+                aggregate_id=self.id,
+                aggregate_version=self.version + 1,
+                order_id=self.order_id,
+                method=self.method.value,
+                amount=self.amount,
+            )
+        )
+
+    def fail(self, reason: str) -> None:
+        if self.status is not PaymentStatus.PENDING:
+            raise InvalidPaymentState(f"the payment is already {self.status}")
+        self.status, self.failure_reason = PaymentStatus.FAILED, reason[:200]
+
+
+# --- sales and receipts ----------------------------------------------------------------------------------
+@dataclass(eq=False)
+class Sale(AggregateRoot):
+    """A paid order and its receipt: numbered per shop and year (2026-000042), shareable by link."""
+
+    id: UUID
+    shop_id: UUID
+    order_id: UUID
+    order_number: str
+    receipt_number: str
+    channel: Channel
+    buyer: Buyer
+    lines: list[OrderLine]
+    total: Money
+    payment_method: PaymentMethod
+    paid_at: datetime
+    campaign_id: UUID | None = None
+    sold_by: UUID | None = None
+    token: str = field(default_factory=public_token)
+    version: int = 1
+
+    @classmethod
+    def of(cls, order: Order, payment: Payment, receipt_number: str) -> Sale:
+        if order.status is not OrderStatus.PAID or order.paid_at is None:
+            raise InvalidOrderState("only a paid order makes a sale")
+        sale = cls(
+            new_id(), order.shop_id, order.id, order.number, receipt_number, order.channel, order.buyer,
+            list(order.lines), order.total, payment.method, order.paid_at,
+            campaign_id=order.campaign_id, sold_by=order.created_by,
+        )  # fmt: skip
+        sale.record(
+            SaleCompleted(
+                shop_id=sale.shop_id,
+                aggregate_id=sale.id,
+                order_id=order.id,
+                receipt_number=receipt_number,
+                channel=order.channel.value,
+                customer_id=order.buyer.customer_id,
+                campaign_id=order.campaign_id,
+                payment_method=payment.method.value,
+                total=sale.total,
+                lines=[
+                    {
+                        "variant_id": str(x.variant_id),
+                        "product_id": str(x.product_id) if x.product_id else None,
+                        "quantity": x.quantity,
+                        "unit_price": x.unit_price.as_dict(),
+                    }
+                    for x in order.lines
+                ],
+            )
+        )
+        return sale
+
+
+def order_number(n: int) -> str:
+    return f"C-{n:06d}"
+
+
+def receipt_number(year: int, n: int) -> str:
+    return f"{year}-{n:06d}"

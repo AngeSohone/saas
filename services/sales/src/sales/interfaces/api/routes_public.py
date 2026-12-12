@@ -1,0 +1,228 @@
+"""Public endpoints, without sign-in: the payment page behind the links posted on social networks, the
+order's status, the dev sandbox checkout and receipts.
+
+Orders and receipts are reached by an unguessable token, never by id. A public order holds at most 20 units
+for 20 minutes; the gateway also rate-limits these routes per client address (docs/architecture/api.md).
+"""
+
+from __future__ import annotations
+
+import io
+import json
+from typing import Any
+from uuid import UUID
+
+import segno
+from fastapi import Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
+from gnango_kernel.errors import NotFound
+from gnango_web.http_cache import NO_STORE
+from gnango_web.idempotency import IdempotencyGuard, idempotency_key
+from gnango_web.versioning import api_router
+
+from sales.application import orders as od
+from sales.application.spi_events import HandleSpiNotification
+from sales.application.stripe_events import HandleStripeEvent
+from sales.infrastructure import spi
+from sales.infrastructure.stripe import verify_signature
+from sales.interfaces.api.schemas import (
+    PayIn,
+    PaymentOut,
+    PlaceOrderIn,
+    PublicOrderOut,
+    ReceiptOut,
+    SaleOut,
+    SandboxIn,
+    ShopPublicOut,
+    StorefrontOut,
+)
+
+router = api_router("v1", tags=["public"])
+PUBLIC_SHORT = "public, max-age=30"
+
+
+def _uow(request: Request) -> Any:
+    return request.app.state.uow_factory
+
+
+def _clock(request: Request) -> Any:
+    return request.app.state.clock
+
+
+def _gateway(request: Request) -> Any:
+    return request.app.state.gateway
+
+
+def _json(content: Any, status_code: int = 200, cache: str = NO_STORE) -> JSONResponse:
+    return JSONResponse(jsonable_encoder(content), status_code=status_code, headers={"Cache-Control": cache})
+
+
+def _order(request: Request, token: str) -> PublicOrderOut:
+    view = od.GetPublicOrder(_uow(request), _gateway(request), _clock(request))(token)
+    return PublicOrderOut.of(view, _clock(request).now())
+
+
+@router.get(
+    "/public/shops/{shop_id}/products/{product_id}",
+    response_model=StorefrontOut,
+    summary="The payment page of a product: variants, prices, availability, payment methods",
+)
+def storefront(shop_id: UUID, product_id: UUID, request: Request) -> Response:
+    page = od.GetStorefront(_uow(request), _gateway(request), _clock(request))(shop_id, product_id)
+    return _json(StorefrontOut.of(page), cache=PUBLIC_SHORT)
+
+
+@router.post(
+    "/public/shops/{shop_id}/orders",
+    status_code=201,
+    response_model=PublicOrderOut,
+    summary="Place an order (requires Idempotency-Key); then poll it until the stock is held",
+)
+def place_order(shop_id: UUID, body: PlaceOrderIn, request: Request) -> Response:
+    with IdempotencyGuard(
+        request.app.state.cache, "sales.public.order", shop_id, idempotency_key(request)
+    ) as guard:
+        if (replay := guard.replay()) is not None:
+            return replay
+        order = od.PlaceOrder(_uow(request), _gateway(request), _clock(request))(
+            shop_id,
+            variant_id=body.variant_id,
+            quantity=body.quantity,
+            phone=body.phone,
+            name=body.name,
+            channel=body.channel,
+            social_handle=body.social_handle,
+            campaign_id=body.campaign_id,
+        )
+        return guard.remember(_json(_order(request, order.token), status_code=201))
+
+
+@router.get(
+    "/public/orders/{token}", response_model=PublicOrderOut, summary="An order's status (poll while placed)"
+)
+def public_order(token: str, request: Request) -> Response:
+    return _json(_order(request, token))
+
+
+@router.post(
+    "/public/orders/{token}/payments",
+    status_code=201,
+    response_model=PaymentOut,
+    summary="Start paying online: returns where to pay (checkout_url); paying again reuses the pending one",
+)
+def start_payment(token: str, body: PayIn, request: Request) -> Response:
+    payment = od.StartPayment(_uow(request), _gateway(request), _clock(request))(token, body.method)
+    return _json(PaymentOut.of(payment), status_code=201)
+
+
+@router.get(
+    "/public/payments/{payment_id}/qr.svg",
+    summary="The QR code of a pending payment's checkout, to pay from another device",
+    response_class=Response,
+    responses={200: {"content": {"image/svg+xml": {}}}},
+)
+def payment_qr(payment_id: UUID, request: Request, t: str = Query(min_length=8, max_length=200)) -> Response:
+    target = od.GetPaymentQrTarget(_uow(request))(t, payment_id)
+    out = io.BytesIO()
+    segno.make(target, error="m", micro=False).save(
+        out, kind="svg", scale=8, border=2, xmldecl=False, svgclass=None, lineclass=None
+    )
+    return Response(out.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
+
+
+@router.post(
+    "/public/webhooks/stripe",
+    summary="Stripe's webhook (events on connected accounts): signed, never called by the browser",
+    include_in_schema=False,
+)
+async def stripe_webhook(request: Request) -> Response:
+    state = request.app.state
+    secret = state.settings.stripe_webhook_secret
+    if not (secret and secret.get_secret_value()):
+        raise NotFound("not found")
+    payload = await request.body()
+    if len(payload) > 1_000_000 or not verify_signature(
+        payload, request.headers.get("stripe-signature", ""), secret.get_secret_value()
+    ):
+        return JSONResponse({"error": "invalid signature"}, status_code=400)
+    try:
+        event = json.loads(payload)
+    except ValueError:
+        return JSONResponse({"error": "invalid payload"}, status_code=400)
+    confirm = od.ConfirmPayment(_uow(request), _clock(request))
+    outcome = await run_in_threadpool(HandleStripeEvent(_uow(request), confirm), event)
+    return JSONResponse({"received": True, "outcome": outcome})
+
+
+@router.post(
+    "/public/webhooks/spi",
+    summary="The SPI participant's notification: signed, never called by the browser",
+    include_in_schema=False,
+)
+async def spi_webhook(request: Request) -> Response:
+    secret = request.app.state.settings.spi_webhook_secret
+    if not (secret and secret.get_secret_value()):
+        raise NotFound("not found")
+    payload = await request.body()
+    if len(payload) > 1_000_000 or not spi.verify_signature(
+        payload, request.headers.get(spi.SIGNATURE_HEADER, ""), secret.get_secret_value()
+    ):
+        return JSONResponse({"error": "invalid signature"}, status_code=400)
+    try:
+        body = json.loads(payload)
+    except ValueError:
+        return JSONResponse({"error": "invalid payload"}, status_code=400)
+    if not isinstance(body, dict):
+        return JSONResponse({"error": "invalid payload"}, status_code=400)
+    confirm = od.ConfirmPayment(_uow(request), _clock(request))
+    handle = HandleSpiNotification(_uow(request), confirm, spi.parse_notification, spi.parse_reference)
+    outcome = await run_in_threadpool(handle, body)
+    return JSONResponse({"received": True, "outcome": outcome})
+
+
+@router.post(
+    "/public/payments/{payment_id}/sandbox",
+    response_model=PaymentOut,
+    summary="Dev only: the sandbox checkout answers paid or refused",
+)
+def sandbox_outcome(payment_id: UUID, body: SandboxIn, request: Request) -> Response:
+    if not request.app.state.settings.payments_sandbox:
+        raise NotFound("not found")
+    confirm = od.ConfirmPayment(_uow(request), _clock(request))
+    payment = od.SandboxOutcome(_uow(request), confirm)(body.token, payment_id, paid=body.paid)
+    return _json(PaymentOut.of(payment))
+
+
+@router.get("/public/receipts/{token}", response_model=ReceiptOut, summary="A receipt (shared by link)")
+def receipt(token: str, request: Request) -> Response:
+    sale, shop = od.GetReceipt(_uow(request))(token)
+    out = ReceiptOut(
+        shop=ShopPublicOut(
+            id=shop.shop_id,
+            name=shop.name,
+            currency=shop.currency.value if shop.currency else None,
+            country=shop.country,
+        ),
+        sale=SaleOut.of(sale, public=True),
+    )
+    return _json(out)
+
+
+@router.get(
+    "/public/receipts/{token}/pdf",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+    summary="A receipt as PDF",
+)
+def receipt_pdf(token: str, request: Request) -> Response:
+    sale, pdf = od.ReceiptPdf(od.GetReceipt(_uow(request)), request.app.state.receipts)(token)
+    return Response(
+        pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="recu-{sale.receipt_number}.pdf"',
+            "Cache-Control": NO_STORE,
+        },
+    )

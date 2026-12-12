@@ -1,0 +1,132 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Protocol, Self
+from uuid import UUID
+
+from sales.domain.model import (
+    Channel,
+    Customer,
+    Order,
+    OrderStatus,
+    Payment,
+    PaymentMethod,
+    PaymentStatus,
+    ProductRef,
+    Sale,
+    ShopProfile,
+)
+
+
+class ShopRepository(Protocol):
+    def lock(self, shop_id: UUID) -> ShopProfile:
+        """The shop's row, created empty if unknown, locked until commit (concurrent events)."""
+        ...
+
+    def get(self, shop_id: UUID) -> ShopProfile | None: ...
+    def save(self, shop: ShopProfile) -> None: ...
+
+
+class ProductRepository(Protocol):
+    def get(self, product_id: UUID, *, lock: bool = False) -> ProductRef | None: ...
+    def by_variant(self, variant_id: UUID) -> ProductRef | None: ...
+    def upsert(self, product: ProductRef) -> None: ...
+
+
+class AvailabilityRepository(Protocol):
+    """Units available per variant and location, from inventory.stock.changed.v1 (a hint for the pages:
+    inventory's hold is what counts)."""
+
+    def set(self, variant_id: UUID, location_id: UUID, available: int, version: int) -> None: ...
+    def available(self, variant_ids: list[UUID]) -> dict[UUID, int]: ...
+
+
+class CustomerRepository(Protocol):
+    def get(self, customer_id: UUID, *, for_update: bool = False) -> Customer | None: ...
+    def by_phone(self, phone: str, *, for_update: bool = False) -> Customer | None: ...
+    def add(self, customer: Customer) -> None: ...
+    def save(self, customer: Customer) -> None: ...
+    def search(self, *, q: str | None, after: UUID | None, limit: int) -> list[Customer]: ...
+
+
+class OrderRepository(Protocol):
+    def get(self, order_id: UUID, *, for_update: bool = False) -> Order | None: ...
+    def by_token(self, token: str) -> Order | None: ...
+    def add(self, order: Order) -> None: ...
+    def save(self, order: Order) -> None: ...
+    def search(
+        self,
+        *,
+        status: OrderStatus | None,
+        channel: Channel | None,
+        customer_id: UUID | None,
+        after: UUID | None,
+        limit: int,
+    ) -> list[Order]: ...
+    def overdue(self, now: datetime, limit: int) -> list[Order]:
+        """Open orders past their payment deadline (system unit of work: of every shop)."""
+        ...
+
+
+class PaymentRepository(Protocol):
+    def get(self, payment_id: UUID, *, for_update: bool = False) -> Payment | None: ...
+    def for_order(self, order_id: UUID) -> list[Payment]: ...
+    def add(self, payment: Payment) -> None: ...
+    def save(self, payment: Payment) -> None: ...
+    def search(self, *, status: PaymentStatus | None, after: UUID | None, limit: int) -> list[Payment]: ...
+
+
+class SaleRepository(Protocol):
+    def get(self, sale_id: UUID) -> Sale | None: ...
+    def for_order(self, order_id: UUID) -> Sale | None: ...
+    def by_token(self, token: str) -> Sale | None: ...
+    def add(self, sale: Sale) -> None: ...
+    def search(
+        self, *, channel: Channel | None, customer_id: UUID | None, after: UUID | None, limit: int
+    ) -> list[Sale]: ...
+
+
+class Counters(Protocol):
+    def next(self, shop_id: UUID, key: str) -> int:
+        """1, 2, 3… per shop and key (`order`, `receipt:2026`), without gaps from concurrent calls."""
+        ...
+
+
+class SalesUnitOfWork(Protocol):
+    shops: ShopRepository
+    products: ProductRepository
+    availability: AvailabilityRepository
+    customers: CustomerRepository
+    orders: OrderRepository
+    payments: PaymentRepository
+    sales: SaleRepository
+    counters: Counters
+
+    def __enter__(self) -> Self: ...
+    def __exit__(self, *exc: object) -> None: ...
+    def commit(self) -> None: ...
+    def inbox_seen(self, message_id: str, consumer: str) -> bool: ...
+    def mark_inbox(self, message_id: str, consumer: str, message_type: str) -> None: ...
+
+
+class UowFactory(Protocol):
+    def __call__(self, shop_id: UUID | None = None, *, system: bool = False) -> SalesUnitOfWork: ...
+
+
+@dataclass(frozen=True)
+class Checkout:
+    provider_ref: str
+    checkout_url: str  # where the customer pays (the participant's page, Stripe Checkout, or the dev sandbox)
+    qr_payload: str | None = None  # what the QR code encodes, when it is not the checkout URL (SPI)
+
+
+class PaymentGateway(Protocol):
+    """Starts an online payment at SPI or Stripe (ADR-0010); the confirmation arrives later."""
+
+    def available(self, method: PaymentMethod) -> bool: ...
+    def start(self, payment: Payment, order: Order, shop: ShopProfile) -> Checkout: ...
+
+
+class ReceiptRenderer(Protocol):
+    def pdf(self, sale: Sale, shop: ShopProfile) -> bytes: ...

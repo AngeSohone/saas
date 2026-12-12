@@ -1,0 +1,174 @@
+"""What sales-service learns from the other services' events."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from gnango_kernel.markets import Market, market_for_country
+from gnango_kernel.money import Currency, Money
+
+from sales.application.ports import UowFactory
+from sales.domain.model import ProductRef, VariantInfo
+
+CONSUMER = "sales"
+#: account statuses in which the shop is closed to its customers
+BLOCKED_STATUSES = frozenset({"expired", "suspended"})
+
+
+def _money(d: dict[str, Any]) -> Money:
+    return Money(int(d["amount"]), Currency(d["currency"]))
+
+
+class _Consumer:
+    uow: UowFactory
+
+    def consume(self, envelope: dict[str, Any], apply: Any) -> None:
+        shop_id = UUID(envelope["shopid"])
+        with self.uow(shop_id) as uow:
+            if uow.inbox_seen(envelope["id"], CONSUMER):
+                return
+            apply(uow, shop_id, envelope)
+            uow.mark_inbox(envelope["id"], CONSUMER, envelope["type"])
+            uow.commit()
+
+
+@dataclass(frozen=True)
+class OnShopChanged(_Consumer):
+    """account.shop.created/updated.v1 -> name, currency, country and market (payment methods)."""
+
+    uow: UowFactory
+
+    def __call__(self, envelope: dict[str, Any]) -> None:
+        self.consume(envelope, self._apply)
+
+    @staticmethod
+    def _apply(uow: Any, shop_id: UUID, envelope: dict[str, Any]) -> None:
+        data = envelope["data"]
+        shop = uow.shops.lock(shop_id)
+        shop.name = data.get("name") or shop.name
+        if data.get("currency"):
+            shop.currency = Currency(data["currency"])
+        if data.get("country"):
+            shop.country = data["country"]
+            shop.market = Market(data["market"]) if data.get("market") else market_for_country(shop.country)
+        uow.shops.save(shop)
+
+
+@dataclass(frozen=True)
+class OnSubscriptionChanged(_Consumer):
+    """account.subscription.changed.v1 -> may the shop take online payments (plan, approved payouts,
+    blocked)."""
+
+    uow: UowFactory
+
+    def __call__(self, envelope: dict[str, Any]) -> None:
+        self.consume(envelope, self._apply)
+
+    @staticmethod
+    def _apply(uow: Any, shop_id: UUID, envelope: dict[str, Any]) -> None:
+        data = envelope["data"]
+        version = int(envelope.get("aggregateversion") or 0)
+        shop = uow.shops.lock(shop_id)
+        if version and shop.subscription_version > version:
+            return  # arrived late: a newer state is already known
+        shop.features = frozenset(data.get("features") or ())
+        shop.blocked = data.get("status") in BLOCKED_STATUSES
+        ends_at = data.get("ends_at")
+        shop.plan_ends_at = datetime.fromisoformat(ends_at) if ends_at else None
+        shop.stripe_account_id = data.get("stripe_account_id") or None
+        shop.spi_merchant_id = data.get("spi_merchant_id") or None
+        shop.subscription_version = max(version, shop.subscription_version)
+        uow.shops.save(shop)
+
+
+@dataclass(frozen=True)
+class OnProductChanged(_Consumer):
+    """catalog.product.created/updated/archived.v1 -> what the payment page sells, at which price."""
+
+    uow: UowFactory
+
+    def __call__(self, envelope: dict[str, Any]) -> None:
+        self.consume(envelope, self._apply)
+
+    @staticmethod
+    def _apply(uow: Any, shop_id: UUID, envelope: dict[str, Any]) -> None:
+        data, product_id = envelope["data"], UUID(envelope["subject"])
+        version = int(envelope.get("aggregateversion") or 0)
+        known = uow.products.get(product_id, lock=True)
+        if known and version and known.version > version:
+            return  # arrived late
+        if envelope["type"] == "catalog.product.archived.v1":
+            if known:
+                known.active, known.version = False, max(version, known.version)
+                uow.products.upsert(known)
+            return
+        uow.products.upsert(
+            ProductRef(
+                product_id=product_id,
+                shop_id=shop_id,
+                name=data["name"],
+                description=data.get("description"),
+                brand=data.get("brand"),
+                images=list(data.get("images") or []),
+                active=bool(data.get("active", True)),
+                variants={
+                    UUID(v["variant_id"]): VariantInfo(
+                        sku=v.get("sku", ""),
+                        attributes=dict(v.get("attributes") or {}),
+                        prices=tuple(_money(p) for p in v.get("prices") or []),
+                    )
+                    for v in data.get("variants", [])
+                    if v.get("active", True)
+                },
+                version=version,
+            )
+        )
+
+
+@dataclass(frozen=True)
+class OnStockChanged(_Consumer):
+    """inventory.stock.changed.v1 -> units available (shown on the payment page)."""
+
+    uow: UowFactory
+
+    def __call__(self, envelope: dict[str, Any]) -> None:
+        self.consume(envelope, self._apply)
+
+    @staticmethod
+    def _apply(uow: Any, shop_id: UUID, envelope: dict[str, Any]) -> None:
+        data = envelope["data"]
+        uow.availability.set(
+            UUID(data["variant_id"]),
+            UUID(data["location_id"]),
+            int(data["available"]),
+            int(envelope.get("aggregateversion") or 0),
+        )
+
+
+@dataclass(frozen=True)
+class OnReservation(_Consumer):
+    """inventory.reservation.held/refused.v1 -> the order can be paid, or is out of stock."""
+
+    uow: UowFactory
+
+    def __call__(self, envelope: dict[str, Any]) -> None:
+        self.consume(envelope, self._apply)
+
+    @staticmethod
+    def _apply(uow: Any, shop_id: UUID, envelope: dict[str, Any]) -> None:
+        data = envelope["data"]
+        try:
+            order_id = UUID(data["reference"])
+        except ValueError:
+            return  # a hold made through the API for something else
+        order = uow.orders.get(order_id, for_update=True)
+        if order is None:
+            return
+        if envelope["type"] == "inventory.reservation.held.v1":
+            order.stock_held(datetime.fromisoformat(data["expires_at"]))
+        else:
+            order.stock_refused(list(data.get("shortages") or []))
+        uow.orders.save(order)

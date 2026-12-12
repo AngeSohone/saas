@@ -1,0 +1,241 @@
+"""Sales back office: the customer book, orders, payments, sales (with their receipts), sales in the shop."""
+
+from __future__ import annotations
+
+from typing import Any
+from uuid import UUID
+
+from fastapi import Depends, Query, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
+from gnango_kernel.permissions import Actor, Permission
+from gnango_web.auth import require
+from gnango_web.http_cache import (
+    NO_STORE,
+    REVALIDATE,
+    conditional_json,
+    expected_version,
+    strong_etag,
+    weak_etag,
+)
+from gnango_web.idempotency import IdempotencyGuard, idempotency_key
+from gnango_web.pagination import Page, decode_cursor, encode_cursor
+from gnango_web.versioning import api_router
+
+from sales.application import customers as cu
+from sales.application import orders as od
+from sales.domain.model import Channel, OrderStatus, PaymentStatus
+from sales.interfaces.api.schemas import (
+    CancelIn,
+    CustomerIn,
+    CustomerOut,
+    CustomerUpdateIn,
+    OrderDetailOut,
+    OrderOut,
+    PaymentOut,
+    SaleOut,
+    ShopSaleIn,
+)
+
+router = api_router("v1")
+READ = require(Permission.SALES_READ)
+
+
+def _uow(request: Request) -> Any:
+    return request.app.state.uow_factory
+
+
+def _clock(request: Request) -> Any:
+    return request.app.state.clock
+
+
+def _page(request: Request, actor: Actor, items: list[Any], limit: int, out: Any) -> Response:
+    page = Page[out](
+        items=[out.of(x) for x in items],
+        next_cursor=encode_cursor(items[-1].id) if len(items) == limit else None,
+    )
+    etag = weak_etag(actor.shop_id, page.model_dump_json())
+    return conditional_json(request, page, etag=etag, cache_control=REVALIDATE)
+
+
+# --- customers -------------------------------------------------------------------------------------------
+@router.get("/customers", response_model=Page[CustomerOut], tags=["customers"], summary="The customer book")
+def list_customers(
+    request: Request,
+    actor: Actor = Depends(require(Permission.CUSTOMERS_READ)),
+    q: str | None = Query(
+        None, max_length=100, description="Name, phone number (any format) or social account"
+    ),
+    cursor: str | None = None,
+    limit: int = Query(20, ge=1, le=100),
+) -> Response:
+    items = cu.ListCustomers(_uow(request))(actor, q=q, after=decode_cursor(cursor), limit=limit)
+    return _page(request, actor, items, limit, CustomerOut)
+
+
+@router.post("/customers", status_code=201, response_model=CustomerOut, tags=["customers"])
+def create_customer(
+    body: CustomerIn, request: Request, actor: Actor = Depends(require(Permission.CUSTOMERS_WRITE))
+) -> Response:
+    customer = cu.CreateCustomer(_uow(request), _clock(request))(
+        actor,
+        phone=body.phone,
+        name=body.name,
+        email=body.email,
+        socials=body.socials.model_dump(),
+        notes=body.notes,
+    )
+    return conditional_json(
+        request,
+        CustomerOut.of(customer),
+        etag=strong_etag(customer.version),
+        cache_control=NO_STORE,
+        status_code=201,
+    )
+
+
+@router.get("/customers/{customer_id}", response_model=CustomerOut, tags=["customers"])
+def get_customer(
+    customer_id: UUID, request: Request, actor: Actor = Depends(require(Permission.CUSTOMERS_READ))
+) -> Response:
+    customer = cu.GetCustomer(_uow(request))(actor, customer_id)
+    return conditional_json(request, CustomerOut.of(customer), etag=strong_etag(customer.version))
+
+
+@router.patch(
+    "/customers/{customer_id}", response_model=CustomerOut, tags=["customers"], summary="Update (If-Match)"
+)
+def update_customer(
+    customer_id: UUID,
+    body: CustomerUpdateIn,
+    request: Request,
+    actor: Actor = Depends(require(Permission.CUSTOMERS_WRITE)),
+) -> Response:
+    customer = cu.UpdateCustomer(_uow(request))(
+        actor,
+        customer_id,
+        expected_version=expected_version(request),
+        name=body.name,
+        email=body.email,
+        socials=body.socials.model_dump(),
+        notes=body.notes,
+    )
+    return conditional_json(
+        request, CustomerOut.of(customer), etag=strong_etag(customer.version), cache_control=NO_STORE
+    )
+
+
+# --- orders ----------------------------------------------------------------------------------------------
+@router.get("/orders", response_model=Page[OrderOut], tags=["orders"], summary="Orders, newest first")
+def list_orders(
+    request: Request,
+    actor: Actor = Depends(READ),
+    status: OrderStatus | None = None,
+    channel: Channel | None = None,
+    customer_id: UUID | None = None,
+    cursor: str | None = None,
+    limit: int = Query(20, ge=1, le=100),
+) -> Response:
+    items = od.ListOrders(_uow(request))(
+        actor,
+        status=status,
+        channel=channel,
+        customer_id=customer_id,
+        after=decode_cursor(cursor),
+        limit=limit,
+    )
+    return _page(request, actor, items, limit, OrderOut)
+
+
+@router.get(
+    "/orders/{order_id}", response_model=OrderDetailOut, tags=["orders"], summary="With payments and sale"
+)
+def get_order(order_id: UUID, request: Request, actor: Actor = Depends(READ)) -> Response:
+    view = od.GetOrder(_uow(request))(actor, order_id)
+    out = OrderDetailOut.of_view(view)
+    etag = weak_etag(actor.shop_id, out.model_dump_json())
+    return conditional_json(request, out, etag=etag)
+
+
+@router.post("/orders/{order_id}/cancel", response_model=OrderOut, tags=["orders"])
+def cancel_order(
+    order_id: UUID,
+    request: Request,
+    body: CancelIn | None = None,
+    actor: Actor = Depends(require(Permission.ORDERS_MANAGE)),
+) -> Response:
+    order = od.CancelOrder(_uow(request))(actor, order_id, reason=body.reason if body else None)
+    return conditional_json(
+        request, OrderOut.of(order), etag=strong_etag(order.version), cache_control=NO_STORE
+    )
+
+
+# --- payments and sales ----------------------------------------------------------------------------------
+@router.get("/payments", response_model=Page[PaymentOut], tags=["payments"], summary="Payments, newest first")
+def list_payments(
+    request: Request,
+    actor: Actor = Depends(READ),
+    status: PaymentStatus | None = None,
+    cursor: str | None = None,
+    limit: int = Query(20, ge=1, le=100),
+) -> Response:
+    items = od.ListPayments(_uow(request))(actor, status=status, after=decode_cursor(cursor), limit=limit)
+    return _page(request, actor, items, limit, PaymentOut)
+
+
+@router.get(
+    "/sales", response_model=Page[SaleOut], tags=["sales"], summary="Sales (paid orders), newest first"
+)
+def list_sales(
+    request: Request,
+    actor: Actor = Depends(READ),
+    channel: Channel | None = None,
+    customer_id: UUID | None = None,
+    cursor: str | None = None,
+    limit: int = Query(20, ge=1, le=100),
+) -> Response:
+    items = od.ListSales(_uow(request))(
+        actor, channel=channel, customer_id=customer_id, after=decode_cursor(cursor), limit=limit
+    )
+    return _page(request, actor, items, limit, SaleOut)
+
+
+@router.get("/sales/{sale_id}", response_model=SaleOut, tags=["sales"])
+def get_sale(sale_id: UUID, request: Request, actor: Actor = Depends(READ)) -> Response:
+    sale = od.GetSale(_uow(request))(actor, sale_id)
+    return conditional_json(request, SaleOut.of(sale), etag=strong_etag(sale.version))
+
+
+@router.post(
+    "/sales",
+    status_code=201,
+    response_model=SaleOut,
+    tags=["sales"],
+    summary="Record a sale paid in the shop (requires Idempotency-Key): stock, receipt, customer book",
+)
+def record_sale(
+    body: ShopSaleIn, request: Request, actor: Actor = Depends(require(Permission.SALE_CREATE))
+) -> Response:
+    with IdempotencyGuard(
+        request.app.state.cache, "sales.record", actor.shop_id, idempotency_key(request)
+    ) as guard:
+        if (replay := guard.replay()) is not None:
+            return replay
+        sale = od.RecordShopSale(_uow(request), _clock(request))(
+            actor,
+            lines=[
+                od.ShopSaleLine(x.variant_id, x.quantity, x.unit_price.to_money() if x.unit_price else None)
+                for x in body.lines
+            ],
+            phone=body.phone,
+            name=body.name,
+            method=body.method,
+            channel=body.channel,
+            social_handle=body.social_handle,
+            note=body.note,
+        )
+        return guard.remember(
+            JSONResponse(
+                jsonable_encoder(SaleOut.of(sale)), status_code=201, headers={"Cache-Control": NO_STORE}
+            )
+        )

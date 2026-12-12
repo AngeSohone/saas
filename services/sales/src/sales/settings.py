@@ -1,0 +1,34 @@
+from __future__ import annotations
+
+from gnango_web.settings import ServiceSettings
+from pydantic import SecretStr, model_validator
+
+
+class SalesSettings(ServiceSettings):
+    service_name: str = "sales"
+    web_app_url: str = "http://localhost:5173"  # sandbox checkout pages: <web>/pay/sandbox/<payment>
+    payments_sandbox: bool | None = None  # None: on in dev only
+    # Stripe Connect (cards, Apple Pay): the platform's secret key and the signing secret of its webhook
+    # endpoint "events on connected accounts"; from the secret store in k8s. Unset: card payment is off.
+    stripe_secret_key: SecretStr | None = None
+    stripe_webhook_secret: SecretStr | None = None
+    stripe_api_url: str = "https://api.stripe.com"
+    # BCEAO SPI through YOUR participant (the bank / PSP that gives Gnango access to the instant payment
+    # system). Every value below is a PLACEHOLDER: replace it with what the participant gives you, and adapt
+    # `sales/infrastructure/spi.py` (the only file that knows its API) to the participant's real contract.
+    # SPI is offered only when the URL, the client id/secret and the webhook secret are all set.
+    spi_api_url: str = "https://spi-participant.example/api/v1"
+    spi_token_url: str = "https://spi-participant.example/oauth/token"  # noqa: S105 (an address, not a secret)
+    spi_client_id: str | None = None
+    spi_client_secret: SecretStr | None = None
+    spi_webhook_secret: SecretStr | None = None
+    spi_participant_code: str = "PARTICIPANT-CODE"  # Gnango's own identifier at the participant
+    spi_payment_ttl_seconds: int = 1200  # how long a payment request stays payable (the order hold)
+
+    @model_validator(mode="after")
+    def _sandbox_only_in_dev(self) -> SalesSettings:
+        if self.payments_sandbox is None:
+            self.payments_sandbox = self.environment == "dev"
+        elif self.payments_sandbox and self.environment != "dev":
+            raise ValueError("PAYMENTS_SANDBOX confirms payments without money: it is refused outside dev")
+        return self

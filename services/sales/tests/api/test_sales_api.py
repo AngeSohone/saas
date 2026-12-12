@@ -1,0 +1,240 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from gnango_kernel.clock import FixedClock
+from gnango_kernel.ids import new_id
+from gnango_kernel.permissions import Role
+from gnango_testing import AUDIENCE, ISSUER, auth_headers
+from gnango_web.cache import InMemoryCache
+from sales.application.projections import (
+    OnProductChanged,
+    OnReservation,
+    OnShopChanged,
+    OnSubscriptionChanged,
+)
+from sales.infrastructure.gateways import SandboxGateway
+from sales.infrastructure.memory import InMemorySalesUow
+from sales.interfaces.api.app import build_app
+from sales.settings import SalesSettings
+
+SHOP, AWA, MOUSSA = new_id(), new_id(), new_id()
+PRODUCT, VARIANT = new_id(), new_id()
+NOW = datetime(2026, 12, 6, 9, tzinfo=UTC)
+
+
+def ev(type_, data, subject=SHOP):
+    return {"id": str(new_id()), "type": type_, "shopid": str(SHOP), "subject": str(subject), "data": data}
+
+
+@pytest.fixture
+def uow():
+    uow = InMemorySalesUow()
+    OnShopChanged(uow)(
+        ev(
+            "account.shop.created.v1",
+            {"name": "Boutique Awa", "currency": "XOF", "country": "SN", "market": "uemoa"},
+        )
+    )
+    OnSubscriptionChanged(uow)(  # payouts approved by an admin
+        ev(
+            "account.subscription.changed.v1",
+            {"status": "active", "features": ["payments.spi"], "spi_merchant_id": "SN-MERCH-1"},
+        )
+    )
+    OnProductChanged(uow)(
+        ev(
+            "catalog.product.created.v1",
+            {"name": "Wax", "images": ["https://img/w.jpg"],
+             "variants": [{"variant_id": str(VARIANT), "prices": [{"amount": 15000, "currency": "XOF"}]}]},
+            PRODUCT,
+        )
+    )  # fmt: skip
+    return uow
+
+
+@pytest.fixture
+def client(tokens, uow):
+    app = build_app(
+        SalesSettings(
+            jwt_issuer=ISSUER,
+            jwt_audience=AUDIENCE,
+            payments_sandbox=True,
+            spi_webhook_secret="spi-secret",
+            stripe_webhook_secret="whsec_test",
+        ),
+        uow_factory=uow,
+        token_verifier=tokens.verifier(),
+        cache=InMemoryCache(),
+        clock=FixedClock(NOW),
+        gateway=SandboxGateway("https://app.gnango.test"),
+    )
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture
+def owner(tokens):
+    return auth_headers(tokens, AWA, shop_id=SHOP, role=Role.OWNER)
+
+
+@pytest.fixture
+def vendor(tokens):
+    return auth_headers(tokens, MOUSSA, shop_id=SHOP, role=Role.VENDOR)
+
+
+def test_a_customer_buys_from_a_social_post_and_gets_a_receipt(client, uow, owner):
+    page = client.get(f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}")
+    assert page.status_code == 200 and page.json()["methods"] == ["spi"]
+    assert page.json()["variants"][0]["available"] is False  # no stock event yet: a hint only
+
+    body = {"variant_id": str(VARIANT), "quantity": 2, "phone": "77 123 45 67", "name": "Fatou",
+            "channel": "instagram", "social_handle": "@fatou.sn"}  # fmt: skip
+    url = f"/api/v1/public/shops/{SHOP}/orders"
+    assert client.post(url, json=body).status_code == 428  # Idempotency-Key required
+    key = {"Idempotency-Key": "k1"}
+    placed = client.post(url, json=body, headers=key)
+    assert placed.status_code == 201, placed.text
+    assert client.post(url, json=body, headers=key).json()["token"] == placed.json()["token"]  # replay
+    order = placed.json()
+    assert (order["status"], order["number"], order["total"]["amount"]) == ("placed", "C-000001", 30000)
+    token = order["token"]
+
+    order_id = client.get("/api/v1/orders", headers=owner).json()["items"][0]["id"]
+    OnReservation(uow)(
+        ev("inventory.reservation.held.v1",
+           {"reference": order_id, "expires_at": (NOW + timedelta(minutes=20)).isoformat()})
+    )  # fmt: skip
+    held = client.get(f"/api/v1/public/orders/{token}").json()
+    assert held["status"] == "awaiting_payment"
+    assert 0 < held["seconds_left"] <= 20 * 60  # by the server's clock, whatever the phone says
+
+    payment = client.post(f"/api/v1/public/orders/{token}/payments", json={"method": "spi"})
+    assert payment.status_code == 201
+    pay = payment.json()
+    assert pay["checkout_url"] == f"https://app.gnango.test/pay/sandbox/{pay['id']}?t={token}"
+    qr = client.get(f"/api/v1/public/payments/{pay['id']}/qr.svg?t={token}")  # to pay from another device
+    assert qr.status_code == 200 and qr.headers["content-type"] == "image/svg+xml" and b"<svg" in qr.content
+    assert client.get(f"/api/v1/public/payments/{pay['id']}/qr.svg?t={'x' * 20}").status_code == 404
+    bad = client.post(f"/api/v1/public/payments/{pay['id']}/sandbox", json={"token": "x" * 20, "paid": True})
+    assert bad.status_code == 404
+    done = client.post(f"/api/v1/public/payments/{pay['id']}/sandbox", json={"token": token, "paid": True})
+    assert done.json()["status"] == "confirmed"
+    # a paid order has nothing left to scan
+    assert client.get(f"/api/v1/public/payments/{pay['id']}/qr.svg?t={token}").status_code == 404
+
+    status = client.get(f"/api/v1/public/orders/{token}").json()
+    assert status["status"] == "paid" and status["receipt_token"]
+    receipt = client.get(f"/api/v1/public/receipts/{status['receipt_token']}").json()
+    assert receipt["sale"]["receipt_number"] == "2026-000001"
+    assert receipt["sale"]["buyer"]["phone"] == "+221 •• •• 45 67"  # masked on public pages
+    assert receipt["sale"]["buyer"]["social_handle"] is None
+    pdf = client.get(f"/api/v1/public/receipts/{status['receipt_token']}/pdf")
+    assert pdf.headers["content-type"] == "application/pdf" and pdf.content.startswith(b"%PDF")
+
+    detail = client.get(f"/api/v1/orders/{order_id}", headers=owner).json()
+    assert detail["buyer"] == {
+        "customer_id": detail["buyer"]["customer_id"], "name": "Fatou", "phone": "+221771234567",
+        "social_handle": "fatou.sn",
+    }  # fmt: skip
+    assert detail["sale"]["receipt_number"] == "2026-000001" and detail["payments"][0]["method"] == "spi"
+    [customer] = client.get("/api/v1/customers?q=771234567", headers=owner).json()["items"]
+    assert customer["socials"]["instagram"] == "fatou.sn" and customer["orders_count"] == 1
+    assert (
+        client.get("/api/v1/payments?status=confirmed", headers=owner).json()["items"][0]["id"] == pay["id"]
+    )
+
+
+def test_vendors_record_shop_sales_and_keep_the_customer_book(client, vendor, owner):
+    created = client.post(
+        "/api/v1/customers",
+        json={"phone": "+221 77 000 11 22", "name": "Ibou", "socials": {"tiktok": "@ibou"}},
+        headers=vendor,
+    )
+    assert created.status_code == 201, created.text
+    customer = created.json()
+    assert (
+        client.post("/api/v1/customers", json={"phone": "770001122", "name": "X"}, headers=vendor).status_code
+        == 409
+    )
+    renamed = client.patch(
+        f"/api/v1/customers/{customer['id']}",
+        json={"name": "Ibrahima", "socials": {"tiktok": "ibou", "facebook": "ibrahima.d"}, "notes": "fidèle"},
+        headers=vendor | {"If-Match": '"1"'},
+    )
+    assert renamed.status_code == 200 and renamed.json()["version"] == 2
+
+    sale = client.post(
+        "/api/v1/sales",
+        json={"lines": [{"variant_id": str(VARIANT), "quantity": 1}], "phone": "770001122",
+              "name": "Ibrahima", "method": "cash"},
+        headers=vendor | {"Idempotency-Key": "s1"},
+    )  # fmt: skip
+    assert sale.status_code == 201, sale.text
+    assert (sale.json()["receipt_number"], sale.json()["channel"]) == ("2026-000001", "store")
+    sales = client.get(f"/api/v1/sales?customer_id={customer['id']}", headers=owner).json()["items"]
+    assert [s["id"] for s in sales] == [sale.json()["id"]]
+    assert client.get(f"/api/v1/customers/{customer['id']}", headers=owner).json()["orders_count"] == 1
+    refused = client.post(
+        "/api/v1/sales",
+        json={"lines": [{"variant_id": str(VARIANT), "quantity": 1}], "phone": "770001122", "name": "I",
+              "method": "cash", "channel": "facebook"},
+        headers=vendor | {"Idempotency-Key": "s2"},
+    )  # fmt: skip
+    assert refused.status_code == 422 and refused.json()["code"] == "SOCIAL_ACCOUNT_REQUIRED"
+
+
+def test_the_sandbox_is_closed_outside_dev(tokens, uow):
+    app = build_app(
+        SalesSettings(jwt_issuer=ISSUER, jwt_audience=AUDIENCE, payments_sandbox=False),
+        uow_factory=uow,
+        token_verifier=tokens.verifier(),
+        cache=InMemoryCache(),
+    )
+    with TestClient(app) as c:
+        page = c.get(f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}").json()
+        assert page["methods"] == []  # no provider configured: the page says online payment is unavailable
+        r = c.post(f"/api/v1/public/payments/{new_id()}/sandbox", json={"token": "t" * 20, "paid": True})
+        assert r.status_code == 404
+    with pytest.raises(ValueError):
+        SalesSettings(environment="prod", payments_sandbox=True)
+
+
+def test_the_provider_webhooks_only_accept_signed_calls(client, uow):
+    import hashlib
+    import hmac
+    import json
+
+    spi_body = json.dumps({"id": "x", "reference": "y", "status": "paid"}).encode()
+    good = hmac.new(b"spi-secret", spi_body, hashlib.sha256).hexdigest()
+    assert client.post("/api/v1/public/webhooks/spi", content=spi_body).status_code == 400
+    assert (
+        client.post(
+            "/api/v1/public/webhooks/spi", content=spi_body, headers={"x-spi-signature": "0" * 64}
+        ).status_code
+        == 400
+    )
+    ok = client.post("/api/v1/public/webhooks/spi", content=spi_body, headers={"x-spi-signature": good})
+    assert ok.status_code == 200 and ok.json()["outcome"] == "ignored"  # signed, but about nothing we know
+
+    assert client.post("/api/v1/public/webhooks/stripe", content=b"{}").status_code == 400
+    assert (
+        client.post(
+            "/api/v1/public/webhooks/stripe", content=b"{}", headers={"stripe-signature": "t=1,v1=00"}
+        ).status_code
+        == 400
+    )
+
+
+def test_a_webhook_is_closed_when_its_provider_is_not_configured(tokens, uow):
+    app = build_app(
+        SalesSettings(jwt_issuer=ISSUER, jwt_audience=AUDIENCE, payments_sandbox=True),
+        uow_factory=uow,
+        token_verifier=tokens.verifier(),
+        cache=InMemoryCache(),
+        clock=FixedClock(NOW),
+        gateway=SandboxGateway("https://app.gnango.test"),
+    )
+    with TestClient(app) as c:
+        assert c.post("/api/v1/public/webhooks/spi", content=b"{}").status_code == 404
+        assert c.post("/api/v1/public/webhooks/stripe", content=b"{}").status_code == 404
