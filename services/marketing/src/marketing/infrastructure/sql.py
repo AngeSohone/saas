@@ -156,6 +156,7 @@ class SqlShops:
             whatsapp_catalog_id=r.whatsapp_catalog_id,
             tiktok_shop_id=r.tiktok_shop_id,
             login_verified=frozenset(r.login_verified or ()),
+            whatsapp_group_link=r.whatsapp_group_link,
             version=r.version,
         )
 
@@ -169,6 +170,7 @@ class SqlShops:
             shop.tiktok_shop_id,
         )
         row.login_verified = sorted(shop.login_verified)
+        row.whatsapp_group_link = shop.whatsapp_group_link
         row.version = shop.version
         self._s.add(row)
         try:

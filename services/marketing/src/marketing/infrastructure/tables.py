@@ -26,6 +26,7 @@ class ShopProfileRow(Timestamped, Table, table=True):
     whatsapp_catalog_id: str | None = Field(default=None, max_length=64)
     tiktok_shop_id: str | None = Field(default=None, max_length=64)
     login_verified: list[str] = Field(default_factory=list, sa_type=JSON)
+    whatsapp_group_link: str | None = Field(default=None, max_length=300)
     version: int = 1
 
 

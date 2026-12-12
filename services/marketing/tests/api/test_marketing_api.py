@@ -176,3 +176,24 @@ def test_the_owner_proves_and_links_a_catalogue_by_signing_in_to_facebook(client
     assert removed.json()["whatsapp_catalog_id"] is None and removed.json()["verified_channels"] == [
         "facebook"
     ]
+
+
+def test_the_owner_stores_the_whatsapp_group_to_test_posts_in(client, owner, vendor):
+    url = "/api/v1/shop/whatsapp-group"
+    link = "https://chat.whatsapp.com/EBFJBBZ4ft968BctaiY0xO?s=sh&p=i&iam=2"
+    assert client.put(url, json={"link": link}, headers=vendor).status_code == 403
+    assert client.get("/api/v1/shop/social-accounts", headers=owner).json()["whatsapp_group_link"] is None
+
+    saved = client.put(url, json={"link": f"  {link} "}, headers=owner)
+    assert saved.status_code == 200 and saved.json()["whatsapp_group_link"] == link
+    assert client.get("/api/v1/shop/social-accounts", headers=owner).json()["whatsapp_group_link"] == link
+
+    for bad in (
+        "http://chat.whatsapp.com/EBFJBBZ4ft968BctaiY0xO",
+        "https://evil.example/EBFJBBZ4ft968BctaiY0xO",
+    ):
+        refused = client.put(url, json={"link": bad}, headers=owner)
+        assert refused.status_code == 422 and refused.json()["code"] == "INVALID_SOCIAL_ACCOUNT"
+
+    cleared = client.put(url, json={"link": ""}, headers=owner)
+    assert cleared.status_code == 200 and cleared.json()["whatsapp_group_link"] is None

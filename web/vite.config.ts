@@ -14,6 +14,7 @@ const SERVICES: Record<string, string[]> = {
     "campaigns",
     "shop/channels",
     "shop/social-accounts",
+    "shop/whatsapp-group",
     "admin/shops/[^/]+/channels",
   ],
   "http://localhost:8001": [

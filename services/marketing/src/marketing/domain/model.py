@@ -58,6 +58,8 @@ class ShopProfile:
     # channels whose account the owner proved by signing in to the network (Facebook / TikTok); the others
     # were linked by a Gnango admin (support), who checked them
     login_verified: frozenset[str] = frozenset()
+    # invite link of the WhatsApp group the owner tests posts in (WhatsApp cannot post in a group by API)
+    whatsapp_group_link: str | None = None
     version: int = 1
 
     def target(self, channel: Channel) -> str | None:
@@ -94,12 +96,22 @@ class ShopProfile:
         setattr(self, _ID_RULES[channel][1], None)
         self.login_verified = self.login_verified - {channel.value}
 
+    def set_whatsapp_group(self, link: str | None) -> None:
+        cleaned = (link or "").strip() or None
+        if cleaned is not None and not GROUP_LINK.fullmatch(cleaned):
+            raise InvalidSocialAccount(
+                "the link must be a WhatsApp group invite (https://chat.whatsapp.com/...)",
+                field="whatsapp_group_link",
+            )
+        self.whatsapp_group_link = cleaned
+
     def linked_ids(self) -> set[str]:
         return {v for v in (self.facebook_catalog_id, self.whatsapp_catalog_id, self.tiktok_shop_id) if v}
 
 
 #: Meta commerce catalogue ids are numbers (Commerce Manager → catalogue → settings)
 CATALOG_ID = re.compile(r"\d{1,30}")
+GROUP_LINK = re.compile(r"https://chat\.whatsapp\.com/[A-Za-z0-9]{10,40}(\?[A-Za-z0-9=&_.%-]{0,200})?")
 TIKTOK_SHOP_ID = re.compile(r"[A-Za-z0-9_-]{3,64}")
 
 

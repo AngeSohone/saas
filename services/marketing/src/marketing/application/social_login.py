@@ -188,11 +188,29 @@ class UnlinkChannel:
             return shop
 
 
+@dataclass(frozen=True)
+class SetWhatsAppGroup:
+    """Owner: the WhatsApp group (invite link) the shop tests its posts in. Not a catalogue link, so it
+    does not change the version the social accounts are edited under."""
+
+    uow: UowFactory
+
+    def __call__(self, actor: Actor, link: str | None) -> ShopProfile:
+        actor.require(Permission.CHANNELS_MANAGE)
+        with self.uow(actor.shop_id) as uow:
+            shop = uow.shops.lock(actor.shop_id)
+            shop.set_whatsapp_group(link)
+            uow.shops.upsert(shop)
+            uow.commit()
+            return shop
+
+
 __all__ = [
     "CompleteSocialLogin",
     "LinkFromLogin",
     "LinkedAccount",
     "LoginAccounts",
+    "SetWhatsAppGroup",
     "SocialLoginRefused",
     "SocialLoginUnavailable",
     "StartSocialLogin",

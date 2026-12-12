@@ -147,6 +147,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shop/whatsapp-group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Owner: set the WhatsApp group (invite link) used to test posts; empty clears it */
+        put: operations["set_whatsapp_group_api_v1_shop_whatsapp_group_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shop/social-accounts/{channel}": {
         parameters: {
             query?: never;
@@ -476,6 +493,11 @@ export interface components {
              * @description Channels whose account the owner proved by signing in to the network (the others were linked by a Gnango admin)
              */
             verified_channels: components["schemas"]["Channel"][];
+            /**
+             * Whatsapp Group Link
+             * @description Invite link of the WhatsApp group the owner tests posts in
+             */
+            whatsapp_group_link?: string | null;
             /** Version */
             version: number;
             /**
@@ -515,6 +537,14 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WhatsAppGroupIn */
+        WhatsAppGroupIn: {
+            /**
+             * Link
+             * @description https://chat.whatsapp.com/... ; empty to clear
+             */
+            link?: string | null;
         };
     };
     responses: never;
@@ -776,6 +806,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LinkFromLoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopChannelsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_whatsapp_group_api_v1_shop_whatsapp_group_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppGroupIn"];
             };
         };
         responses: {

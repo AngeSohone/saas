@@ -34,6 +34,7 @@ from marketing.interfaces.api.schemas import (
     ShopChannelsIn,
     ShopChannelsOut,
     SocialOptionOut,
+    WhatsAppGroupIn,
 )
 
 router = api_router("v1", tags=["marketing"])
@@ -222,6 +223,15 @@ def link_social(body: LinkFromLoginIn, request: Request, actor: Actor = Depends(
         expected_version=expected_version(request),
     )
     return _channels_out(request, linked.shop, sharing=linked.sharing)
+
+
+@router.put(
+    "/shop/whatsapp-group",
+    response_model=ShopChannelsOut,
+    summary="Owner: set the WhatsApp group (invite link) used to test posts; empty clears it",
+)
+def set_whatsapp_group(body: WhatsAppGroupIn, request: Request, actor: Actor = Depends(CHANNELS)) -> Response:
+    return _channels_out(request, sl.SetWhatsAppGroup(_uow(request))(actor, body.link))
 
 
 @router.delete(

@@ -164,12 +164,21 @@ class ShopChannelsIn(BaseModel):
     tiktok_shop_id: str | None = Field(default=None, max_length=64)
 
 
+class WhatsAppGroupIn(BaseModel):
+    link: str | None = Field(
+        default=None, max_length=300, description="https://chat.whatsapp.com/... ; empty to clear"
+    )
+
+
 class ShopChannelsOut(ShopChannelsIn):
     shop_id: UUID
     channels: list[ChannelOut]
     verified_channels: list[Channel] = Field(
         description="Channels whose account the owner proved by signing in to the network (the others were "
         "linked by a Gnango admin)"
+    )
+    whatsapp_group_link: str | None = Field(
+        default=None, description="Invite link of the WhatsApp group the owner tests posts in"
     )
     version: int
     sharing: str | None = Field(
@@ -187,6 +196,7 @@ class ShopChannelsOut(ShopChannelsIn):
             tiktok_shop_id=shop.tiktok_shop_id,
             channels=[ChannelOut.of(s) for s in states],
             verified_channels=sorted(Channel(c) for c in shop.login_verified),
+            whatsapp_group_link=shop.whatsapp_group_link,
             version=shop.version,
         )
 

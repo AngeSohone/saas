@@ -509,6 +509,58 @@
         ]
       }
     },
+    "/api/v1/shop/whatsapp-group": {
+      "put": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner: set the WhatsApp group (invite link) used to test posts; empty clears it",
+        "operationId": "set_whatsapp_group_api_v1_shop_whatsapp_group_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatsAppGroupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopChannelsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
     "/api/v1/shop/social-accounts/{channel}": {
       "delete": {
         "tags": [
@@ -1352,6 +1404,18 @@
             "title": "Verified Channels",
             "description": "Channels whose account the owner proved by signing in to the network (the others were linked by a Gnango admin)"
           },
+          "whatsapp_group_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Group Link",
+            "description": "Invite link of the WhatsApp group the owner tests posts in"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -1457,6 +1521,25 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WhatsAppGroupIn": {
+        "properties": {
+          "link": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link",
+            "description": "https://chat.whatsapp.com/... ; empty to clear"
+          }
+        },
+        "type": "object",
+        "title": "WhatsAppGroupIn"
       }
     },
     "securitySchemes": {
