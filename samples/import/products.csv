@@ -1,0 +1,15 @@
+﻿produit;categorie;marque;description;unite;reference;code_barres;qr_code;taille;couleur;autres_attributs;prix_vente;devise;prix_achat;stock_initial;stock_min;fournisseur;tva;actif
+Wax hollandais 6 yards;Wax;Vlisco;Pagne wax 100 % coton, 6 yards;;WAX-VL-6Y-BLEU;;KONE-WAX-000123;;bleu;;32000;XOF;24000;12;3;Établissements Koné et Fils;;oui
+Wax hollandais 6 yards;Wax;Vlisco;Pagne wax 100 % coton, 6 yards;;WAX-VL-6Y-ROUGE;;KONE-WAX-000124;;rouge;;32000;XOF;24000;8;3;Établissements Koné et Fils;;oui
+Wax hollandais 6 yards;Wax;Vlisco;Pagne wax 100 % coton, 6 yards;;WAX-VL-6Y-VERT;;KONE-WAX-000125;;vert;;32000;XOF;24000;5;3;Établissements Koné et Fils;;oui
+Bazin riche;Bazin;;Bazin teint, vendu au mètre;m;BAZ-RICHE;;;;;;6500;XOF;4500;40;10;Établissements Koné et Fils;;oui
+Chemise en wax homme;Prêt-à-porter;;;;;;;M;bleu;;15000;XOF;9000;4;1;;;oui
+Chemise en wax homme;Prêt-à-porter;;;;;;;L;bleu;;15000;XOF;9000;6;1;;;oui
+Chemise en wax homme;Prêt-à-porter;;;;;;;XL;bleu;;16000;XOF;9500;2;1;;;oui
+Crème éclaircissante;Soins du visage;Clair Teint;;;CRM-CT-250;6191234567897;https://dakar-cosmetiques.example/p/88123;;;contenance=250 ml;4500;XOF;3000;24;6;Dakar Cosmétiques;;oui
+Savon noir au karité;Savons et gels douche;Karité du Faso;;;SAV-KAR-200;6197654321019;;;;poids=200 g;1500;XOF;800;60;15;Karité du Faso;;oui
+Beurre de karité pur;Cheveux;Karité du Faso;;kg;KAR-BEURRE-KG;;;;;;5000;XOF;3200;10;2;Karité du Faso;;oui
+Attiéké sec;Épicerie;;;kg;ATK-SEC-KG;;;;;;1200;XOF;800;25;5;;;oui
+Eau minérale 1,5 L (pack de 6);Épicerie;;;pack;EAU-15-P6;6190001112223;;;;;3000;XOF;2300;30;10;;9;oui
+Chargeur USB-C 20 W;Accessoires téléphone;VoltPro;;;CHG-USBC-20W;6901234567809;VOLTPRO:CHG20:LOT2026-11;;;;7500;XOF;4000;15;5;Mobile Plus Distribution;;oui
+Écouteurs Bluetooth;Accessoires téléphone;VoltPro;;;ECO-BT-01;;;;noir;;12000;XOF;7000;0;3;Mobile Plus Distribution;;non

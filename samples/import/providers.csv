@@ -1,0 +1,5 @@
+﻿nom;contact;telephone;email;adresse;conditions_paiement;delai_livraison_jours;notes;actif
+Établissements Koné et Fils;Ibrahim Koné;+225 07 00 00 00 01;contact@kone-textile.example;Marché d'Adjamé, Abidjan;30 jours;5;Livre le mardi;oui
+Dakar Cosmétiques;Aminata Sow;+221 77 000 00 02;commandes@dakar-cosmetiques.example;Dakar, Sénégal;comptant;10;;oui
+Karité du Faso;Salif Ouédraogo;+226 70 00 00 03;;Bobo-Dioulasso, Burkina Faso;50 % à la commande;14;Beurre et savons artisanaux;oui
+Mobile Plus Distribution;Kossi Mensah;+228 90 00 00 04;ventes@mobileplus.example;Lomé, Togo;comptant;3;;oui
