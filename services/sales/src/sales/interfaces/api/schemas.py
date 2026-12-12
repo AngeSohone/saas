@@ -52,6 +52,8 @@ class CustomerOut(BaseModel):
     phone: str = Field(description="E.164")
     name: str
     email: str | None
+    country: str | None = Field(None, description="ISO country, from the payer's card or wallet")
+    city: str | None = None
     socials: Socials
     notes: str | None
     created_at: datetime
@@ -68,6 +70,8 @@ class CustomerOut(BaseModel):
             phone=c.phone,
             name=c.name,
             email=c.email,
+            country=c.country,
+            city=c.city,
             socials=Socials(**c.socials),
             notes=c.notes,
             created_at=c.created_at,
@@ -77,6 +81,22 @@ class CustomerOut(BaseModel):
             last_purchase_at=c.last_purchase_at,
             version=c.version,
         )
+
+
+class AdminCustomerOut(CustomerOut):
+    shop_id: UUID
+    shop_name: str
+    person_id: UUID = Field(description="Same value for the same person in every shop")
+
+    @classmethod
+    def of(cls, c: Customer, shop_name: str = "") -> AdminCustomerOut:  # type: ignore[override]
+        return cls(
+            **CustomerOut.of(c).model_dump(), shop_id=c.shop_id, shop_name=shop_name, person_id=c.person_id
+        )
+
+
+class AdminCustomerDetailOut(AdminCustomerOut):
+    other_shops: list[AdminCustomerOut] = Field(description="The same person's records in other shops")
 
 
 # --- orders ----------------------------------------------------------------------------------------------
@@ -253,6 +273,23 @@ class ShopSaleIn(BaseModel):
     channel: Channel = Field(Channel.STORE, description="store, or where the order was taken (whatsapp…)")
     social_handle: str | None = Field(None, max_length=200)
     note: str | None = Field(None, max_length=500)
+
+
+class ShopCheckoutIn(BaseModel):
+    lines: list[ShopSaleLineIn] = Field(min_length=1, max_length=50)
+    phone: str = Field(min_length=4, max_length=30)
+    name: str = Field(min_length=1, max_length=120)
+    channel: Channel = Field(Channel.STORE, description="store, or where the order was taken (whatsapp…)")
+    social_handle: str | None = Field(None, max_length=200)
+    note: str | None = Field(None, max_length=500)
+
+
+class ShopCheckoutOut(OrderOut):
+    token: str = Field(description="Public token of the payment page `/o/{token}` and its QR code")
+
+    @classmethod
+    def of(cls, o: Order) -> ShopCheckoutOut:  # type: ignore[override]
+        return cls(**OrderOut.of(o).model_dump(), token=o.token)
 
 
 # --- public pages ----------------------------------------------------------------------------------------

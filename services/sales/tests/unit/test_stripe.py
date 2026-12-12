@@ -214,3 +214,59 @@ def test_the_webhook_signature_is_checked_with_a_tolerance():
     )
     both = f"{sign(payload, stamp)},v1={'0' * 64}"  # Stripe may send several v1 during a secret rotation
     assert verify_signature(payload, both, SECRET, now=stamp)
+
+
+def _customer(uow, phone):
+    with uow(SHOP) as u:
+        return u.customers.by_phone(phone)
+
+
+def test_the_card_payer_enriches_the_customer_without_creating_another_or_overwriting(uow):
+    _, payment = pay(uow, FakeStripe())
+    before = _customer(uow, "+33612345678")
+    assert before.email is None and before.country is None
+    details = {
+        "name": "Claire Dupont",
+        "email": "Claire@Example.com",
+        "phone": "+33612345678",
+        "address": {"country": "fr", "city": "Lyon"},
+    }
+    handle = HandleStripeEvent(uow, od.ConfirmPayment(uow, CLOCK))
+    assert handle(webhook("checkout.session.completed", payment, customer_details=details)) == "confirmed"
+    after = _customer(uow, "+33612345678")
+    assert after.id == before.id  # the same customer: nothing duplicated
+    assert (after.name, after.email, after.country, after.city) == (
+        "Claire",
+        "claire@example.com",
+        "FR",
+        "Lyon",
+    )
+    with uow(SHOP) as u:
+        assert len(u.customers.search(q=None, after=None, limit=50)) == 1
+
+
+def test_an_email_held_by_another_customer_is_not_taken_twice(uow):
+    _, payment = pay(uow, FakeStripe())
+    handle = HandleStripeEvent(uow, od.ConfirmPayment(uow, CLOCK))
+    handle(webhook("checkout.session.completed", payment, customer_details={"email": "claire@example.com"}))
+    gw = gateway(FakeStripe())
+    other = od.PlaceOrder(uow, gw, CLOCK)(
+        SHOP, variant_id=VARIANT, quantity=1, phone="+33698765432", name="Paul",
+        channel=Channel.FACEBOOK, social_handle="paul", campaign_id=None,
+    )  # fmt: skip
+    pj.OnReservation(uow)(
+        event(
+            "inventory.reservation.held.v1",
+            {"reference": str(other.id), "expires_at": (NOW + timedelta(minutes=20)).isoformat()},
+        )
+    )
+    second = od.StartPayment(uow, gw, CLOCK)(other.token, PaymentMethod.CARD)
+    done = webhook(
+        "checkout.session.completed", second,
+        customer_details={"email": "CLAIRE@example.com", "address": {"country": "FR", "city": "Paris"}},
+        amount_total=second.amount.amount_minor, id="cs_test_123",
+    )  # fmt: skip
+    handle(done)
+    paul = _customer(uow, "+33698765432")
+    assert paul.email is None  # Claire already has it: one customer per email
+    assert (paul.country, paul.city) == ("FR", "Paris")  # the rest is still learned

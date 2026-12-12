@@ -155,8 +155,9 @@ def verify_signature(payload: bytes, signature: str, secret: str) -> bool:
 
 def parse_notification(body: dict[str, Any]) -> dict[str, Any] | None:
     """Normalise the participant's notification to
-    `{provider_ref, reference, status: paid|failed, amount, currency, beneficiary}`, or None when it is not a
-    final answer about a payment request. Adapt the field names here."""
+    `{provider_ref, reference, status: paid|failed, amount, currency, beneficiary, payer}`
+    (`payer`: `{name, email, phone, country, city}` as the participant gives it, possibly empty), or None
+    when it is not a final answer about a payment request. Adapt the field names here."""
     status = {"paid": "paid", "failed": "failed", "expired": "failed", "rejected": "failed"}.get(
         str(body.get("status", "")).lower()
     )
@@ -169,4 +170,5 @@ def parse_notification(body: dict[str, Any]) -> dict[str, Any] | None:
         "amount": body.get("amount"),
         "currency": str(body.get("currency", "")).upper(),
         "beneficiary": body.get("beneficiary"),
+        "payer": body.get("payer") if isinstance(body.get("payer"), dict) else {},
     }

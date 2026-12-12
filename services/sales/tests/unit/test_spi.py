@@ -213,3 +213,14 @@ def test_the_signature_is_an_hmac_of_the_raw_body():
     assert verify_signature(payload, good, SECRET) and verify_signature(payload, good.upper(), SECRET)
     assert not verify_signature(payload + b" ", good, SECRET) and not verify_signature(payload, "", SECRET)
     assert not verify_signature(payload, good, "other")
+
+
+def test_the_wallet_payer_is_learned_by_the_customer_book(uow):
+    _, payment = pay(uow, FakeParticipant())
+    payer = {"name": "Awa Diop", "email": "awa@example.sn", "country": "sn", "city": "Dakar"}
+    assert handler(uow)(notification(payment, payer=payer)) == "confirmed"
+    with uow(SHOP) as u:
+        customer = u.customers.by_phone("+221771234567")
+        assert len(u.customers.search(q=None, after=None, limit=50)) == 1
+    assert (customer.email, customer.country, customer.city) == ("awa@example.sn", "SN", "Dakar")
+    assert customer.name == "Awa"  # what the shop already knew is kept

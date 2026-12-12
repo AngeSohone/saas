@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from gnango_kernel.errors import DomainError
 from gnango_kernel.events import AggregateRoot
@@ -171,6 +171,8 @@ class Customer(AggregateRoot):
     name: str
     created_at: datetime
     email: str | None = None
+    country: str | None = None  # ISO 3166-1 alpha-2, as given by the payer's card or wallet
+    city: str | None = None
     socials: dict[str, str] = field(default_factory=dict)  # channel -> account (@handle, page, number)
     notes: str | None = None
     orders_count: int = 0
@@ -178,6 +180,13 @@ class Customer(AggregateRoot):
     first_purchase_at: datetime | None = None
     last_purchase_at: datetime | None = None
     version: int = 1
+
+    @property
+    def person_id(self) -> UUID:
+        """The same person across shops: each shop keeps its own customer record (its own notes, history and
+        contact details), and this key, derived from the E.164 phone number, lets the platform's
+        administrators see that two records are one person. Shops never see it."""
+        return uuid5(PERSON_NAMESPACE, self.phone)
 
     @classmethod
     def create(
@@ -205,7 +214,7 @@ class Customer(AggregateRoot):
         email = (email or "").strip() or None
         if email and ("@" not in email or len(email) > 200):
             raise DomainError("invalid email address", code="INVALID_EMAIL")
-        self.name, self.email = name, email
+        self.name, self.email = name, email.lower() if email else None
         self.socials = _clean_socials(socials)
         self.notes = (notes or "").strip()[:NOTES_MAX] or None
 
@@ -224,6 +233,23 @@ class Customer(AggregateRoot):
         if handle and channel in SOCIAL_CHANNELS and self.socials.get(channel.value) != handle:
             self.socials = {**self.socials, channel.value: handle}
             changed = True
+        if changed:
+            self._changed()
+        return changed
+
+    def learn_payer(self, payer: PayerInfo, *, email_taken: bool = False) -> bool:
+        """The payment tells us who paid (card details, SPI wallet): fills what we do not know yet and never
+        overwrites what the shop or the customer typed. An email already held by another customer is not
+        taken (one customer, one email)."""
+        changed = False
+        if payer.name and not self.name:
+            self.name, changed = payer.name[:NAME_MAX], True
+        if payer.email and not self.email and not email_taken:
+            self.email, changed = payer.email, True
+        if payer.country and not self.country:
+            self.country, changed = payer.country, True
+        if payer.city and not self.city:
+            self.city, changed = payer.city, True
         if changed:
             self._changed()
         return changed
@@ -304,6 +330,39 @@ def _check_lines(lines: list[OrderLine], currency: Currency) -> None:
         raise DomainError("one line per product", code="DUPLICATE_LINE")
 
 
+PERSON_NAMESPACE = UUID("6f1d3a52-6c0e-4d8b-9a37-2b0d1c9e5a10")
+
+
+@dataclass(frozen=True)
+class PayerInfo:
+    """What the payment provider says about who paid, cleaned: every field optional."""
+
+    name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    country: str | None = None
+    city: str | None = None
+
+    @classmethod
+    def clean(cls, *, name: Any = None, email: Any = None, phone: Any = None, country: Any = None,
+              city: Any = None) -> PayerInfo:  # fmt: skip
+        def text(value: Any, limit: int) -> str | None:
+            return str(value).strip()[:limit] or None if isinstance(value, str) else None
+
+        mail = text(email, 200)
+        code = text(country, 2)
+        return cls(
+            name=text(name, NAME_MAX),
+            email=mail.lower() if mail and "@" in mail else None,
+            phone=text(phone, 30),
+            country=code.upper() if code and len(code) == 2 and code.isalpha() else None,
+            city=text(city, 120),
+        )
+
+    def known(self) -> bool:
+        return any((self.name, self.email, self.country, self.city))
+
+
 @dataclass(eq=False)
 class Order(AggregateRoot):
     id: UUID
@@ -349,12 +408,15 @@ class Order(AggregateRoot):
         now: datetime,
         campaign_id: UUID | None = None,
         window: timedelta = PAYMENT_WINDOW,
+        created_by: UUID | None = None,
+        note: str | None = None,
     ) -> Order:
         """An online order (payment page): inventory is asked to hold the units."""
         _check_lines(lines, currency)
         order = cls(
             new_id(), shop_id, number, channel, buyer, list(lines), currency, now,
             expires_at=now + window, campaign_id=campaign_id,
+            created_by=created_by, note=(note or "").strip()[:500] or None,
         )  # fmt: skip
         order.record(
             OrderPlaced(

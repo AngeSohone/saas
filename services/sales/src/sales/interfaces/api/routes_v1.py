@@ -9,7 +9,7 @@ from fastapi import Depends, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from gnango_kernel.permissions import Actor, Permission
-from gnango_web.auth import require
+from gnango_web.auth import Claims, current_claims, require
 from gnango_web.http_cache import (
     NO_STORE,
     REVALIDATE,
@@ -22,10 +22,13 @@ from gnango_web.idempotency import IdempotencyGuard, idempotency_key
 from gnango_web.pagination import Page, decode_cursor, encode_cursor
 from gnango_web.versioning import api_router
 
+from sales.application import admin_customers as ac
 from sales.application import customers as cu
 from sales.application import orders as od
 from sales.domain.model import Channel, OrderStatus, PaymentStatus
 from sales.interfaces.api.schemas import (
+    AdminCustomerDetailOut,
+    AdminCustomerOut,
     CancelIn,
     CustomerIn,
     CustomerOut,
@@ -34,6 +37,8 @@ from sales.interfaces.api.schemas import (
     OrderOut,
     PaymentOut,
     SaleOut,
+    ShopCheckoutIn,
+    ShopCheckoutOut,
     ShopSaleIn,
 )
 
@@ -239,3 +244,89 @@ def record_sale(
                 jsonable_encoder(SaleOut.of(sale)), status_code=201, headers={"Cache-Control": NO_STORE}
             )
         )
+
+
+@router.post(
+    "/sales/checkout",
+    status_code=201,
+    response_model=ShopCheckoutOut,
+    tags=["sales"],
+    summary="A vendor rings up products and quantities: stock is held and the customer pays online "
+    "(requires Idempotency-Key)",
+    description=(
+        "Returns the order and its public `token`: the payment page is `/o/{token}` (wallet, card, Apple Pay "
+        "or QR code) and `GET /public/orders/{token}/qr.svg` is its QR code. Paid: a sale, the units leave "
+        "the stock. Payment failed or expired: the held units are released (order `cancelled` / `expired`)."
+    ),
+)
+def start_checkout(
+    body: ShopCheckoutIn, request: Request, actor: Actor = Depends(require(Permission.SALE_CREATE))
+) -> Response:
+    with IdempotencyGuard(
+        request.app.state.cache, "sales.checkout", actor.shop_id, idempotency_key(request)
+    ) as guard:
+        if (replay := guard.replay()) is not None:
+            return replay
+        order = od.StartShopCheckout(_uow(request), request.app.state.gateway, _clock(request))(
+            actor,
+            lines=[
+                od.ShopSaleLine(x.variant_id, x.quantity, x.unit_price.to_money() if x.unit_price else None)
+                for x in body.lines
+            ],
+            phone=body.phone,
+            name=body.name,
+            channel=body.channel,
+            social_handle=body.social_handle,
+            note=body.note,
+        )
+        return guard.remember(
+            JSONResponse(
+                jsonable_encoder(ShopCheckoutOut.of(order)),
+                status_code=201,
+                headers={"Cache-Control": NO_STORE},
+            )
+        )
+
+
+# --- platform administrators -----------------------------------------------------------------------------
+def _operator(claims: Claims = Depends(current_claims)) -> ac.Operator:
+    return ac.Operator(user_id=claims.subject, is_admin=claims.is_admin)
+
+
+@router.get(
+    "/admin/customers",
+    response_model=Page[AdminCustomerOut],
+    tags=["admin"],
+    summary="Platform admin: the customers of every shop (`person_id` links one person across shops)",
+)
+def admin_list_customers(
+    request: Request,
+    operator: ac.Operator = Depends(_operator),
+    q: str | None = Query(None, max_length=100, description="Name, phone number or social account"),
+    cursor: str | None = None,
+    limit: int = Query(20, ge=1, le=100),
+) -> Response:
+    found = ac.AdminListCustomers(_uow(request))(operator, q=q, after=decode_cursor(cursor), limit=limit)
+    items = [AdminCustomerOut.of(x.customer, x.shop_name) for x in found]
+    page = Page[AdminCustomerOut](
+        items=items,
+        next_cursor=encode_cursor(found[-1].customer.id) if len(found) == limit else None,
+    )
+    return JSONResponse(jsonable_encoder(page), headers={"Cache-Control": NO_STORE})
+
+
+@router.get(
+    "/admin/customers/{customer_id}",
+    response_model=AdminCustomerDetailOut,
+    tags=["admin"],
+    summary="Platform admin: one customer record and the same person's records in other shops",
+)
+def admin_get_customer(
+    customer_id: UUID, request: Request, operator: ac.Operator = Depends(_operator)
+) -> Response:
+    found = ac.AdminGetCustomer(_uow(request))(operator, customer_id)
+    out = AdminCustomerDetailOut(
+        **AdminCustomerOut.of(found.customer, found.shop_name).model_dump(),
+        other_shops=[AdminCustomerOut.of(x.customer, x.shop_name) for x in found.other_shops],
+    )
+    return JSONResponse(jsonable_encoder(out), headers={"Cache-Control": NO_STORE})

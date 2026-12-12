@@ -110,6 +110,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/orders/{token}/qr.svg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The QR code of an order's payment page (a vendor shows it; the customer pays on their phone) */
+        get: operations["order_qr_api_v1_public_orders__token__qr_svg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/payments/{payment_id}/sandbox": {
         parameters: {
             query?: never;
@@ -300,10 +317,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A vendor rings up products and quantities: stock is held and the customer pays online (requires Idempotency-Key)
+         * @description Returns the order and its public `token`: the payment page is `/o/{token}` (wallet, card, Apple Pay or QR code) and `GET /public/orders/{token}/qr.svg` is its QR code. Paid: a sale, the units leave the stock. Payment failed or expired: the held units are released (order `cancelled` / `expired`).
+         */
+        post: operations["start_checkout_api_v1_sales_checkout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Platform admin: the customers of every shop (`person_id` links one person across shops) */
+        get: operations["admin_list_customers_api_v1_admin_customers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/customers/{customer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Platform admin: one customer record and the same person's records in other shops */
+        get: operations["admin_get_customer_api_v1_admin_customers__customer_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminCustomerDetailOut */
+        AdminCustomerDetailOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Phone
+             * @description E.164
+             */
+            phone: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string | null;
+            /**
+             * Country
+             * @description ISO country, from the payer's card or wallet
+             */
+            country?: string | null;
+            /** City */
+            city?: string | null;
+            socials: components["schemas"]["Socials"];
+            /** Notes */
+            notes: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Orders Count */
+            orders_count: number;
+            total_spent: components["schemas"]["MoneyModel"] | null;
+            /** First Purchase At */
+            first_purchase_at: string | null;
+            /** Last Purchase At */
+            last_purchase_at: string | null;
+            /** Version */
+            version: number;
+            /**
+             * Shop Id
+             * Format: uuid
+             */
+            shop_id: string;
+            /** Shop Name */
+            shop_name: string;
+            /**
+             * Person Id
+             * Format: uuid
+             * @description Same value for the same person in every shop
+             */
+            person_id: string;
+            /**
+             * Other Shops
+             * @description The same person's records in other shops
+             */
+            other_shops: components["schemas"]["AdminCustomerOut"][];
+        };
+        /** AdminCustomerOut */
+        AdminCustomerOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Phone
+             * @description E.164
+             */
+            phone: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string | null;
+            /**
+             * Country
+             * @description ISO country, from the payer's card or wallet
+             */
+            country?: string | null;
+            /** City */
+            city?: string | null;
+            socials: components["schemas"]["Socials"];
+            /** Notes */
+            notes: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Orders Count */
+            orders_count: number;
+            total_spent: components["schemas"]["MoneyModel"] | null;
+            /** First Purchase At */
+            first_purchase_at: string | null;
+            /** Last Purchase At */
+            last_purchase_at: string | null;
+            /** Version */
+            version: number;
+            /**
+             * Shop Id
+             * Format: uuid
+             */
+            shop_id: string;
+            /** Shop Name */
+            shop_name: string;
+            /**
+             * Person Id
+             * Format: uuid
+             * @description Same value for the same person in every shop
+             */
+            person_id: string;
+        };
         /** BuyerOut */
         BuyerOut: {
             /**
@@ -368,6 +552,13 @@ export interface components {
             name: string;
             /** Email */
             email: string | null;
+            /**
+             * Country
+             * @description ISO country, from the payer's card or wallet
+             */
+            country?: string | null;
+            /** City */
+            city?: string | null;
             socials: components["schemas"]["Socials"];
             /** Notes */
             notes: string | null;
@@ -529,6 +720,13 @@ export interface components {
          * @enum {string}
          */
         OrderStatus: "placed" | "awaiting_payment" | "paid" | "out_of_stock" | "cancelled" | "expired";
+        /** Page[AdminCustomerOut] */
+        Page_AdminCustomerOut_: {
+            /** Items */
+            items: components["schemas"]["AdminCustomerOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[CustomerOut] */
         Page_CustomerOut_: {
             /** Items */
@@ -713,6 +911,73 @@ export interface components {
             token: string;
             /** Paid */
             paid: boolean;
+        };
+        /** ShopCheckoutIn */
+        ShopCheckoutIn: {
+            /** Lines */
+            lines: components["schemas"]["ShopSaleLineIn"][];
+            /** Phone */
+            phone: string;
+            /** Name */
+            name: string;
+            /**
+             * @description store, or where the order was taken (whatsapp…)
+             * @default store
+             */
+            channel: components["schemas"]["Channel"];
+            /** Social Handle */
+            social_handle?: string | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** ShopCheckoutOut */
+        ShopCheckoutOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string;
+            status: components["schemas"]["OrderStatus"];
+            channel: components["schemas"]["Channel"];
+            buyer: components["schemas"]["BuyerOut"];
+            /** Lines */
+            lines: components["schemas"]["LineOut"][];
+            total: components["schemas"]["MoneyModel"];
+            /** Units */
+            units: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * @description Payment deadline of an online order
+             */
+            expires_at: string | null;
+            /** Paid At */
+            paid_at: string | null;
+            /** Campaign Id */
+            campaign_id: string | null;
+            /** Created By */
+            created_by: string | null;
+            /** Note */
+            note: string | null;
+            /** Closed Reason */
+            closed_reason: string | null;
+            /** Shortages */
+            shortages: {
+                [key: string]: unknown;
+            }[];
+            /** Version */
+            version: number;
+            /**
+             * Token
+             * @description Public token of the payment page `/o/{token}` and its QR code
+             */
+            token: string;
         };
         /** ShopPublicOut */
         ShopPublicOut: {
@@ -1012,6 +1277,37 @@ export interface operations {
             header?: never;
             path: {
                 payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_qr_api_v1_public_orders__token__qr_svg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
             };
             cookie?: never;
         };
@@ -1486,6 +1782,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SaleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_checkout_api_v1_sales_checkout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopCheckoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopCheckoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_list_customers_api_v1_admin_customers_get: {
+        parameters: {
+            query?: {
+                /** @description Name, phone number or social account */
+                q?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_AdminCustomerOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_get_customer_api_v1_admin_customers__customer_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCustomerDetailOut"];
                 };
             };
             /** @description Validation Error */

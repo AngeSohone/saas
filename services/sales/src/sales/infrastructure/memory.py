@@ -125,6 +125,13 @@ class MemCustomers(_Scoped):
         found = next((c for c in self._mine(self._st.customers) if c.phone == phone), None)
         return self._track(copy.deepcopy(found)) if found else None
 
+    def same_person(self, phone: str) -> list[Customer]:
+        return [copy.deepcopy(c) for c in self._mine(self._st.customers) if c.phone == phone]
+
+    def by_email(self, email: str) -> Customer | None:
+        found = next((c for c in self._mine(self._st.customers) if c.email == email.lower()), None)
+        return self._track(copy.deepcopy(found)) if found else None
+
     def add(self, customer: Customer) -> None:
         self._put(self._st.customers, customer, check=False)
 

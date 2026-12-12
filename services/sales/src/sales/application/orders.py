@@ -22,6 +22,7 @@ from gnango_kernel.permissions import Actor, Permission
 from sales.application.customers import customer_for, page_size
 from sales.application.ports import PaymentGateway, ReceiptRenderer, SalesUnitOfWork, UowFactory
 from sales.domain.model import (
+    OPEN_STATUSES,
     SOCIAL_CHANNELS,
     Buyer,
     Channel,
@@ -30,6 +31,7 @@ from sales.domain.model import (
     Order,
     OrderLine,
     OrderStatus,
+    PayerInfo,
     Payment,
     PaymentMethod,
     PaymentStatus,
@@ -88,6 +90,18 @@ def _buyer(customer: Customer, name: str, channel: Channel, handle: str | None) 
     if channel is Channel.WHATSAPP and handle is None:
         handle = customer.phone
     return Buyer(customer.id, name.strip() or customer.name, customer.phone, handle)
+
+
+def _learn_payer(uow: SalesUnitOfWork, order: Order, payer: PayerInfo) -> None:
+    """Each payment enriches the order's customer with what the provider knows (name, email, country, city),
+    filling gaps only. Never a second customer: the buyer was matched by phone when the order was placed and
+    an email another customer already holds is not taken."""
+    customer = uow.customers.get(order.buyer.customer_id, for_update=True)
+    if customer is None:
+        return
+    holder = uow.customers.by_email(payer.email) if payer.email else None
+    if customer.learn_payer(payer, email_taken=holder is not None and holder.id != customer.id):
+        uow.customers.save(customer)
 
 
 def _complete(uow: SalesUnitOfWork, order: Order, payment: Payment, now: datetime) -> Sale:
@@ -293,7 +307,15 @@ class ConfirmPayment:
     uow: UowFactory
     clock: Clock
 
-    def __call__(self, shop_id: UUID, payment_id: UUID, *, paid: bool, reason: str = "refused") -> Payment:
+    def __call__(
+        self,
+        shop_id: UUID,
+        payment_id: UUID,
+        *,
+        paid: bool,
+        reason: str = "refused",
+        payer: PayerInfo | None = None,
+    ) -> Payment:
         now = self.clock.now()
         with self.uow(shop_id) as uow:
             payment = uow.payments.get(payment_id, for_update=True)
@@ -304,12 +326,23 @@ class ConfirmPayment:
             if not paid:
                 payment.fail(reason)
                 uow.payments.save(payment)
+                order = uow.orders.get(payment.order_id, for_update=True)
+                if (
+                    order is not None
+                    and order.created_by is not None  # taken by a vendor: nobody waits at the page to retry
+                    and order.status in OPEN_STATUSES
+                    and not any(p.status is PaymentStatus.PENDING for p in uow.payments.for_order(order.id))
+                ):
+                    order.cancel("payment_failed")  # the held units go back to the stock
+                    uow.orders.save(order)
                 uow.commit()
                 return payment
             payment.confirm(now)
             uow.payments.save(payment)
             order = uow.orders.get(payment.order_id, for_update=True)
             assert order is not None
+            if payer is not None and payer.known():
+                _learn_payer(uow, order, payer)
             if order.status is not OrderStatus.PAID:
                 _complete(uow, order, payment, now)
                 uow.orders.save(order)
@@ -455,6 +488,57 @@ class RecordShopSale:
             uow.payments.add(payment)
             uow.commit()
         return sale
+
+
+@dataclass(frozen=True)
+class StartShopCheckout:
+    """A vendor rings up products and quantities, and the customer pays online (wallet, card, Apple Pay or
+    QR code): the units are held like an online order. Paid -> a sale and the units leave the stock; the
+    payment fails or the time runs out -> the hold is released."""
+
+    uow: UowFactory
+    gateway: PaymentGateway
+    clock: Clock
+
+    def __call__(
+        self,
+        actor: Actor,
+        *,
+        lines: list[ShopSaleLine],
+        phone: str,
+        name: str,
+        channel: Channel = Channel.STORE,
+        social_handle: str | None = None,
+        note: str | None = None,
+    ) -> Order:
+        actor.require(Permission.SALE_CREATE)
+        now = self.clock.now()
+        with self.uow(actor.shop_id) as uow:
+            shop = _shop(uow, actor.shop_id)
+            if not _methods(shop, self.gateway, now):
+                raise PaymentUnavailable("this shop does not take online payments yet")
+            order_lines = [
+                _line(uow.products.by_variant(x.variant_id), x.variant_id, x.quantity, shop, x.unit_price)
+                for x in lines
+            ]
+            handle = _handle(channel, social_handle)
+            customer = customer_for(
+                uow, shop, phone=phone, name=name, channel=channel, handle=handle, now=now
+            )
+            order = Order.place(
+                shop_id=actor.shop_id,
+                number=order_number(uow.counters.next(actor.shop_id, "order")),
+                channel=channel,
+                buyer=_buyer(customer, name, channel, handle),
+                lines=order_lines,
+                currency=shop.currency,  # type: ignore[arg-type]
+                now=now,
+                created_by=actor.user_id,
+                note=note,
+            )
+            uow.orders.add(order)
+            uow.commit()
+        return order
 
 
 @dataclass(frozen=True)

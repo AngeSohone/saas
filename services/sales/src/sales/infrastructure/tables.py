@@ -6,7 +6,7 @@ from uuid import UUID
 
 from gnango_db.base import Timestamped
 from gnango_messaging.tables import InboxMessage, OutboxMessage  # noqa: F401
-from sqlalchemy import JSON, DateTime, UniqueConstraint
+from sqlalchemy import JSON, DateTime, Index, UniqueConstraint, text
 from sqlalchemy.orm import registry
 from sqlmodel import Field, SQLModel
 
@@ -69,13 +69,25 @@ class AvailabilityRow(Timestamped, Table, table=True):
 
 class CustomerRow(Timestamped, Table, table=True):
     __tablename__ = "customers"
-    __table_args__ = (UniqueConstraint("shop_id", "phone"),)
+    __table_args__ = (
+        UniqueConstraint("shop_id", "phone"),
+        # one customer per email in a shop (emails are stored lower-case)
+        Index(
+            "uq_customers_shop_email",
+            "shop_id",
+            "email",
+            unique=True,
+            postgresql_where=text("email IS NOT NULL"),
+        ),
+    )
 
     id: UUID = Field(primary_key=True)
     shop_id: UUID = Field(index=True)
     phone: str = Field(max_length=20)
     name: str = Field(max_length=120)
     email: str | None = Field(default=None, max_length=200)
+    country: str | None = Field(default=None, max_length=2)
+    city: str | None = Field(default=None, max_length=120)
     socials: dict[str, str] = Field(default_factory=dict, sa_type=JSON)
     notes: str | None = None
     created_at: datetime = Field(sa_type=DateTime(timezone=True))

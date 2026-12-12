@@ -17,7 +17,7 @@ from gnango_kernel.errors import NotFound
 
 from sales.application.orders import ConfirmPayment
 from sales.application.ports import UowFactory
-from sales.domain.model import PaymentMethod, PaymentStatus
+from sales.domain.model import PayerInfo, PaymentMethod, PaymentStatus
 
 log = logging.getLogger(__name__)
 
@@ -67,10 +67,29 @@ class HandleStripeEvent:
                 log.error("stripe event %s: amount does not match payment %s", event.get("id"), payment_id)
                 return "ignored"
         try:
-            self.confirm(shop_id, payment_id, paid=kind in PAID, reason=_reason(kind))
+            self.confirm(
+                shop_id,
+                payment_id,
+                paid=kind in PAID,
+                reason=_reason(kind),
+                payer=_payer(session) if kind in PAID else None,
+            )
         except NotFound:
             return "ignored"
         return "confirmed" if kind in PAID else "failed"
+
+
+def _payer(session: dict[str, Any]) -> PayerInfo:
+    """Who paid, as Checkout collected it (`customer_details`): name, email, phone, billing address."""
+    details = session.get("customer_details") or {}
+    address = details.get("address") or {}
+    return PayerInfo.clean(
+        name=details.get("name"),
+        email=details.get("email"),
+        phone=details.get("phone"),
+        country=address.get("country"),
+        city=address.get("city"),
+    )
 
 
 def _reason(kind: str) -> str:

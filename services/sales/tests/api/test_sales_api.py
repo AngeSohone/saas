@@ -252,3 +252,84 @@ def test_the_share_link_carries_the_preview_tags_then_leads_to_the_payment_page(
     assert f'<meta http-equiv="refresh" content="0;url={target}">' in body
     assert client.get(f"/api/v1/public/share/{SHOP}/{new_id()}").status_code == 404
     assert client.get(url.replace("whatsapp", 'evil"><script>')).status_code == 422  # no markup injection
+
+
+def _held(uow, order_id):
+    OnReservation(uow)(
+        ev("inventory.reservation.held.v1",
+           {"reference": order_id, "expires_at": (NOW + timedelta(minutes=20)).isoformat()})
+    )  # fmt: skip
+
+
+def test_a_vendor_rings_up_products_and_the_customer_pays_by_link_or_qr_code(client, uow, vendor, owner):
+    body = {"lines": [{"variant_id": str(VARIANT), "quantity": 2}], "phone": "77 123 45 67", "name": "Fatou"}
+    url = "/api/v1/sales/checkout"
+    assert client.post(url, json=body, headers=vendor).status_code == 428  # Idempotency-Key required
+    made = client.post(url, json=body, headers=vendor | {"Idempotency-Key": "c1"})
+    assert made.status_code == 201, made.text
+    again = client.post(url, json=body, headers=vendor | {"Idempotency-Key": "c1"})
+    assert again.json()["id"] == made.json()["id"]  # replay: one order, one hold
+    order = made.json()
+    assert order["status"] == "placed" and order["created_by"] and order["token"]
+    token = order["token"]
+    _held(uow, order["id"])  # inventory holds the units
+
+    qr = client.get(f"/api/v1/public/orders/{token}/qr.svg")  # the vendor shows it, the customer scans it
+    assert qr.status_code == 200 and b"<svg" in qr.content
+    pay = client.post(f"/api/v1/public/orders/{token}/payments", json={"method": "spi"}).json()
+    client.post(f"/api/v1/public/payments/{pay['id']}/sandbox", json={"token": token, "paid": True})
+
+    detail = client.get(f"/api/v1/orders/{order['id']}", headers=vendor).json()
+    assert detail["status"] == "paid" and detail["sale"]["receipt_number"]
+    assert "sales.order.paid.v1" in uow.event_types()  # inventory takes the units out
+    assert client.get(f"/api/v1/public/orders/{token}/qr.svg").status_code == 404  # nothing left to pay
+
+
+def test_a_failed_payment_releases_the_units_held_for_a_vendor_order(client, uow, vendor):
+    body = {"lines": [{"variant_id": str(VARIANT), "quantity": 1}], "phone": "77 123 45 67", "name": "Fatou"}
+    order = client.post(
+        "/api/v1/sales/checkout", json=body, headers=vendor | {"Idempotency-Key": "c2"}
+    ).json()
+    token = order["token"]
+    _held(uow, order["id"])
+    pay = client.post(f"/api/v1/public/orders/{token}/payments", json={"method": "spi"}).json()
+    failed = client.post(f"/api/v1/public/payments/{pay['id']}/sandbox", json={"token": token, "paid": False})
+    assert failed.json()["status"] == "failed"
+    detail = client.get(f"/api/v1/orders/{order['id']}", headers=vendor).json()
+    assert detail["status"] == "cancelled" and detail["closed_reason"] == "payment_failed"
+    assert "sales.order.cancelled.v1" in uow.event_types()  # inventory releases the hold
+    assert client.get(f"/api/v1/public/orders/{token}/qr.svg").status_code == 404
+
+
+def test_each_shop_has_its_own_customers_and_admins_see_them_all(client, uow, tokens, owner, vendor):
+    from sales.domain.model import Customer
+
+    other_shop = new_id()
+    OnShopChanged(uow)(
+        ev("account.shop.created.v1", {"name": "Chez Paul", "currency": "XOF", "country": "SN"}, other_shop)
+        | {"shopid": str(other_shop)}
+    )
+    for shop, name in ((SHOP, "Fatou"), (other_shop, "Fatou D.")):
+        with uow(shop) as u:
+            u.customers.add(Customer.create(shop_id=shop, phone="+221771234567", name=name, now=NOW))
+            u.commit()
+
+    mine = client.get("/api/v1/customers", headers=owner).json()["items"]
+    assert [c["name"] for c in mine] == ["Fatou"] and "person_id" not in mine[
+        0
+    ]  # one shop's book, no person key
+
+    admin = {"Authorization": f"Bearer {tokens.issue(new_id(), realm_roles=['admin'])}"}
+    for headers in (owner, vendor):
+        assert client.get("/api/v1/admin/customers", headers=headers).status_code == 403
+    everyone = client.get("/api/v1/admin/customers", headers=admin).json()["items"]
+    assert {(c["shop_name"], c["name"]) for c in everyone} == {
+        ("Boutique Awa", "Fatou"),
+        ("Chez Paul", "Fatou D."),
+    }
+    assert len({c["person_id"] for c in everyone}) == 1  # the same person in both shops
+
+    first = next(c for c in everyone if c["shop_name"] == "Boutique Awa")
+    detail = client.get(f"/api/v1/admin/customers/{first['id']}", headers=admin).json()
+    assert [(c["shop_name"], c["name"]) for c in detail["other_shops"]] == [("Chez Paul", "Fatou D.")]
+    assert client.get(f"/api/v1/admin/customers/{first['id']}", headers=owner).status_code == 403

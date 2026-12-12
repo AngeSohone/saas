@@ -27,6 +27,13 @@ def _country(uow: SalesUnitOfWork, shop_id: UUID) -> str | None:
     return shop.country if shop else None
 
 
+def _require_free_email(uow: SalesUnitOfWork, email: str | None, own_id: UUID | None) -> None:
+    """One customer per email in a shop: a second one would split the history of the same person."""
+    mail = (email or "").strip().lower()
+    if mail and (other := uow.customers.by_email(mail)) is not None and other.id != own_id:
+        raise AlreadyExists("another customer has this email", code="EMAIL_TAKEN", customer_id=other.id)
+
+
 def customer_for(
     uow: SalesUnitOfWork,
     shop: ShopProfile,
@@ -99,6 +106,7 @@ class CreateCustomer:
                 raise AlreadyExists(
                     "a customer already has this phone number", code="PHONE_TAKEN", customer_id=existing.id
                 )
+            _require_free_email(uow, email, None)
             customer = Customer.create(
                 shop_id=actor.shop_id,
                 phone=e164,
@@ -135,6 +143,7 @@ class UpdateCustomer:
                 raise NotFound("customer not found")
             if expected_version is not None and customer.version != expected_version:
                 raise VersionConflict("the customer was modified by someone else")
+            _require_free_email(uow, email, customer.id)
             customer.update(name=name, email=email, socials=socials, notes=notes)
             uow.customers.save(customer)
             uow.commit()

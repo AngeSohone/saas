@@ -224,6 +224,8 @@ def _customer(r: CustomerRow) -> Customer:
         name=r.name,
         created_at=r.created_at,
         email=r.email,
+        country=r.country,
+        city=r.city,
         socials=dict(r.socials),
         notes=r.notes,
         orders_count=r.orders_count,
@@ -252,6 +254,14 @@ class SqlCustomers(TrackingRepository):
         row = self._s.exec(stmt.with_for_update() if for_update else stmt).first()
         return self._track(_customer(row)) if row else None
 
+    def same_person(self, phone: str) -> list[Customer]:
+        rows = self._s.exec(select(CustomerRow).where(CustomerRow.phone == phone)).all()
+        return [_customer(r) for r in rows]
+
+    def by_email(self, email: str) -> Customer | None:
+        row = self._s.exec(select(CustomerRow).where(CustomerRow.email == email.lower())).first()
+        return self._track(_customer(row)) if row else None
+
     def add(self, c: Customer) -> None:
         self._write(
             CustomerRow(id=c.id, shop_id=c.shop_id, phone=c.phone, name=c.name, created_at=c.created_at), c
@@ -266,6 +276,7 @@ class SqlCustomers(TrackingRepository):
 
     def _write(self, row: CustomerRow, c: Customer) -> None:
         row.name, row.email, row.socials, row.notes = c.name, c.email, dict(c.socials), c.notes
+        row.country, row.city = c.country, c.city
         row.orders_count = c.orders_count
         row.total_spent_amount = c.total_spent.amount_minor if c.total_spent else None
         row.total_spent_currency = c.total_spent.currency.value if c.total_spent else None

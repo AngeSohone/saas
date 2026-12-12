@@ -182,6 +182,24 @@ def payment_qr(payment_id: UUID, request: Request, t: str = Query(min_length=8, 
     return Response(out.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
 
 
+@router.get(
+    "/public/orders/{token}/qr.svg",
+    summary="The QR code of an order's payment page (a vendor shows it; the customer pays on their phone)",
+    response_class=Response,
+    responses={200: {"content": {"image/svg+xml": {}}}},
+)
+def order_qr(token: str, request: Request) -> Response:
+    view = od.GetPublicOrder(_uow(request), request.app.state.gateway, request.app.state.clock)(token)
+    if not view.order.can_pay(request.app.state.clock.now()):
+        raise NotFound("this order is no longer waiting for payment")
+    web = request.app.state.settings.web_app_url.rstrip("/")
+    out = io.BytesIO()
+    segno.make(f"{web}/o/{view.order.token}", error="m", micro=False).save(
+        out, kind="svg", scale=8, border=2, xmldecl=False, svgclass=None, lineclass=None
+    )
+    return Response(out.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
+
+
 @router.post(
     "/public/webhooks/stripe",
     summary="Stripe's webhook (events on connected accounts): signed, never called by the browser",

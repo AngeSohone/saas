@@ -17,7 +17,7 @@ from gnango_kernel.errors import NotFound
 
 from sales.application.orders import ConfirmPayment
 from sales.application.ports import UowFactory
-from sales.domain.model import PaymentMethod, PaymentStatus
+from sales.domain.model import PayerInfo, PaymentMethod, PaymentStatus
 
 log = logging.getLogger(__name__)
 
@@ -63,7 +63,22 @@ class HandleSpiNotification:
             )
             return "ignored"
         try:
-            self.confirm(shop_id, payment_id, paid=paid, reason="mobile payment failed or expired")
+            payer = note.get("payer") or {}
+            self.confirm(
+                shop_id,
+                payment_id,
+                paid=paid,
+                reason="mobile payment failed or expired",
+                payer=PayerInfo.clean(
+                    name=payer.get("name"),
+                    email=payer.get("email"),
+                    phone=payer.get("phone"),
+                    country=payer.get("country"),
+                    city=payer.get("city"),
+                )
+                if paid
+                else None,
+            )
         except NotFound:
             return "ignored"
         return "confirmed" if paid else "failed"

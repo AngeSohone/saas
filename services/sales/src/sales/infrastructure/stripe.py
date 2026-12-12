@@ -50,6 +50,8 @@ class StripeGateway:
         meta = {"payment_id": str(payment.id), "shop_id": str(payment.shop_id), "order_id": str(order.id)}
         form: dict[str, Any] = {
             "mode": "payment",
+            "phone_number_collection[enabled]": "true",  # who paid: the customer book learns it
+            "billing_address_collection": "auto",
             "success_url": page,
             "cancel_url": page,
             "client_reference_id": str(payment.id),
