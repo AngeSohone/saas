@@ -230,6 +230,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/whatsapp/news/audience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many customers would receive a WhatsApp announcement (those who agreed) */
+        get: operations["news_audience_api_v1_whatsapp_news_audience_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Announce a product on WhatsApp to the customers who agreed (owner; requires Idempotency-Key) */
+        post: operations["send_news_api_v1_whatsapp_news_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers/{customer_id}": {
         parameters: {
             query?: never;
@@ -731,6 +765,35 @@ export interface components {
              */
             amount: number;
             currency: components["schemas"]["Currency"];
+        };
+        /** NewsAudienceOut */
+        NewsAudienceOut: {
+            /**
+             * Audience
+             * @description Customers of the shop who agreed to receive its news on WhatsApp
+             */
+            audience: number;
+        };
+        /** NewsIn */
+        NewsIn: {
+            /**
+             * Product Id
+             * Format: uuid
+             * @description The product to announce
+             */
+            product_id: string;
+        };
+        /** NewsOut */
+        NewsOut: {
+            /** Audience */
+            audience: number;
+            /** Sent */
+            sent: number;
+            /**
+             * Failed
+             * @description Messages WhatsApp refused; the others went out
+             */
+            failed: number;
         };
         /** OrderDetailOut */
         OrderDetailOut: {
@@ -1726,6 +1789,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    news_audience_api_v1_whatsapp_news_audience_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsAudienceOut"];
+                };
+            };
+        };
+    };
+    send_news_api_v1_whatsapp_news_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsOut"];
                 };
             };
             /** @description Validation Error */

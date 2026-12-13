@@ -65,6 +65,7 @@ def build_messenger(settings: SalesSettings) -> Any:
             phone_number_id=settings.whatsapp_phone_number_id,
             access_token=settings.whatsapp_access_token.get_secret_value(),
             template=settings.whatsapp_optin_template,
+            news_template=settings.whatsapp_news_template,
             api_url=settings.whatsapp_api_url,
         )
     return NoMessenger()

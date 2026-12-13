@@ -128,6 +128,10 @@ class MemCustomers(_Scoped):
     def same_person(self, phone: str) -> list[Customer]:
         return [copy.deepcopy(c) for c in self._mine(self._st.customers) if c.phone == phone]
 
+    def with_whatsapp_consent(self, *, limit: int) -> list[Customer]:
+        found = [c for c in self._mine(self._st.customers) if c.whatsapp_consent.value == "granted"]
+        return [copy.deepcopy(c) for c in sorted(found, key=lambda c: c.id, reverse=True)[:limit]]
+
     def by_email(self, email: str) -> Customer | None:
         found = next((c for c in self._mine(self._st.customers) if c.email == email.lower()), None)
         return self._track(copy.deepcopy(found)) if found else None

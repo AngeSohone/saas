@@ -513,3 +513,53 @@ def test_express_delivery_has_its_own_fee_and_is_only_offered_when_the_shop_sets
     assert (
         standard["delivery_fee"] is None and standard["total"]["amount"] == 15000
     )  # free above the threshold
+
+
+def test_news_goes_only_to_customers_who_agreed_and_only_the_owner_sends_it(client, owner, vendor):
+    def customer(phone, name):
+        return client.post("/api/v1/customers", json={"phone": phone, "name": name}, headers=owner).json()[
+            "id"
+        ]
+
+    yes, no_answer, stopped = (
+        customer("77 111 11 11", "Aya"),
+        customer("77 222 22 22", "Bo"),
+        customer("77 333 33 33", "Cy"),
+    )
+    consent = "/api/v1/customers/{}/whatsapp-consent"
+    client.put(consent.format(yes), json={"granted": True}, headers=owner)
+    client.put(consent.format(stopped), json={"granted": True}, headers=owner)
+    client.put(consent.format(stopped), json={"granted": False}, headers=owner)  # then stopped
+    news = {"product_id": str(PRODUCT)}
+
+    audience = client.get("/api/v1/whatsapp/news/audience", headers=owner).json()
+    assert audience == {"audience": 1}  # not the one never asked, not the one who stopped
+    assert client.get("/api/v1/whatsapp/news/audience", headers=vendor).status_code == 403
+    assert (
+        client.post(
+            "/api/v1/whatsapp/news", json=news, headers=vendor | {"Idempotency-Key": "n0"}
+        ).status_code
+        == 403
+    )
+
+    sent = client.post("/api/v1/whatsapp/news", json=news, headers=owner | {"Idempotency-Key": "n1"})
+    assert sent.status_code == 201 and sent.json() == {"audience": 1, "sent": 1, "failed": 0}
+    [message] = [m for m in client.app.state.messenger.sent if m.get("kind") == "news"]
+    assert (
+        message["phone"] == "+221771111111"
+        and message["product"]
+        and f"/p/{SHOP}/{PRODUCT}" in message["link"]
+    )
+    assert no_answer not in str(message)
+
+    # a retry (double click, flaky network) with the same key never sends twice
+    again = client.post("/api/v1/whatsapp/news", json=news, headers=owner | {"Idempotency-Key": "n1"})
+    assert again.json() == sent.json()
+    assert len([m for m in client.app.state.messenger.sent if m.get("kind") == "news"]) == 1
+    unknown = {"product_id": str(new_id())}
+    assert (
+        client.post(
+            "/api/v1/whatsapp/news", json=unknown, headers=owner | {"Idempotency-Key": "n2"}
+        ).status_code
+        == 404
+    )

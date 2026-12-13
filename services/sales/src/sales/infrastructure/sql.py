@@ -272,6 +272,11 @@ class SqlCustomers(TrackingRepository):
         rows = self._s.exec(select(CustomerRow).where(CustomerRow.phone == phone)).all()
         return [_customer(r) for r in rows]
 
+    def with_whatsapp_consent(self, *, limit: int) -> list[Customer]:
+        stmt = select(CustomerRow).where(CustomerRow.whatsapp_consent == "granted")
+        rows = self._s.exec(stmt.order_by(col(CustomerRow.id).desc()).limit(limit)).all()
+        return [_customer(r) for r in rows]
+
     def by_email(self, email: str) -> Customer | None:
         row = self._s.exec(select(CustomerRow).where(CustomerRow.email == email.lower())).first()
         return self._track(_customer(row)) if row else None

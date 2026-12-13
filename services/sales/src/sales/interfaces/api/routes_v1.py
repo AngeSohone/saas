@@ -24,6 +24,7 @@ from gnango_web.versioning import api_router
 
 from sales.application import admin_customers as ac
 from sales.application import customers as cu
+from sales.application import news as nw
 from sales.application import orders as od
 from sales.application import whatsapp_consent as wc
 from sales.domain.model import Channel, OrderStatus, PaymentStatus
@@ -34,6 +35,9 @@ from sales.interfaces.api.schemas import (
     CustomerIn,
     CustomerOut,
     CustomerUpdateIn,
+    NewsAudienceOut,
+    NewsIn,
+    NewsOut,
     OrderDetailOut,
     OrderOut,
     PaymentOut,
@@ -134,6 +138,53 @@ def request_whatsapp_consent(
     return conditional_json(
         request, CustomerOut.of(customer), etag=strong_etag(customer.version), cache_control=NO_STORE
     )
+
+
+@router.get(
+    "/whatsapp/news/audience",
+    response_model=NewsAudienceOut,
+    tags=["customers"],
+    summary="How many customers would receive a WhatsApp announcement (those who agreed)",
+)
+def news_audience(
+    request: Request, actor: Actor = Depends(require(Permission.CAMPAIGNS_PUBLISH))
+) -> Response:
+    count = nw.CountNewsAudience(_uow(request))(actor)
+    return JSONResponse(
+        jsonable_encoder(NewsAudienceOut(audience=count)), headers={"Cache-Control": NO_STORE}
+    )
+
+
+@router.post(
+    "/whatsapp/news",
+    response_model=NewsOut,
+    tags=["customers"],
+    summary="Announce a product on WhatsApp to the customers who agreed (owner; requires Idempotency-Key)",
+)
+def send_news(
+    body: NewsIn, request: Request, actor: Actor = Depends(require(Permission.CAMPAIGNS_PUBLISH))
+) -> Response:
+    settings = request.app.state.settings
+
+    def link(shop_id: UUID, product_id: UUID) -> str:
+        if settings.public_api_url:  # the share page carries the preview card (image, name, price)
+            api = settings.public_api_url.rstrip("/")
+            return f"{api}/api/v1/public/share/{shop_id}/{product_id}?ch=whatsapp"
+        return f"{settings.web_app_url.rstrip('/')}/p/{shop_id}/{product_id}?ch=whatsapp"
+
+    with IdempotencyGuard(
+        request.app.state.cache, "sales.news", actor.shop_id, idempotency_key(request)
+    ) as guard:
+        if (replay := guard.replay()) is not None:
+            return replay  # a second click or a retry never sends twice
+        result = nw.SendProductNews(_uow(request), request.app.state.messenger, link)(actor, body.product_id)
+        return guard.remember(
+            JSONResponse(
+                jsonable_encoder(NewsOut(audience=result.audience, sent=result.sent, failed=result.failed)),
+                status_code=201,
+                headers={"Cache-Control": NO_STORE},
+            )
+        )
 
 
 @router.get("/customers/{customer_id}", response_model=CustomerOut, tags=["customers"])

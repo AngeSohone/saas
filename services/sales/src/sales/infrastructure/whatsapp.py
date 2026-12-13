@@ -37,10 +37,12 @@ class CloudApiMessenger:
         phone_number_id: str,
         access_token: str,
         template: str,
+        news_template: str = "gnango_news",
         api_url: str = "https://graph.facebook.com/v21.0",
         client: Callable[[], httpx.Client] | None = None,
     ) -> None:
         self._number, self._token, self._template = phone_number_id, access_token, template
+        self._news_template = news_template
         self._api = api_url.rstrip("/")
         self._client = client or (lambda: httpx.Client(timeout=TIMEOUT))
 
@@ -67,6 +69,29 @@ class CloudApiMessenger:
                 ],
             },
         }
+        return self._post(body, "the opt-in message")
+
+    def send_news(self, *, phone: str, shop_name: str, product_name: str, link: str, language: str) -> str:
+        """The shop's announcement of a product, to a customer who said yes: shop, product and link."""
+        text = lambda value: {"type": "text", "text": value}  # noqa: E731
+        body = {
+            "messaging_product": "whatsapp",
+            "to": phone.lstrip("+"),
+            "type": "template",
+            "template": {
+                "name": self._news_template,
+                "language": {"code": language},
+                "components": [
+                    {
+                        "type": "body",
+                        "parameters": [text(shop_name[:60]), text(product_name[:120]), text(link)],
+                    }
+                ],
+            },
+        }
+        return self._post(body, "the news message")
+
+    def _post(self, body: dict[str, Any], what: str) -> str:
         try:
             with self._client() as http:
                 response = http.post(
@@ -83,7 +108,7 @@ class CloudApiMessenger:
             isinstance(messages, list) and messages and messages[0].get("id")
         ):
             message = str((data.get("error") or {}).get("message") or f"HTTP {response.status_code}")[:200]
-            log.warning("whatsapp refused the opt-in message: %s", message)
+            log.warning("whatsapp refused %s: %s", what, message)
             raise UpstreamError("WhatsApp refused the message", code="WHATSAPP_ERROR")
         return str(messages[0]["id"])
 
@@ -101,9 +126,19 @@ class SandboxMessenger:
         log.info("sandbox whatsapp opt-in to %s for %s", phone[-4:].rjust(len(phone), "*"), shop_name)
         return f"sandbox-{len(self.sent)}"
 
+    def send_news(self, *, phone: str, shop_name: str, product_name: str, link: str, language: str) -> str:
+        self.sent.append(
+            {"kind": "news", "phone": phone, "shop_name": shop_name, "product": product_name, "link": link}
+        )
+        log.info("sandbox whatsapp news to %s: %s", phone[-4:].rjust(len(phone), "*"), product_name)
+        return f"sandbox-{len(self.sent)}"
+
 
 class NoMessenger:
     def send_optin(self, *, phone: str, shop_name: str, customer_id: UUID, language: str) -> str:
+        raise UpstreamError("WhatsApp messages are not set up yet", code="WHATSAPP_UNAVAILABLE")
+
+    def send_news(self, *, phone: str, shop_name: str, product_name: str, link: str, language: str) -> str:
         raise UpstreamError("WhatsApp messages are not set up yet", code="WHATSAPP_UNAVAILABLE")
 
 

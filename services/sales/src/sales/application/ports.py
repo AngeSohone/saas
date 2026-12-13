@@ -50,6 +50,9 @@ class CustomerRepository(Protocol):
     def add(self, customer: Customer) -> None: ...
     def save(self, customer: Customer) -> None: ...
     def search(self, *, q: str | None, after: UUID | None, limit: int) -> list[Customer]: ...
+    def with_whatsapp_consent(self, *, limit: int) -> list[Customer]:
+        """The shop's customers whose WhatsApp consent is `granted` (newest first)."""
+        ...
 
 
 class OrderRepository(Protocol):
@@ -134,6 +137,14 @@ class ConsentMessenger(Protocol):
     """Sends the opt-in request: a WhatsApp message *template approved by Meta*, with Yes / No buttons."""
 
     def send_optin(self, *, phone: str, shop_name: str, customer_id: UUID, language: str) -> str:
+        """Returns the provider's message id; raises when the message could not be sent."""
+        ...
+
+
+class NewsMessenger(Protocol):
+    """Sends a product announcement: a WhatsApp *template approved by Meta* (shop, product, link)."""
+
+    def send_news(self, *, phone: str, shop_name: str, product_name: str, link: str, language: str) -> str:
         """Returns the provider's message id; raises when the message could not be sent."""
         ...
 

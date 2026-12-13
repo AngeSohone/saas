@@ -790,6 +790,90 @@
         }
       }
     },
+    "/api/v1/whatsapp/news/audience": {
+      "get": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "How many customers would receive a WhatsApp announcement (those who agreed)",
+        "operationId": "news_audience_api_v1_whatsapp_news_audience_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsAudienceOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
+    "/api/v1/whatsapp/news": {
+      "post": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "Announce a product on WhatsApp to the customers who agreed (owner; requires Idempotency-Key)",
+        "operationId": "send_news_api_v1_whatsapp_news_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
     "/api/v1/customers/{customer_id}": {
       "get": {
         "tags": [
@@ -2518,6 +2602,59 @@
           "amount": 15000,
           "currency": "XOF"
         }
+      },
+      "NewsAudienceOut": {
+        "properties": {
+          "audience": {
+            "type": "integer",
+            "title": "Audience",
+            "description": "Customers of the shop who agreed to receive its news on WhatsApp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "audience"
+        ],
+        "title": "NewsAudienceOut"
+      },
+      "NewsIn": {
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Product Id",
+            "description": "The product to announce"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product_id"
+        ],
+        "title": "NewsIn"
+      },
+      "NewsOut": {
+        "properties": {
+          "audience": {
+            "type": "integer",
+            "title": "Audience"
+          },
+          "sent": {
+            "type": "integer",
+            "title": "Sent"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed",
+            "description": "Messages WhatsApp refused; the others went out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "audience",
+          "sent",
+          "failed"
+        ],
+        "title": "NewsOut"
       },
       "OrderDetailOut": {
         "properties": {

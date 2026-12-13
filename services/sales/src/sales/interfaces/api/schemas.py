@@ -53,6 +53,20 @@ class CustomerUpdateIn(BaseModel):
     notes: str | None = Field(None, max_length=2000)
 
 
+class NewsIn(BaseModel):
+    product_id: UUID = Field(description="The product to announce")
+
+
+class NewsAudienceOut(BaseModel):
+    audience: int = Field(description="Customers of the shop who agreed to receive its news on WhatsApp")
+
+
+class NewsOut(BaseModel):
+    audience: int
+    sent: int
+    failed: int = Field(description="Messages WhatsApp refused; the others went out")
+
+
 class WhatsAppConsentIn(BaseModel):
     granted: bool = Field(
         description="true: the customer agreed (told the shop); false: they stopped (STOP) or withdrew"

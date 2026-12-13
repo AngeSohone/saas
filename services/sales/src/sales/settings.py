@@ -33,6 +33,8 @@ class SalesSettings(ServiceSettings):
     whatsapp_app_secret: SecretStr | None = None  # signs the webhook (X-Hub-Signature-256)
     whatsapp_verify_token: SecretStr | None = None  # the handshake when the webhook is registered
     whatsapp_optin_template: str = "gnango_optin"
+    whatsapp_news_template: str = "gnango_news"  # the product announcement, to customers who said yes
+    public_api_url: str | None = None  # the API's public address: links in news carry a preview card
     whatsapp_api_url: str = "https://graph.facebook.com/v21.0"
 
     @model_validator(mode="after")
