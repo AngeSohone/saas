@@ -2676,6 +2676,18 @@
             "title": "Free Delivery From",
             "description": "Order amount from which delivery is free"
           },
+          "express_fee": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Express Fee",
+            "description": "Express delivery fee, minor units; null: not offered"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -2693,6 +2705,7 @@
           "return_window_days",
           "delivery_fee",
           "free_delivery_from",
+          "express_fee",
           "version"
         ],
         "title": "ShopOut"
@@ -2797,6 +2810,26 @@
             "type": "boolean",
             "title": "Clear Free Delivery",
             "description": "true: delivery is never free",
+            "default": false
+          },
+          "express_fee": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Express Fee",
+            "description": "Express delivery fee, minor units; never free"
+          },
+          "clear_express": {
+            "type": "boolean",
+            "title": "Clear Express",
+            "description": "true: express delivery is not offered",
             "default": false
           }
         },

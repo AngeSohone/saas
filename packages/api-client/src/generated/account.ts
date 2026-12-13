@@ -995,6 +995,11 @@ export interface components {
              * @description Order amount from which delivery is free
              */
             free_delivery_from: number | null;
+            /**
+             * Express Fee
+             * @description Express delivery fee, minor units; null: not offered
+             */
+            express_fee: number | null;
             /** Version */
             version: number;
         };
@@ -1025,6 +1030,17 @@ export interface components {
              * @default false
              */
             clear_free_delivery: boolean;
+            /**
+             * Express Fee
+             * @description Express delivery fee, minor units; never free
+             */
+            express_fee?: number | null;
+            /**
+             * Clear Express
+             * @description true: express delivery is not offered
+             * @default false
+             */
+            clear_express: boolean;
         };
         /**
          * StartPaymentIn

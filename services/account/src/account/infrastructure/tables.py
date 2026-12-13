@@ -27,6 +27,7 @@ class ShopRow(Timestamped, Table, table=True):
     return_window_days: int = 7
     delivery_fee: int = 0
     free_delivery_from: int | None = None
+    express_fee: int | None = None
     version: int = 1
 
 

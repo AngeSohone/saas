@@ -32,6 +32,7 @@ class ShopUpdated(DomainEvent):
     return_window_days: int
     delivery_fee: int = 0  # additive fields (still v1), minor units of the shop currency
     free_delivery_from: int | None = None
+    express_fee: int | None = None  # None: express delivery not offered
     country: str | None = None  # additive fields (still v1): consumers that start late learn them here
     market: Market | None = None
 

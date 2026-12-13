@@ -43,6 +43,7 @@ def _to_shop(row: ShopRow, members: list[MemberRow]) -> Shop:
         return_window_days=row.return_window_days,
         delivery_fee=row.delivery_fee,
         free_delivery_from=row.free_delivery_from,
+        express_fee=row.express_fee,
         members=[Member(m.user_id, m.email, Role(m.role), m.active) for m in members],
         version=row.version,
     )
@@ -87,6 +88,7 @@ class SqlShopRepository(TrackingRepository):
                 return_window_days=shop.return_window_days,
                 delivery_fee=shop.delivery_fee,
                 free_delivery_from=shop.free_delivery_from,
+                express_fee=shop.express_fee,
                 version=shop.version,
             )
         )
@@ -101,6 +103,7 @@ class SqlShopRepository(TrackingRepository):
         row.name, row.currency, row.tax_rate = shop.name, shop.currency.value, shop.tax_rate
         row.languages, row.return_window_days = list(shop.languages), shop.return_window_days
         row.delivery_fee, row.free_delivery_from = shop.delivery_fee, shop.free_delivery_from
+        row.express_fee = shop.express_fee
         row.version = shop.version = shop.version + 1
         self._s.add(row)
         self._write_members(shop)

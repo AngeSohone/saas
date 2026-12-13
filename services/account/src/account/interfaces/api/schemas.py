@@ -40,6 +40,10 @@ class ShopPatchIn(BaseModel):
         default=None, gt=0, le=100_000_000, description="Order amount from which delivery is free"
     )
     clear_free_delivery: bool = Field(default=False, description="true: delivery is never free")
+    express_fee: int | None = Field(
+        default=None, gt=0, le=100_000_000, description="Express delivery fee, minor units; never free"
+    )
+    clear_express: bool = Field(default=False, description="true: express delivery is not offered")
 
 
 class MemberOut(BaseModel):
@@ -60,6 +64,7 @@ class ShopOut(BaseModel):
     return_window_days: int
     delivery_fee: int = Field(description="Minor units of the shop currency")
     free_delivery_from: int | None = Field(description="Order amount from which delivery is free")
+    express_fee: int | None = Field(description="Express delivery fee, minor units; null: not offered")
     version: int
 
     @classmethod
@@ -75,6 +80,7 @@ class ShopOut(BaseModel):
             return_window_days=shop.return_window_days,
             delivery_fee=shop.delivery_fee,
             free_delivery_from=shop.free_delivery_from,
+            express_fee=shop.express_fee,
             version=shop.version,
         )
 

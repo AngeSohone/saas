@@ -79,6 +79,8 @@ class UpdateShop:
         delivery_fee: int | None = None,
         free_delivery_from: int | None = None,
         clear_free_delivery: bool = False,
+        express_fee: int | None = None,
+        clear_express: bool = False,
     ) -> Shop:
         actor.require(Permission.SHOP_SETTINGS_WRITE)
         with self.uow(actor.shop_id) as uow:
@@ -95,6 +97,8 @@ class UpdateShop:
                 delivery_fee=delivery_fee,
                 free_delivery_from=free_delivery_from,
                 clear_free_delivery=clear_free_delivery,
+                express_fee=express_fee,
+                clear_express=clear_express,
             )
             uow.shops.save(shop)
             uow.commit()

@@ -85,6 +85,7 @@ class Shop(AggregateRoot):
     # which delivery is free (None: never free)
     delivery_fee: int = 0
     free_delivery_from: int | None = None
+    express_fee: int | None = None  # None: express delivery is not offered
     members: list[Member] = field(default_factory=list)
     version: int = 1
 
@@ -185,6 +186,8 @@ class Shop(AggregateRoot):
         delivery_fee: int | None = None,
         free_delivery_from: int | None = None,
         clear_free_delivery: bool = False,
+        express_fee: int | None = None,
+        clear_express: bool = False,
     ) -> None:
         if name is not None:
             self.name = _clean_name(name)
@@ -215,6 +218,12 @@ class Shop(AggregateRoot):
             if not 0 < free_delivery_from <= MAX_DELIVERY_AMOUNT:
                 raise DomainError("free delivery threshold out of range", code="INVALID_DELIVERY_FEE")
             self.free_delivery_from = free_delivery_from
+        if clear_express:
+            self.express_fee = None
+        elif express_fee is not None:
+            if not 0 < express_fee <= MAX_DELIVERY_AMOUNT:
+                raise DomainError("express delivery fee out of range", code="INVALID_DELIVERY_FEE")
+            self.express_fee = express_fee
         self.record(
             ShopUpdated(
                 shop_id=self.id,
@@ -227,6 +236,7 @@ class Shop(AggregateRoot):
                 return_window_days=self.return_window_days,
                 delivery_fee=self.delivery_fee,
                 free_delivery_from=self.free_delivery_from,
+                express_fee=self.express_fee,
                 country=self.country,
                 market=self.market,
             )
