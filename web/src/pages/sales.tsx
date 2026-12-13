@@ -430,6 +430,9 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
               </p>
             </Card>
           )}
+          {o.courier_token && (
+            <CourierLinkCard token={o.courier_token} number={o.number} />
+          )}
           <Card>
             <CardTitle>{t("payments.title")}</CardTitle>
             {o.payments.length === 0 ? (
@@ -530,6 +533,12 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
               <dt>{t("common.total")}</dt>
               <dd className="tabular-nums">{formatMoney(o.total, locale())}</dd>
             </div>
+            {o.tax && (
+              <div className="flex justify-between text-sm text-muted">
+                <dt>{t("common.vatIncluded")}</dt>
+                <dd className="tabular-nums">{formatMoney(o.tax, locale())}</dd>
+              </div>
+            )}
           </dl>
         </Card>
       </div>
@@ -618,5 +627,45 @@ export function PaymentsPage() {
         {...serverPagination(pager, payments.data, payments.isPlaceholderData)}
       />
     </>
+  );
+}
+
+/** Payment on delivery: the link to give the courier (customer contact, address, amount, SPI QR code). */
+function CourierLinkCard({ token, number }: { token: string; number: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const shopName = useShop().current?.name ?? "";
+  const link = `${window.location.origin}/d/${token}`;
+  const text = t("newSale.courierText", { shop: shopName, number, url: link });
+  return (
+    <Card>
+      <CardTitle>{t("courier.cardTitle")}</CardTitle>
+      <p className="mb-3 text-sm text-muted">{t("courier.cardHint")}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() =>
+            void navigator.clipboard
+              .writeText(link)
+              .then(() => toast(t("newSale.linkCopied")))
+          }
+        >
+          {t("newSale.copyLink")}
+        </Button>
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(text)}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <Button size="sm">{t("newSale.sendCourierWhatsApp")}</Button>
+        </a>
+        <a href={link} target="_blank" rel="noreferrer">
+          <Button size="sm" variant="ghost">
+            {t("newSale.openLink")}
+          </Button>
+        </a>
+      </div>
+    </Card>
   );
 }

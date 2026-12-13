@@ -19,6 +19,7 @@ import {
   useVariantStock,
 } from "@/lib/queries";
 import { formatDate, variantLabel } from "@/lib/utils";
+import { ProductPayLink } from "@/components/product-pay-link";
 import { useShop } from "@/shop";
 
 export function ProductDetailPage({ productId }: { productId: string }) {
@@ -87,6 +88,9 @@ export function ProductDetailPage({ productId }: { productId: string }) {
       {p.description && <p className="mb-6 max-w-3xl whitespace-pre-line text-muted">{p.description}</p>}
       <div className="flex flex-col gap-6">
         <ProductPhotos product={p} />
+        {p.active && (
+          <ProductPayLink productId={p.id} name={p.name} variants={p.variants.filter((v) => v.active)} />
+        )}
         <ProductSocialCard product={p} />
         {p.variants.map((v) => (
           <VariantCard key={v.id} product={p} variant={v} providerNames={providerNames} />

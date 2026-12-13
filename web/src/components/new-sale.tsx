@@ -33,6 +33,7 @@ import {
   Select,
 } from "@/components/ui";
 import { locale } from "@/i18n";
+import { useShopProfile } from "@/lib/queries";
 import { useDebounced } from "@/lib/use-debounced";
 import {
   useCustomers,
@@ -54,7 +55,9 @@ const SOCIAL: SalesChannel[] = ["facebook", "instagram", "tiktok", "whatsapp"];
 const METHODS: SalePaymentMethod[] = ["cash", "mobile_money"];
 /** Not a received-by-the-shop method: the customer pays online from a link or QR code. */
 const ONLINE = "online";
-type Method = SalePaymentMethod | typeof ONLINE;
+/** Côte d'Ivoire: the customer pays the courier by SPI on delivery (a courier link is made). */
+const ON_DELIVERY = "delivery";
+type Method = SalePaymentMethod | typeof ONLINE | typeof ON_DELIVERY;
 
 interface Line {
   variantId: string;
@@ -76,7 +79,12 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
   const currency = shop?.currency ?? "XOF";
   const record = useRecordSale();
   const checkout = useStartCheckout();
-  const [pay, setPay] = useState<{ id: string; token: string } | null>(null);
+  const profile = useShopProfile();
+  const [pay, setPay] = useState<{
+    id: string;
+    token: string;
+    courier: string | null;
+  } | null>(null);
   const [key, setKey] = useState(newUuid);
   const [lines, setLines] = useState<Line[]>([]);
   const [phone, setPhone] = useState("");
@@ -130,7 +138,8 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
     phone.trim().length >= 6 &&
     (name.trim() || match) &&
     (!needsHandle || handle.trim()) &&
-    (!address.trim() || city.trim());
+    (!address.trim() || city.trim()) &&
+    (method !== ON_DELIVERY || (address.trim().length >= 3 && city.trim()));
 
   const submit = () => {
     const common = {
@@ -146,16 +155,22 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
       social_handle: handle.trim() || knownHandle,
       note: note.trim() || null,
     };
-    if (method === ONLINE)
+    if (method === ONLINE || method === ON_DELIVERY)
       checkout.mutate(
         {
           ...common,
           delivery: address.trim()
             ? { line: address.trim(), city: city.trim() }
             : null,
+          pay_on_delivery: method === ON_DELIVERY,
         },
         {
-          onSuccess: (o) => setPay({ id: o.id, token: o.token }),
+          onSuccess: (o) =>
+            setPay({
+              id: o.id,
+              token: o.token,
+              courier: o.courier_token ?? null,
+            }),
         },
       );
     else record.mutate({ ...common, method }, { onSuccess: setDone });
@@ -182,6 +197,7 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
       <PayByLink
         orderId={pay.id}
         token={pay.token}
+        courier={pay.courier}
         phone={phone}
         onClose={onClose}
         again={again}
@@ -257,9 +273,14 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
             disabled={!valid}
             onClick={submit}
           >
-            {t(method === ONLINE ? "newSale.submitOnline" : "newSale.submit", {
-              total: formatMoney({ amount: total, currency }, locale()),
-            })}
+            {t(
+              method === ONLINE || method === ON_DELIVERY
+                ? "newSale.submitOnline"
+                : "newSale.submit",
+              {
+                total: formatMoney({ amount: total, currency }, locale()),
+              },
+            )}
           </Button>
         </>
       }
@@ -370,6 +391,9 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
                   </option>
                 ))}
                 <option value={ONLINE}>{t("newSale.online")}</option>
+                {profile.data?.country === "CI" && (
+                  <option value={ON_DELIVERY}>{t("newSale.onDelivery")}</option>
+                )}
               </Select>
             )}
           </Field>
@@ -399,11 +423,15 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
               )}
             </Field>
           )}
-          {method === ONLINE && (
+          {(method === ONLINE || method === ON_DELIVERY) && (
             <>
               <Field
-                label={t("delivery.optional")}
-                optional
+                label={t(
+                  method === ON_DELIVERY
+                    ? "delivery.address"
+                    : "delivery.optional",
+                )}
+                optional={method !== ON_DELIVERY}
                 className="sm:col-span-2"
               >
                 {(p) => (
@@ -415,7 +443,7 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
                   />
                 )}
               </Field>
-              {address.trim() && (
+              {(address.trim() || method === ON_DELIVERY) && (
                 <Field label={t("delivery.city")} className="sm:col-span-2">
                   {(p) => (
                     <Input
@@ -459,12 +487,14 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
 function PayByLink({
   orderId,
   token,
+  courier,
   phone,
   onClose,
   again,
 }: {
   orderId: string;
   token: string;
+  courier: string | null;
   phone: string;
   onClose: () => void;
   again: () => void;
@@ -475,10 +505,11 @@ function PayByLink({
   const order = useOrder(orderId);
   const o = order.data;
   const api = (config.apiBaseUrl || window.location.origin).replace(/\/$/, "");
-  const link = `${window.location.origin}/o/${token}`;
+  const link = `${window.location.origin}/${courier ? `d/${courier}` : `o/${token}`}`;
   const status = o?.status ?? "placed";
   const waiting = status === "placed" || status === "awaiting_payment";
-  const text = t("newSale.linkText", {
+  const text = t(courier ? "newSale.courierText" : "newSale.linkText", {
+    number: o?.number ?? "",
     shop: shop?.name ?? "",
     total: o ? formatMoney(o.total, locale()) : "",
     url: link,
@@ -500,16 +531,20 @@ function PayByLink({
       {waiting ? (
         <div className="flex flex-col items-center gap-3 text-center">
           <p className="text-sm">
-            {t("newSale.payWaiting", {
+            {t(courier ? "newSale.courierWaiting" : "newSale.payWaiting", {
               total: o ? formatMoney(o.total, locale()) : "",
             })}
           </p>
-          <img
-            src={`${api}/api/v1/public/orders/${token}/qr.svg`}
-            alt={t("newSale.qrAlt")}
-            className="size-52 rounded-lg border border-line bg-white p-2"
-          />
-          <p className="text-xs text-muted">{t("newSale.payMethods")}</p>
+          {!courier && (
+            <img
+              src={`${api}/api/v1/public/orders/${token}/qr.svg`}
+              alt={t("newSale.qrAlt")}
+              className="size-52 rounded-lg border border-line bg-white p-2"
+            />
+          )}
+          <p className="text-xs text-muted">
+            {t(courier ? "newSale.courierHint" : "newSale.payMethods")}
+          </p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button
               size="sm"
@@ -524,13 +559,17 @@ function PayByLink({
               {t("newSale.copyLink")}
             </Button>
             <a
-              href={`https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(text)}`}
+              href={`https://wa.me/${courier ? "" : waNumber(phone)}?text=${encodeURIComponent(text)}`}
               target="_blank"
               rel="noreferrer"
             >
               <Button size="sm" variant="secondary">
                 <MessageCircle className="size-4" aria-hidden />
-                {t("newSale.sendLinkWhatsApp")}
+                {t(
+                  courier
+                    ? "newSale.sendCourierWhatsApp"
+                    : "newSale.sendLinkWhatsApp",
+                )}
               </Button>
             </a>
             <a href={link} target="_blank" rel="noreferrer">

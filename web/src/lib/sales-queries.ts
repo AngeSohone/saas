@@ -289,11 +289,16 @@ export function useStartCheckout() {
     }: Omit<ShopSaleInput, "method" | "delivery_option"> & {
       delivery?: { line: string; city: string } | null;
       delivery_option?: "standard" | "express";
+      pay_on_delivery?: boolean;
     }) =>
       unwrap(
         api.sales.POST("/api/v1/sales/checkout", {
           headers: { "Idempotency-Key": key },
-          body: { delivery_option: "standard", ...body },
+          body: {
+            delivery_option: "standard",
+            pay_on_delivery: false,
+            ...body,
+          },
         }),
       ),
     onSettled: () => invalidate("orders", "stock"),
@@ -314,6 +319,20 @@ export function useStorefront(shopId: string, productId: string) {
   });
 }
 
+export function useCatalog(shopId: string) {
+  return useQuery({
+    queryKey: ["public", "catalog", shopId],
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/public/shops/{shop_id}/catalog", {
+          params: { path: { shop_id: shopId } },
+        }),
+      ),
+    enabled: Boolean(shopId),
+    retry: false,
+  });
+}
+
 export function usePlaceOrder(shopId: string) {
   return useMutation({
     mutationFn: ({
@@ -330,6 +349,7 @@ export function usePlaceOrder(shopId: string) {
       campaign_id?: string | null;
       whatsapp_consent: boolean;
       delivery_option: "standard" | "express";
+      pay_on_delivery: boolean;
       delivery: {
         line: string;
         city: string;
@@ -434,5 +454,25 @@ export function useSendNews() {
           body: { product_id: productId },
         }),
       ),
+  });
+}
+
+// --- the courier's page (payment on delivery) -----------------------------------------------------------
+/** Follows the order while the customer has not paid: the courier sees the payment arrive. */
+export function useCourierDelivery(token: string) {
+  return useQuery({
+    queryKey: ["public", "courier", token],
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/public/deliveries/{token}", {
+          params: { path: { token } },
+        }),
+      ),
+    retry: false,
+    refetchInterval: (q) =>
+      q.state.data?.status === "placed" ||
+      q.state.data?.status === "awaiting_payment"
+        ? 3000
+        : false,
   });
 }

@@ -99,6 +99,7 @@ function ProductOrder({
   const [landmark, setLandmark] = useState("");
   const [news, setNews] = useState(false); // opt-in to the shop's news on WhatsApp: never pre-ticked
   const [option, setOption] = useState<"standard" | "express">("standard");
+  const [payMode, setPayMode] = useState<"online" | "delivery">("online");
   const variant = page.variants.find((v) => v.variant_id === variantId);
   const total = variant?.price
     ? { ...variant.price, amount: variant.price.amount * quantity }
@@ -143,6 +144,7 @@ function ProductOrder({
         social_handle: handle.trim() || null,
         whatsapp_consent: news,
         delivery_option: chosen,
+        pay_on_delivery: page.pay_on_delivery && payMode === "delivery",
         delivery: {
           line: address.trim(),
           city: city.trim(),
@@ -333,6 +335,33 @@ function ProductOrder({
                   </label>
                 );
               })}
+            </fieldset>
+          )}
+          {page.pay_on_delivery && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-sm font-medium">
+                {t("delivery.payMode")}
+              </legend>
+              {(["online", "delivery"] as const).map((m) => (
+                <label
+                  key={m}
+                  className="flex cursor-pointer items-start gap-2 rounded-md border border-line px-3 py-2 text-sm has-[:checked]:border-accent"
+                >
+                  <input
+                    type="radio"
+                    name="pay-mode"
+                    className="mt-0.5 size-4"
+                    checked={payMode === m}
+                    onChange={() => setPayMode(m)}
+                  />
+                  <span>
+                    {t(`delivery.pay.${m}`)}
+                    <span className="block text-xs text-muted">
+                      {t(`delivery.pay.${m}Hint`)}
+                    </span>
+                  </span>
+                </label>
+              ))}
             </fieldset>
           )}
           <Field label={t("storefront.channel")}>

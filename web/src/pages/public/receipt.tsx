@@ -124,6 +124,15 @@ function ReceiptView({ token, receipt }: { token: string; receipt: Receipt }) {
             {formatMoney(sale.total, locale())}
           </span>
         </div>
+        {sale.tax && (
+          <div className="mt-1 flex justify-between text-sm text-muted">
+            <span>{t("common.vatIncluded")}</span>
+            <span className="tabular-nums">
+              {formatMoney(sale.tax, locale())}
+            </span>
+          </div>
+        )}
+
         <p className="mt-4 text-xs text-muted">{t("receipt.keep")}</p>
       </Card>
       <div className="flex flex-wrap gap-2 print:hidden">

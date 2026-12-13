@@ -84,6 +84,11 @@ function OrderStatus({ order }: { order: PublicOrder }) {
       {order.status === "placed" && (
         <State icon={<Spinner />} title={t("orderPage.placed")} />
       )}
+      {order.status === "awaiting_payment" && order.pay_on_delivery && (
+        <p className="mb-3 rounded-md bg-brand-soft px-3 py-2 text-sm text-brand-dark">
+          {t("orderPage.payOnDelivery")}
+        </p>
+      )}
       {order.status === "awaiting_payment" && <Pay order={order} />}
       {order.status === "paid" && (
         <State
@@ -171,6 +176,15 @@ function Summary({ order }: { order: PublicOrder }) {
           {formatMoney(order.total, locale())}
         </span>
       </div>
+      {order.tax && (
+        <div className="mt-1 flex justify-between text-sm text-muted">
+          <span>{t("common.vatIncluded")}</span>
+          <span className="tabular-nums">
+            {formatMoney(order.tax, locale())}
+          </span>
+        </div>
+      )}
+
       {order.delivery && (
         <p className="mt-3 border-t border-line pt-3 text-sm text-muted">
           <span className="font-medium text-ink">{t("delivery.title")}</span>

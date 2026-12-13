@@ -33,6 +33,7 @@ const en: Messages = {
   },
   common: {
     subtotal: "Subtotal",
+    vatIncluded: "incl. VAT",
     save: "Save",
     cancel: "Cancel",
     create: "Create",
@@ -210,6 +211,14 @@ const en: Messages = {
     toast: "New paid sale: {{customer}} · {{total}}",
   },
   newSale: {
+    onDelivery: "Pay on delivery (courier link)",
+    courierWaiting:
+      "The courier settles {{total}} with the customer on delivery. Give them this link.",
+    courierHint:
+      "The courier's link shows the customer's contact, the address, the amount and the SPI QR code. Stock is held for 24 hours.",
+    courierText:
+      "Delivery {{number}} ({{shop}}): customer contact, address and SPI payment on hand-over. {{url}}",
+    sendCourierWhatsApp: "Send the link to the courier",
     title: "New sale",
     online: "Online payment (link or QR code)",
     submitOnline: "Generate payment ({{total}})",
@@ -251,6 +260,14 @@ const en: Messages = {
     notFound: "This link doesn't exist or is no longer valid.",
   },
   delivery: {
+    payMode: "Payment",
+    pay: {
+      online: "Pay now",
+      onlineHint: "By SPI, right away.",
+      delivery: "Pay on delivery",
+      deliveryHint:
+        "The courier shows you an SPI QR code: you pay when it arrives.",
+    },
     title: "Delivery",
     fee: "Delivery",
     mode: "Delivery mode",
@@ -263,6 +280,54 @@ const en: Messages = {
     city: "City",
     landmark: "Landmark",
     optional: "Delivery address (if the customer is delivered)",
+  },
+  courier: {
+    title: "Delivery {{number}}",
+    toCollect: "To collect",
+    total: "Order total",
+    feeIncluded: "incl. {{fee}} delivery fee",
+    customer: "Customer",
+    call: "Call",
+    address: "Delivery address",
+    map: "Open in Maps",
+    items: "Items",
+    scanTitle: "Have the customer scan this code",
+    scanHint:
+      "The customer pays by SPI with their bank app or mobile money. This page updates as soon as the payment is confirmed.",
+    qrAlt: "SPI payment QR code",
+    alertsEnable: "Turn on payment alerts",
+    alertsOn: "Alerts on: sound, vibration and notification",
+    paidTitle: "Payment received",
+    paidBody: "The payment is confirmed. Hand the order to the customer.",
+    paidNotification: "Order {{number}}: {{total}} paid.",
+    closedTitle: "Order cancelled or expired",
+    closedBody:
+      "Do not deliver this order or take any payment: contact the shop.",
+    cardTitle: "Courier link",
+    cardHint:
+      "Give this link to the courier: customer contact, address, amount with delivery fee included and the SPI payment QR code. They see the payment arrive.",
+  },
+  catalogPage: {
+    subtitle: "Pick an item to order it.",
+    empty: "This shop has nothing for sale yet.",
+    from: "from",
+    order: "Order",
+    soldOut: "Sold out",
+  },
+  catalogShare: {
+    open: "Share the catalogue",
+    title: "Shop catalogue",
+    hint: "One link for the whole shop: customers see your items and order from each page.",
+    empty: "Nothing is on sale: add items before sharing.",
+    count_one: "{{count}} item on sale.",
+    count_other: "{{count}} items on sale.",
+    copy: "Copy link",
+    copied: "Catalogue link copied",
+    whatsapp: "WhatsApp",
+    facebook: "Facebook",
+    instagram: "Instagram and TikTok: copy the link and paste it in your bio, a story or a post.",
+    qr: "Catalogue QR code",
+    cta: "See our items and order here:",
   },
   storefront: {
     news: "I agree that {{shop}} may contact me on WhatsApp, at this number, to send me its news and offers. This is optional: I can reply STOP at any time.",
@@ -290,6 +355,8 @@ const en: Messages = {
     privacy: "Your details are only used by this shop for your order.",
   },
   orderPage: {
+    payOnDelivery:
+      "Pay on delivery: you will pay the courier by SPI when it arrives. You can also pay right now.",
     title: "Order {{number}}",
     canClose: "Payment received: you can close this page.",
     closePage: "Close the page",
@@ -731,6 +798,19 @@ const en: Messages = {
     },
   },
   products: {
+    pay: {
+      title: "Payment link",
+      hint: "Share this link: the customer chooses the quantity, then pays by SPI or card.",
+      methods: "Payment methods offered:",
+      unavailable:
+        "This product's payment page is not available yet: check that it has a price.",
+      variant: "Option",
+      anyVariant: "The customer chooses the option",
+      copy: "Copy the link",
+      copied: "Link copied",
+      whatsapp: "Send on WhatsApp",
+      qr: "QR code of the payment page",
+    },
     title: "Products",
     new: "New product",
     searchPlaceholder: "Name, brand, reference, barcode or QR code",

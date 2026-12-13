@@ -31,6 +31,7 @@ const fr = {
   },
   common: {
     subtotal: "Sous-total",
+    vatIncluded: "dont TVA",
     save: "Enregistrer",
     cancel: "Annuler",
     create: "Créer",
@@ -206,6 +207,14 @@ const fr = {
     toast: "Nouvelle vente payée : {{customer}} · {{total}}",
   },
   newSale: {
+    onDelivery: "Paiement à la livraison (lien livreur)",
+    courierWaiting:
+      "Le livreur règle {{total}} avec le client à la livraison. Donnez-lui ce lien.",
+    courierHint:
+      "Le lien du livreur montre le contact du client, l'adresse, le montant et le QR code SPI. Le stock est réservé 24 h.",
+    courierText:
+      "Livraison {{number}} ({{shop}}) : contact du client, adresse et paiement SPI à la remise. {{url}}",
+    sendCourierWhatsApp: "Envoyer le lien au livreur",
     title: "Nouvelle vente",
     online: "Paiement en ligne (lien ou QR code)",
     submitOnline: "Générer le paiement ({{total}})",
@@ -251,6 +260,14 @@ const fr = {
     notFound: "Ce lien n'existe pas ou n'est plus valable.",
   },
   delivery: {
+    payMode: "Paiement",
+    pay: {
+      online: "Payer maintenant",
+      onlineHint: "Par SPI, tout de suite.",
+      delivery: "Payer à la livraison",
+      deliveryHint:
+        "Le livreur vous présente un QR code SPI : vous payez à la réception.",
+    },
     title: "Livraison",
     fee: "Livraison",
     mode: "Mode de livraison",
@@ -263,6 +280,54 @@ const fr = {
     city: "Ville",
     landmark: "Repère",
     optional: "Adresse de livraison (si le client est livré)",
+  },
+  courier: {
+    title: "Livraison {{number}}",
+    toCollect: "À encaisser",
+    total: "Total de la commande",
+    feeIncluded: "dont {{fee}} de frais de livraison",
+    customer: "Client",
+    call: "Appeler",
+    address: "Adresse de livraison",
+    map: "Ouvrir dans Maps",
+    items: "Articles",
+    scanTitle: "Faites scanner ce code au client",
+    scanHint:
+      "Le client paie par SPI avec son application bancaire ou son mobile money. Cette page se met à jour dès que le paiement est confirmé.",
+    qrAlt: "QR code de paiement SPI",
+    alertsEnable: "Activer les alertes de paiement",
+    alertsOn: "Alertes activées : son, vibration et notification",
+    paidTitle: "Paiement reçu",
+    paidBody: "Le paiement est confirmé. Remettez la commande au client.",
+    paidNotification: "Commande {{number}} : {{total}} payé.",
+    closedTitle: "Commande annulée ou expirée",
+    closedBody:
+      "Ne livrez pas cette commande et ne prenez aucun paiement : contactez la boutique.",
+    cardTitle: "Lien livreur",
+    cardHint:
+      "Donnez ce lien au livreur : contact du client, adresse, montant frais de livraison inclus et QR code de paiement SPI. Il voit le paiement arriver.",
+  },
+  catalogPage: {
+    subtitle: "Choisissez un article pour le commander.",
+    empty: "Cette boutique n'a pas encore d'article à vendre.",
+    from: "dès",
+    order: "Commander",
+    soldOut: "Épuisé",
+  },
+  catalogShare: {
+    open: "Partager le catalogue",
+    title: "Catalogue de la boutique",
+    hint: "Un seul lien pour toute la boutique : vos clients voient vos articles et commandent depuis chaque fiche.",
+    empty: "Aucun article n'est en vente : ajoutez-en avant de partager.",
+    count_one: "{{count}} article en vente.",
+    count_other: "{{count}} articles en vente.",
+    copy: "Copier le lien",
+    copied: "Lien du catalogue copié",
+    whatsapp: "WhatsApp",
+    facebook: "Facebook",
+    instagram: "Instagram et TikTok : copiez le lien et collez-le dans votre bio, une story ou une publication.",
+    qr: "QR code du catalogue",
+    cta: "Découvrez nos articles et commandez ici :",
   },
   storefront: {
     news: "J'accepte que {{shop}} me contacte sur WhatsApp, à ce numéro, pour m'envoyer ses nouveautés et ses offres. C'est facultatif : je peux répondre STOP à tout moment.",
@@ -292,6 +357,8 @@ const fr = {
       "Vos coordonnées servent uniquement à cette boutique pour votre commande.",
   },
   orderPage: {
+    payOnDelivery:
+      "Paiement à la livraison : vous réglerez au livreur par SPI à la réception. Vous pouvez aussi payer dès maintenant.",
     title: "Commande {{number}}",
     placed: "Nous réservons votre article…",
     canClose: "Paiement reçu : vous pouvez fermer cette page.",
@@ -743,6 +810,19 @@ const fr = {
     },
   },
   products: {
+    pay: {
+      title: "Lien de paiement",
+      hint: "Partagez ce lien : le client choisit la quantité, puis paie par SPI ou par carte.",
+      methods: "Moyens de paiement proposés :",
+      unavailable:
+        "La page de paiement de ce produit n'est pas encore disponible : vérifiez qu'il a un prix.",
+      variant: "Modèle",
+      anyVariant: "Le client choisit le modèle",
+      copy: "Copier le lien",
+      copied: "Lien copié",
+      whatsapp: "Envoyer sur WhatsApp",
+      qr: "QR code de la page de paiement",
+    },
     title: "Produits",
     new: "Nouveau produit",
     searchPlaceholder: "Nom, marque, référence, code-barres ou QR code",

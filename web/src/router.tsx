@@ -31,6 +31,8 @@ import {
 } from "@/pages/connect-callback";
 import { CustomerDetailPage, CustomersPage } from "@/pages/customers";
 import { PublicLayout } from "@/pages/public/layout";
+import { CatalogPage } from "@/pages/public/catalog";
+import { CourierPage } from "@/pages/public/courier";
 import { OrderStatusPage, SalesSandboxPage } from "@/pages/public/order";
 import { ReceiptPage } from "@/pages/public/receipt";
 import {
@@ -57,7 +59,7 @@ import { BillingPage, SandboxCheckoutPage } from "@/pages/billing";
 import { useShop } from "@/shop";
 
 /** Customer-facing pages (payment link, order, receipt): no sign-in, no shop chrome. */
-const PUBLIC_PREFIXES = ["/p/", "/o/", "/r/", "/pay/sandbox/"];
+const PUBLIC_PREFIXES = ["/p/", "/c/", "/o/", "/r/", "/d/", "/pay/sandbox/"];
 
 /** Public pages first; signed out → login; signed in without a shop → onboarding (unless accepting an invitation); else the app. */
 function Gate() {
@@ -206,6 +208,16 @@ const storefrontRoute = createRoute({
     );
   },
 });
+const catalogRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/c/$shopId",
+  validateSearch: (search: Record<string, unknown>) => ({ ch: str(search.ch) }),
+  component: function Catalog() {
+    const { shopId } = catalogRoute.useParams();
+    const { ch } = catalogRoute.useSearch();
+    return <CatalogPage shopId={shopId} channel={ch} />;
+  },
+});
 const publicOrderRoute = createRoute({
   getParentRoute: () => root,
   path: "/o/$token",
@@ -224,6 +236,14 @@ const salesSandboxRoute = createRoute({
     const { paymentId } = salesSandboxRoute.useParams();
     const { t } = salesSandboxRoute.useSearch();
     return <SalesSandboxPage paymentId={paymentId} token={t} />;
+  },
+});
+const courierRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/d/$token",
+  component: function Courier() {
+    const { token } = courierRoute.useParams();
+    return <CourierPage token={token} />;
   },
 });
 const receiptRoute = createRoute({
@@ -267,6 +287,8 @@ const routeTree = root.addChildren([
   storefrontRoute,
   publicOrderRoute,
   salesSandboxRoute,
+  courierRoute,
+  catalogRoute,
   receiptRoute,
   route("/", DashboardPage),
   route("/getting-started", GettingStartedPage),

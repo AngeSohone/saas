@@ -8,6 +8,7 @@ import { PAGE_SIZE, Pagination, serverPagination, useCursorPager, usePaged } fro
 import { Badge, Button, EmptyState, ErrorBanner, Input, PageHeader, Select, Spinner, Table, Td, Th } from "@/components/ui";
 import { locale } from "@/i18n";
 import { useCategories, useProducts, useProviderNames, useProviders } from "@/lib/queries";
+import { CatalogShare } from "@/components/catalog-share";
 import { useDebounced } from "@/lib/use-debounced";
 import { useShop } from "@/shop";
 
@@ -46,7 +47,9 @@ export function ProductsPage() {
       <PageHeader
         title={t("products.title")}
         actions={
-          shop.can("catalog.write") && (
+          <>
+            <CatalogShare />
+            {shop.can("catalog.write") && (
             <>
               <Link to="/products/import">
                 <Button variant="secondary">
@@ -61,7 +64,8 @@ export function ProductsPage() {
                 </Button>
               </Link>
             </>
-          )
+            )}
+          </>
         }
       />
       <div className="mb-4 grid gap-3 md:grid-cols-[1fr_12rem_12rem_auto]">
