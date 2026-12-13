@@ -32,6 +32,8 @@ from sales.application.whatsapp_consent import HandleWhatsAppReplies
 from sales.infrastructure import spi, whatsapp
 from sales.infrastructure.stripe import verify_signature
 from sales.interfaces.api.schemas import (
+    CatalogOut,
+    CourierOut,
     PayIn,
     PaymentOut,
     PlaceOrderIn,
@@ -102,6 +104,7 @@ def place_order(shop_id: UUID, body: PlaceOrderIn, request: Request) -> Response
             whatsapp_consent=body.whatsapp_consent,
             delivery=body.delivery.to_domain(),
             delivery_option=body.delivery_option,
+            pay_on_delivery=body.pay_on_delivery,
         )
         return guard.remember(_json(_order(request, order.token), status_code=201))
 
@@ -182,6 +185,120 @@ def payment_qr(payment_id: UUID, request: Request, t: str = Query(min_length=8, 
     target = od.GetPaymentQrTarget(_uow(request))(t, payment_id)
     out = io.BytesIO()
     segno.make(target, error="m", micro=False).save(
+        out, kind="svg", scale=8, border=2, xmldecl=False, svgclass=None, lineclass=None
+    )
+    return Response(out.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
+
+
+@router.get(
+    "/public/shops/{shop_id}/products/{product_id}/qr.svg",
+    summary="The QR code of a product's payment page (the customer picks the quantity, then pays)",
+    response_class=Response,
+    responses={200: {"content": {"image/svg+xml": {}}}},
+)
+def product_qr(shop_id: UUID, product_id: UUID, request: Request, v: UUID | None = None) -> Response:
+    od.GetStorefront(_uow(request), _gateway(request), _clock(request))(
+        shop_id, product_id
+    )  # 404 if not on sale
+    web = request.app.state.settings.web_app_url.rstrip("/")
+    target = f"{web}/p/{shop_id}/{product_id}" + (f"?{urlencode({'v': str(v)})}" if v else "")
+    out = io.BytesIO()
+    segno.make(target, error="m", micro=False).save(
+        out, kind="svg", scale=8, border=2, xmldecl=False, svgclass=None, lineclass=None
+    )
+    return Response(
+        out.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=300"}
+    )
+
+
+@router.get(
+    "/public/shops/{shop_id}/catalog",
+    response_model=CatalogOut,
+    summary="The shop's catalogue: products on sale with their lowest price",
+)
+def catalog(shop_id: UUID, request: Request) -> Response:
+    page = od.GetCatalog(_uow(request), _gateway(request), _clock(request))(shop_id)
+    return _json(CatalogOut.of(page), cache=PUBLIC_SHORT)
+
+
+@router.get(
+    "/public/shops/{shop_id}/catalog/qr.svg",
+    summary="The QR code of the shop's catalogue page",
+    response_class=Response,
+    responses={200: {"content": {"image/svg+xml": {}}}},
+)
+def catalog_qr(shop_id: UUID, request: Request) -> Response:
+    od.GetCatalog(_uow(request), _gateway(request), _clock(request))(shop_id)  # 404 if unknown
+    web = request.app.state.settings.web_app_url.rstrip("/")
+    out = io.BytesIO()
+    segno.make(f"{web}/c/{shop_id}", error="m", micro=False).save(
+        out, kind="svg", scale=8, border=2, xmldecl=False, svgclass=None, lineclass=None
+    )
+    return Response(
+        out.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=300"}
+    )
+
+
+@router.get(
+    "/public/share/{shop_id}",
+    summary="The link to post for the whole catalogue: a preview card, then the catalogue",
+    response_class=HTMLResponse,
+    responses={200: {"content": {"text/html": {}}}},
+)
+def catalog_share_page(
+    shop_id: UUID,
+    request: Request,
+    ch: str | None = Query(default=None, pattern="^(facebook|instagram|whatsapp|tiktok|web|other)$"),
+) -> Response:
+    page = od.GetCatalog(_uow(request), _gateway(request), _clock(request))(shop_id)
+    web = request.app.state.settings.web_app_url.rstrip("/")
+    target = f"{web}/c/{shop_id}" + (f"?{urlencode({'ch': ch})}" if ch else "")
+    names = ", ".join(i.product.name for i in page.items[:4])
+    about = f"{len(page.items)} · {names}" if names else page.shop.name
+    e = html.escape
+    tags = [
+        ("og:type", "website"),
+        ("og:site_name", page.shop.name),
+        ("og:title", page.shop.name),
+        ("og:description", about[:200]),
+        ("og:url", str(request.url)),
+    ]
+    image = next((i.product.images[0] for i in page.items if i.product.images), None)
+    if image:
+        tags.append(("og:image", image))
+    meta = "\n".join(f'<meta property="{e(k)}" content="{e(val, quote=True)}">' for k, val in tags)
+    body = (
+        f'<!doctype html><html><head><meta charset="utf-8"><title>{e(page.shop.name)}</title>\n{meta}\n'
+        f'<meta name="twitter:card" content="summary_large_image">\n'
+        f'<meta http-equiv="refresh" content="0;url={e(target, quote=True)}"></head>'
+        f'<body><a href="{e(target, quote=True)}">{e(page.shop.name)}</a></body></html>'
+    )
+    return HTMLResponse(body, headers={"Cache-Control": "public, max-age=300"})
+
+
+@router.get(
+    "/public/deliveries/{token}",
+    response_model=CourierOut,
+    summary="The courier's page (payment on delivery): customer contact, address, amount to collect, status",
+)
+def courier_page(token: str, request: Request) -> Response:
+    view = od.GetCourierDelivery(_uow(request), _clock(request))(token)
+    return _json(CourierOut.of(view, _clock(request).now()), cache=NO_STORE)
+
+
+@router.get(
+    "/public/deliveries/{token}/qr.svg",
+    summary="The QR code the customer scans to pay the courier by SPI (their payment page)",
+    response_class=Response,
+    responses={200: {"content": {"image/svg+xml": {}}}},
+)
+def courier_qr(token: str, request: Request) -> Response:
+    view = od.GetCourierDelivery(_uow(request), _clock(request))(token)
+    if not view.order.can_pay(_clock(request).now()):
+        raise NotFound("this order is no longer waiting for payment")
+    web = request.app.state.settings.web_app_url.rstrip("/")
+    out = io.BytesIO()
+    segno.make(f"{web}/o/{view.order.token}", error="m", micro=False).save(
         out, kind="svg", scale=8, border=2, xmldecl=False, svgclass=None, lineclass=None
     )
     return Response(out.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})

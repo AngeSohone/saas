@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 from gnango_db.base import Timestamped
 from gnango_messaging.tables import InboxMessage, OutboxMessage  # noqa: F401
-from sqlalchemy import JSON, DateTime, Index, UniqueConstraint, text
+from sqlalchemy import JSON, DateTime, Index, Numeric, UniqueConstraint, text
 from sqlalchemy.orm import registry
 from sqlmodel import Field, SQLModel
 
@@ -36,6 +37,7 @@ class ShopProfileRow(Timestamped, Table, table=True):
     delivery_fee: int = 0
     free_delivery_from: int | None = None
     express_fee: int | None = None
+    tax_rate: Decimal = Field(default=Decimal(0), sa_type=Numeric(5, 2))
 
 
 class ProductRefRow(Timestamped, Table, table=True):
@@ -50,6 +52,7 @@ class ProductRefRow(Timestamped, Table, table=True):
     active: bool = True
     variants: dict[str, Any] = Field(default_factory=dict, sa_type=JSON)
     version: int = 0
+    tax_rate: Decimal | None = Field(default=None, sa_type=Numeric(5, 2))
 
 
 class VariantRefRow(Timestamped, Table, table=True):
@@ -131,6 +134,9 @@ class OrderRow(Timestamped, Table, table=True):
     delivery: dict[str, Any] | None = Field(default=None, sa_type=JSON)
     delivery_fee_amount: int = 0
     delivery_option: str = Field(default="standard", max_length=10)
+    delivery_tax_rate: Decimal = Field(default=Decimal(0), sa_type=Numeric(5, 2))
+    pay_on_delivery: bool = False
+    courier_token: str | None = Field(default=None, max_length=64, unique=True)
     version: int = 1
 
 
@@ -175,6 +181,7 @@ class SaleRow(Timestamped, Table, table=True):
     sold_by: UUID | None = None
     delivery_fee_amount: int = 0
     delivery_option: str = Field(default="standard", max_length=10)
+    delivery_tax_rate: Decimal = Field(default=Decimal(0), sa_type=Numeric(5, 2))
     version: int = 1
 
 

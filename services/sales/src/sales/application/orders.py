@@ -86,7 +86,8 @@ def _line(
     unit_price = price if price is not None else variant.price(shop.currency)
     if unit_price is None:
         raise ProductUnavailable("this product has no price in the shop currency", variant_id=variant_id)
-    return OrderLine(variant_id, product.product_id, product.title(variant_id), quantity, unit_price)
+    rate = product.tax_rate if product.tax_rate is not None else shop.tax_rate  # the price includes this VAT
+    return OrderLine(variant_id, product.product_id, product.title(variant_id), quantity, unit_price, rate)
 
 
 def _buyer(customer: Customer, name: str, channel: Channel, handle: str | None) -> Buyer:
@@ -161,6 +162,14 @@ def _methods(shop: ShopProfile, gateway: PaymentGateway, now: datetime) -> list[
     return [m for m in shop.online_methods(now) if gateway.available(m)]
 
 
+def _check_pay_on_delivery(shop: ShopProfile, gateway: PaymentGateway, now: datetime, wanted: bool) -> None:
+    """Payment on delivery: where the shop offers it; the courier collects by SPI, so SPI must work."""
+    if not wanted:
+        return
+    if not shop.offers_pay_on_delivery() or PaymentMethod.SPI not in _methods(shop, gateway, now):
+        raise DomainError("this shop does not offer payment on delivery", code="PAY_ON_DELIVERY_UNAVAILABLE")
+
+
 def _view(
     uow: SalesUnitOfWork, order: Order, gateway: PaymentGateway | None = None, now: datetime | None = None
 ) -> OrderView:
@@ -209,6 +218,49 @@ class GetStorefront:
         return Storefront(shop, product, variants, _methods(shop, self.gateway, self.clock.now()))
 
 
+CATALOG_MAX = 100
+
+
+@dataclass(frozen=True)
+class CatalogItem:
+    product: ProductRef
+    price_from: Money | None
+    available: bool
+
+
+@dataclass(frozen=True)
+class Catalog:
+    shop: ShopProfile
+    items: list[CatalogItem]
+    methods: list[PaymentMethod]
+
+
+@dataclass(frozen=True)
+class GetCatalog:
+    """The shop's products on sale, each with the lowest price: the page shared on social networks."""
+
+    uow: UowFactory
+    gateway: PaymentGateway
+    clock: Clock
+
+    def __call__(self, shop_id: UUID) -> Catalog:
+        with self.uow(shop_id) as uow:
+            shop = _shop(uow, shop_id)
+            products = uow.products.on_sale(shop_id, CATALOG_MAX)
+            available = uow.availability.available([v for p in products for v in p.variants])
+        items = []
+        for p in products:
+            prices = [m for v in p.variants.values() if (m := v.price(shop.currency)) is not None]
+            items.append(
+                CatalogItem(
+                    p,
+                    min(prices, key=lambda m: m.amount_minor) if prices else None,
+                    any(available.get(v, 0) > 0 for v in p.variants),
+                )
+            )
+        return Catalog(shop, items, _methods(shop, self.gateway, self.clock.now()))
+
+
 @dataclass(frozen=True)
 class PlaceOrder:
     uow: UowFactory
@@ -229,6 +281,7 @@ class PlaceOrder:
         whatsapp_consent: bool = False,
         delivery: DeliveryAddress,
         delivery_option: DeliveryOption = DeliveryOption.STANDARD,
+        pay_on_delivery: bool = False,
     ) -> Order:
         if channel is Channel.STORE:
             raise DomainError("online orders come from a channel, not the shop", code="INVALID_CHANNEL")
@@ -242,6 +295,7 @@ class PlaceOrder:
             if not _methods(shop, self.gateway, now):
                 # no stock is held, and no customer data kept, for an order that could never be paid
                 raise PaymentUnavailable("this shop does not take online payments yet")
+            _check_pay_on_delivery(shop, self.gateway, now, pay_on_delivery)
             line = _line(uow.products.by_variant(variant_id), variant_id, quantity, shop, None)
             handle = _handle(channel, social_handle)
             customer = customer_for(
@@ -263,6 +317,8 @@ class PlaceOrder:
                 delivery=delivery,
                 delivery_fee=shop.delivery_fee_for(line.total, delivery_option),
                 delivery_option=delivery_option,
+                delivery_tax_rate=shop.tax_rate,
+                pay_on_delivery=pay_on_delivery,
             )
             uow.orders.add(order)
             uow.commit()
@@ -281,6 +337,25 @@ class GetPublicOrder:
             order = uow.orders.get(found.id)
             assert order is not None
             return _view(uow, order, self.gateway, self.clock.now())
+
+
+@dataclass(frozen=True)
+class GetCourierDelivery:
+    """The courier's page, known by its own token (not the customer's): who to call, where to go, how much
+    to collect. It shows the order's state, so the courier sees the payment arrive."""
+
+    uow: UowFactory
+    clock: Clock
+
+    def __call__(self, courier_token: str) -> OrderView:
+        with self.uow(system=True) as uow:
+            found = uow.orders.by_courier_token(courier_token) if 10 <= len(courier_token) <= 64 else None
+        if found is None:
+            raise NotFound("delivery not found")
+        with self.uow(found.shop_id) as uow:
+            order = uow.orders.get(found.id)
+            assert order is not None
+            return _view(uow, order)
 
 
 @dataclass(frozen=True)
@@ -532,6 +607,7 @@ class StartShopCheckout:
         note: str | None = None,
         delivery: DeliveryAddress | None = None,
         delivery_option: DeliveryOption = DeliveryOption.STANDARD,
+        pay_on_delivery: bool = False,
     ) -> Order:
         actor.require(Permission.SALE_CREATE)
         now = self.clock.now()
@@ -539,6 +615,7 @@ class StartShopCheckout:
             shop = _shop(uow, actor.shop_id)
             if not _methods(shop, self.gateway, now):
                 raise PaymentUnavailable("this shop does not take online payments yet")
+            _check_pay_on_delivery(shop, self.gateway, now, pay_on_delivery)
             order_lines = [
                 _line(uow.products.by_variant(x.variant_id), x.variant_id, x.quantity, shop, x.unit_price)
                 for x in lines
@@ -562,6 +639,8 @@ class StartShopCheckout:
                     shop.delivery_fee_for(_subtotal(order_lines, shop), delivery_option) if delivery else None
                 ),
                 delivery_option=delivery_option,
+                delivery_tax_rate=shop.tax_rate,
+                pay_on_delivery=pay_on_delivery,
             )
             uow.orders.add(order)
             uow.commit()

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -65,6 +66,7 @@ def _lines_dict(lines: list[OrderLine]) -> list[dict[str, Any]]:
             "label": x.label,
             "quantity": x.quantity,
             "unit_price": x.unit_price.as_dict(),
+            "tax_rate": str(x.tax_rate),
         }
         for x in lines
     ]
@@ -78,6 +80,7 @@ def _lines_of(rows: list[dict[str, Any]]) -> list[OrderLine]:
             x["label"],
             int(x["quantity"]),
             _money(x["unit_price"]),
+            Decimal(str(x.get("tax_rate") or 0)),
         )
         for x in rows
     ]
@@ -129,6 +132,7 @@ class SqlShops:
             delivery_fee=r.delivery_fee,
             free_delivery_from=r.free_delivery_from,
             express_fee=r.express_fee,
+            tax_rate=r.tax_rate,
         )
 
     def get(self, shop_id: UUID) -> ShopProfile | None:
@@ -147,6 +151,7 @@ class SqlShops:
         row.spi_merchant_id = shop.spi_merchant_id
         row.delivery_fee, row.free_delivery_from = shop.delivery_fee, shop.free_delivery_from
         row.express_fee = shop.express_fee
+        row.tax_rate = shop.tax_rate
         self._s.add(row)
 
 
@@ -173,6 +178,7 @@ class SqlProducts:
                 for k, v in r.variants.items()
             },
             version=r.version,
+            tax_rate=r.tax_rate,
         )
 
     def get(self, product_id: UUID, *, lock: bool = False) -> ProductRef | None:
@@ -183,12 +189,21 @@ class SqlProducts:
         ref = self._s.get(VariantRefRow, variant_id)
         return self.get(ref.product_id) if ref else None
 
+    def on_sale(self, shop_id: UUID, limit: int) -> list[ProductRef]:
+        rows = self._s.exec(
+            select(ProductRefRow)
+            .where(ProductRefRow.shop_id == shop_id, col(ProductRefRow.active).is_(True))
+            .order_by(func.lower(ProductRefRow.name))
+        ).all()
+        return [self._of(r) for r in rows if r.variants][:limit]
+
     def upsert(self, p: ProductRef) -> None:
         row = self._s.get(ProductRefRow, p.product_id) or ProductRefRow(
             product_id=p.product_id, shop_id=p.shop_id, name=p.name
         )
         row.name, row.description, row.brand = p.name[:200], p.description, p.brand
         row.images, row.active, row.version = list(p.images), p.active, p.version
+        row.tax_rate = p.tax_rate
         row.variants = {
             str(k): {"sku": v.sku, "attributes": v.attributes, "prices": [m.as_dict() for m in v.prices]}
             for k, v in p.variants.items()
@@ -349,6 +364,9 @@ def _order(r: OrderRow) -> Order:
         delivery=DeliveryAddress(**r.delivery) if r.delivery else None,
         delivery_fee=Money(r.delivery_fee_amount, Currency(r.currency)) if r.delivery_fee_amount else None,
         delivery_option=DeliveryOption(r.delivery_option),
+        pay_on_delivery=r.pay_on_delivery,
+        courier_token=r.courier_token,
+        delivery_tax_rate=r.delivery_tax_rate,
         version=r.version,
     )
 
@@ -364,6 +382,10 @@ class SqlOrders(TrackingRepository):
 
     def by_token(self, token: str) -> Order | None:
         row = self._s.exec(select(OrderRow).where(OrderRow.token == token)).first()
+        return self._track(_order(row)) if row else None
+
+    def by_courier_token(self, token: str) -> Order | None:
+        row = self._s.exec(select(OrderRow).where(OrderRow.courier_token == token)).first()
         return self._track(_order(row)) if row else None
 
     def add(self, o: Order) -> None:
@@ -396,6 +418,8 @@ class SqlOrders(TrackingRepository):
         row.delivery = o.delivery.as_dict() if o.delivery else None
         row.delivery_fee_amount = o.delivery_fee.amount_minor if o.delivery_fee else 0
         row.delivery_option = o.delivery_option.value
+        row.delivery_tax_rate = o.delivery_tax_rate
+        row.pay_on_delivery, row.courier_token = o.pay_on_delivery, o.courier_token
         row.version = o.version
         self._s.add(row)
 
@@ -518,6 +542,7 @@ def _sale(r: SaleRow) -> Sale:
         token=r.token,
         delivery_fee=Money(r.delivery_fee_amount, Currency(r.currency)) if r.delivery_fee_amount else None,
         delivery_option=DeliveryOption(r.delivery_option),
+        delivery_tax_rate=r.delivery_tax_rate,
         version=r.version,
     )
 
@@ -560,6 +585,7 @@ class SqlSales(TrackingRepository):
                 sold_by=s.sold_by,
                 delivery_fee_amount=s.delivery_fee.amount_minor if s.delivery_fee else 0,
                 delivery_option=s.delivery_option.value,
+                delivery_tax_rate=s.delivery_tax_rate,
                 version=s.version,
             )
         )

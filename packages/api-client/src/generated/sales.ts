@@ -110,6 +110,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/shops/{shop_id}/products/{product_id}/qr.svg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The QR code of a product's payment page (the customer picks the quantity, then pays) */
+        get: operations["product_qr_api_v1_public_shops__shop_id__products__product_id__qr_svg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/shops/{shop_id}/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The shop's catalogue: products on sale with their lowest price */
+        get: operations["catalog_api_v1_public_shops__shop_id__catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/shops/{shop_id}/catalog/qr.svg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The QR code of the shop's catalogue page */
+        get: operations["catalog_qr_api_v1_public_shops__shop_id__catalog_qr_svg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/share/{shop_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The link to post for the whole catalogue: a preview card, then the catalogue */
+        get: operations["catalog_share_page_api_v1_public_share__shop_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/deliveries/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The courier's page (payment on delivery): customer contact, address, amount to collect, status */
+        get: operations["courier_page_api_v1_public_deliveries__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/deliveries/{token}/qr.svg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The QR code the customer scans to pay the courier by SPI (their payment page) */
+        get: operations["courier_qr_api_v1_public_deliveries__token__qr_svg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/orders/{token}/qr.svg": {
         parameters: {
             query?: never;
@@ -594,6 +696,41 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** CatalogItemOut */
+        CatalogItemOut: {
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Name */
+            name: string;
+            /** Brand */
+            brand: string | null;
+            /** Image */
+            image: string | null;
+            /** @description Lowest variant price */
+            price_from?: components["schemas"]["MoneyModel"] | null;
+            /**
+             * Several Prices
+             * @description The variants do not all cost the same
+             * @default false
+             */
+            several_prices: boolean;
+            /** Available */
+            available: boolean;
+        };
+        /** CatalogOut */
+        CatalogOut: {
+            shop: components["schemas"]["ShopPublicOut"];
+            /** Items */
+            items: components["schemas"]["CatalogItemOut"][];
+            /**
+             * Methods
+             * @description Online payment methods of the shop's market
+             */
+            methods: components["schemas"]["PaymentMethod"][];
+        };
         /**
          * Channel
          * @description Where the order came from.
@@ -605,6 +742,40 @@ export interface components {
          * @enum {string}
          */
         ConsentSource: "shop" | "checkout" | "reply";
+        /**
+         * CourierOut
+         * @description The courier's page: no account, the link is the key. Who to call, where to go, how much to collect.
+         */
+        CourierOut: {
+            /** Number */
+            number: string;
+            status: components["schemas"]["OrderStatus"];
+            /** Shop Name */
+            shop_name: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Customer Phone */
+            customer_phone: string;
+            delivery: components["schemas"]["DeliveryOut"] | null;
+            /** Lines */
+            lines: components["schemas"]["LineOut"][];
+            /** @description Included in `total` */
+            delivery_fee?: components["schemas"]["MoneyModel"] | null;
+            /** @default standard */
+            delivery_option: components["schemas"]["DeliveryOption"];
+            tax?: components["schemas"]["MoneyModel"] | null;
+            /** @description What the customer pays, delivery fee included */
+            total: components["schemas"]["MoneyModel"];
+            /** Note */
+            note: string | null;
+            /**
+             * Can Pay
+             * @description Waiting for the customer's payment: show the SPI QR code
+             */
+            can_pay: boolean;
+            /** Paid At */
+            paid_at: string | null;
+        };
         /**
          * Currency
          * @enum {string}
@@ -812,6 +983,8 @@ export interface components {
             subtotal: components["schemas"]["MoneyModel"];
             /** @description Included in `total` */
             delivery_fee?: components["schemas"]["MoneyModel"] | null;
+            /** @description VAT included in `total` (prices include VAT); null: none */
+            tax?: components["schemas"]["MoneyModel"] | null;
             /** @default standard */
             delivery_option: components["schemas"]["DeliveryOption"];
             total: components["schemas"]["MoneyModel"];
@@ -843,11 +1016,22 @@ export interface components {
             }[];
             /** @description Where to deliver, when the order is delivered */
             delivery?: components["schemas"]["DeliveryOut"] | null;
+            /**
+             * Pay On Delivery
+             * @description The customer pays the courier (SPI) on delivery
+             * @default false
+             */
+            pay_on_delivery: boolean;
             /** Version */
             version: number;
             /** Payments */
             payments: components["schemas"]["PaymentOut"][];
             sale: components["schemas"]["SaleOut"] | null;
+            /**
+             * Courier Token
+             * @description The courier's link `/d/{token}` (payment on delivery)
+             */
+            courier_token?: string | null;
         };
         /** OrderOut */
         OrderOut: {
@@ -866,6 +1050,8 @@ export interface components {
             subtotal: components["schemas"]["MoneyModel"];
             /** @description Included in `total` */
             delivery_fee?: components["schemas"]["MoneyModel"] | null;
+            /** @description VAT included in `total` (prices include VAT); null: none */
+            tax?: components["schemas"]["MoneyModel"] | null;
             /** @default standard */
             delivery_option: components["schemas"]["DeliveryOption"];
             total: components["schemas"]["MoneyModel"];
@@ -897,6 +1083,12 @@ export interface components {
             }[];
             /** @description Where to deliver, when the order is delivered */
             delivery?: components["schemas"]["DeliveryOut"] | null;
+            /**
+             * Pay On Delivery
+             * @description The customer pays the courier (SPI) on delivery
+             * @default false
+             */
+            pay_on_delivery: boolean;
             /** Version */
             version: number;
         };
@@ -1022,6 +1214,12 @@ export interface components {
              * @default false
              */
             whatsapp_consent: boolean;
+            /**
+             * Pay On Delivery
+             * @description Pay the courier (SPI) on delivery: only where the storefront offers it
+             * @default false
+             */
+            pay_on_delivery: boolean;
         };
         /**
          * PublicOrderOut
@@ -1041,8 +1239,15 @@ export interface components {
             lines: components["schemas"]["LineOut"][];
             /** @description Included in `total` */
             delivery_fee?: components["schemas"]["MoneyModel"] | null;
+            /** @description VAT included in `total` (prices include VAT); null: none */
+            tax?: components["schemas"]["MoneyModel"] | null;
             /** @default standard */
             delivery_option: components["schemas"]["DeliveryOption"];
+            /**
+             * Pay On Delivery
+             * @default false
+             */
+            pay_on_delivery: boolean;
             total: components["schemas"]["MoneyModel"];
             /** Expires At */
             expires_at: string | null;
@@ -1095,6 +1300,8 @@ export interface components {
             lines: components["schemas"]["LineOut"][];
             /** @description Included in `total` */
             delivery_fee?: components["schemas"]["MoneyModel"] | null;
+            /** @description VAT included in `total` (prices include VAT); null: none */
+            tax?: components["schemas"]["MoneyModel"] | null;
             /** @default standard */
             delivery_option: components["schemas"]["DeliveryOption"];
             total: components["schemas"]["MoneyModel"];
@@ -1140,6 +1347,12 @@ export interface components {
             delivery?: components["schemas"]["DeliveryIn"] | null;
             /** @default standard */
             delivery_option: components["schemas"]["DeliveryOption"];
+            /**
+             * Pay On Delivery
+             * @description The customer pays the courier on delivery (needs `delivery`; where the shop offers it)
+             * @default false
+             */
+            pay_on_delivery: boolean;
         };
         /** ShopCheckoutOut */
         ShopCheckoutOut: {
@@ -1158,6 +1371,8 @@ export interface components {
             subtotal: components["schemas"]["MoneyModel"];
             /** @description Included in `total` */
             delivery_fee?: components["schemas"]["MoneyModel"] | null;
+            /** @description VAT included in `total` (prices include VAT); null: none */
+            tax?: components["schemas"]["MoneyModel"] | null;
             /** @default standard */
             delivery_option: components["schemas"]["DeliveryOption"];
             total: components["schemas"]["MoneyModel"];
@@ -1189,6 +1404,12 @@ export interface components {
             }[];
             /** @description Where to deliver, when the order is delivered */
             delivery?: components["schemas"]["DeliveryOut"] | null;
+            /**
+             * Pay On Delivery
+             * @description The customer pays the courier (SPI) on delivery
+             * @default false
+             */
+            pay_on_delivery: boolean;
             /** Version */
             version: number;
             /**
@@ -1196,6 +1417,11 @@ export interface components {
              * @description Public token of the payment page `/o/{token}` and its QR code
              */
             token: string;
+            /**
+             * Courier Token
+             * @description The courier's link `/d/{token}`, when paid on delivery
+             */
+            courier_token?: string | null;
         };
         /** ShopPublicOut */
         ShopPublicOut: {
@@ -1288,6 +1514,12 @@ export interface components {
             free_delivery_from?: components["schemas"]["MoneyModel"] | null;
             /** @description Express delivery fee; null: not offered */
             express_fee?: components["schemas"]["MoneyModel"] | null;
+            /**
+             * Pay On Delivery
+             * @description The customer may pay the courier (SPI) on delivery
+             * @default false
+             */
+            pay_on_delivery: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -1516,6 +1748,197 @@ export interface operations {
             header?: never;
             path: {
                 payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    product_qr_api_v1_public_shops__shop_id__products__product_id__qr_svg_get: {
+        parameters: {
+            query?: {
+                v?: string | null;
+            };
+            header?: never;
+            path: {
+                shop_id: string;
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    catalog_api_v1_public_shops__shop_id__catalog_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    catalog_qr_api_v1_public_shops__shop_id__catalog_qr_svg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    catalog_share_page_api_v1_public_share__shop_id__get: {
+        parameters: {
+            query?: {
+                ch?: string | null;
+            };
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    courier_page_api_v1_public_deliveries__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    courier_qr_api_v1_public_deliveries__token__qr_svg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
             };
             cookie?: never;
         };

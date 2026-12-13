@@ -97,6 +97,10 @@ class MemProducts:
     def upsert(self, product: ProductRef) -> None:
         self._st.products[product.product_id] = copy.deepcopy(product)
 
+    def on_sale(self, shop_id: UUID, limit: int) -> list[ProductRef]:
+        found = [p for p in self._st.products.values() if p.shop_id == shop_id and p.active and p.variants]
+        return copy.deepcopy(sorted(found, key=lambda p: p.name.lower())[:limit])
+
 
 class MemAvailability:
     def __init__(self, store: _Store, shop_id: UUID | None) -> None:
@@ -162,6 +166,10 @@ class MemOrders(_Scoped):
 
     def by_token(self, token: str) -> Order | None:
         found = next((o for o in self._mine(self._st.orders) if o.token == token), None)
+        return self._track(copy.deepcopy(found)) if found else None
+
+    def by_courier_token(self, token: str) -> Order | None:
+        found = next((o for o in self._mine(self._st.orders) if o.courier_token == token), None)
         return self._track(copy.deepcopy(found)) if found else None
 
     def add(self, order: Order) -> None:

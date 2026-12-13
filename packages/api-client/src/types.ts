@@ -83,5 +83,6 @@ export type SalePaymentMethod = S["schemas"]["PaymentMethod"];
 export type Sale = S["schemas"]["SaleOut"];
 export type SalesChannel = S["schemas"]["Channel"];
 export type Storefront = S["schemas"]["StorefrontOut"];
+export type Catalog = S["schemas"]["CatalogOut"];
 export type PublicOrder = S["schemas"]["PublicOrderOut"];
 export type Receipt = S["schemas"]["ReceiptOut"];

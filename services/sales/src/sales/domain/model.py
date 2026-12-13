@@ -11,6 +11,7 @@ import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Any
 from uuid import UUID, uuid5
@@ -31,6 +32,8 @@ from sales.domain.events import (
 )
 
 PAYMENT_WINDOW = timedelta(minutes=20)  # an online order not paid in time gives its units back
+PAY_ON_DELIVERY_WINDOW = timedelta(hours=24)  # the units stay held until the courier delivers and is paid
+PAY_ON_DELIVERY_COUNTRIES = frozenset({"CI"})  # shops that offer payment on delivery (extend as markets ask)
 MAX_LINES = 50
 MAX_QUANTITY = 999
 NAME_MAX, HANDLE_MAX, NOTES_MAX = 120, 200, 2000
@@ -85,6 +88,14 @@ class InvalidPaymentState(DomainError):
 
 
 # --- projections from other services ---------------------------------------------------------------------
+def vat_included(amount: Money, rate: Decimal) -> Money:
+    """The VAT inside a tax-inclusive amount (prices are shown with VAT): amount x rate / (100 + rate)."""
+    if not rate or amount.amount_minor <= 0:
+        return Money.zero(amount.currency)
+    part = Decimal(amount.amount_minor) * rate / (Decimal(100) + rate)
+    return Money(int(part.quantize(Decimal(1), rounding=ROUND_HALF_UP)), amount.currency)
+
+
 class DeliveryOption(StrEnum):
     STANDARD = "standard"
     EXPRESS = "express"  # faster, charged its own fee
@@ -109,6 +120,10 @@ class ShopProfile:
     delivery_fee: int = 0
     free_delivery_from: int | None = None  # order amount from which delivery is free
     express_fee: int | None = None  # None: express delivery is not offered
+    tax_rate: Decimal = Decimal(0)  # standard VAT (%) of the shop, from account.shop.*.v1; prices include it
+
+    def offers_pay_on_delivery(self) -> bool:
+        return (self.country or "") in PAY_ON_DELIVERY_COUNTRIES
 
     def offers_express(self) -> bool:
         return bool(self.express_fee) and self.currency is not None
@@ -163,6 +178,7 @@ class ProductRef:
     active: bool = True
     variants: dict[UUID, VariantInfo] = field(default_factory=dict)
     version: int = 0
+    tax_rate: Decimal | None = None  # the product's own VAT (%); None: the shop's rate applies
 
     def title(self, variant_id: UUID) -> str:
         variant = self.variants.get(variant_id)
@@ -399,10 +415,15 @@ class OrderLine:
     label: str
     quantity: int
     unit_price: Money
+    tax_rate: Decimal = Decimal(0)  # VAT (%) included in the price, as it was when the order was placed
 
     @property
     def total(self) -> Money:
         return self.unit_price.times(self.quantity)
+
+    @property
+    def tax(self) -> Money:
+        return vat_included(self.total, self.tax_rate)
 
     def as_event(self) -> dict[str, Any]:
         return {"variant_id": str(self.variant_id), "quantity": self.quantity}
@@ -518,7 +539,18 @@ class Order(AggregateRoot):
     delivery: DeliveryAddress | None = None
     delivery_fee: Money | None = None  # charged on top of the lines; None: delivery is free or not charged
     delivery_option: DeliveryOption = DeliveryOption.STANDARD
+    delivery_tax_rate: Decimal = Decimal(0)  # VAT (%) included in the delivery fee
+    pay_on_delivery: bool = False  # the customer pays the courier (SPI) when the order arrives
+    courier_token: str | None = None  # the courier's link: customer contact, address, amount to collect
     version: int = 1
+
+    @property
+    def tax(self) -> Money:
+        """The VAT included in `total` (prices and delivery fee are tax-inclusive)."""
+        total = Money.zero(self.currency)
+        for line in self.lines:
+            total = total + line.tax
+        return total + vat_included(self.delivery_fee, self.delivery_tax_rate) if self.delivery_fee else total
 
     @property
     def subtotal(self) -> Money:
@@ -553,14 +585,22 @@ class Order(AggregateRoot):
         delivery: DeliveryAddress | None = None,
         delivery_fee: Money | None = None,
         delivery_option: DeliveryOption = DeliveryOption.STANDARD,
+        delivery_tax_rate: Decimal = Decimal(0),
+        pay_on_delivery: bool = False,
     ) -> Order:
-        """An online order (payment page): inventory is asked to hold the units."""
+        """An online order (payment page): inventory is asked to hold the units. Paid on delivery: the hold
+        lasts a day and a courier link is made."""
         _check_lines(lines, currency)
+        if pay_on_delivery:
+            if delivery is None:
+                raise DomainError("payment on delivery needs a delivery address", code="DELIVERY_REQUIRED")
+            window = PAY_ON_DELIVERY_WINDOW
         order = cls(
             new_id(), shop_id, number, channel, buyer, list(lines), currency, now,
             expires_at=now + window, campaign_id=campaign_id,
             created_by=created_by, note=(note or "").strip()[:500] or None, delivery=delivery,
-            delivery_fee=delivery_fee, delivery_option=delivery_option,
+            delivery_fee=delivery_fee, delivery_option=delivery_option, delivery_tax_rate=delivery_tax_rate,
+            pay_on_delivery=pay_on_delivery, courier_token=public_token() if pay_on_delivery else None,
         )  # fmt: skip
         order.record(
             OrderPlaced(
@@ -744,7 +784,16 @@ class Sale(AggregateRoot):
     token: str = field(default_factory=public_token)
     delivery_fee: Money | None = None  # included in `total`, shown on the receipt
     delivery_option: DeliveryOption = DeliveryOption.STANDARD
+    delivery_tax_rate: Decimal = Decimal(0)
     version: int = 1
+
+    @property
+    def tax(self) -> Money:
+        """The VAT included in `total`."""
+        total = Money.zero(self.total.currency)
+        for line in self.lines:
+            total = total + line.tax
+        return total + vat_included(self.delivery_fee, self.delivery_tax_rate) if self.delivery_fee else total
 
     @classmethod
     def of(cls, order: Order, payment: Payment, receipt_number: str) -> Sale:
@@ -754,7 +803,7 @@ class Sale(AggregateRoot):
             new_id(), order.shop_id, order.id, order.number, receipt_number, order.channel, order.buyer,
             list(order.lines), order.total, payment.method, order.paid_at,
             campaign_id=order.campaign_id, sold_by=order.created_by, delivery_fee=order.delivery_fee,
-            delivery_option=order.delivery_option,
+            delivery_option=order.delivery_option, delivery_tax_rate=order.delivery_tax_rate,
         )  # fmt: skip
         sale.record(
             SaleCompleted(

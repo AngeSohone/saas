@@ -563,3 +563,126 @@ def test_news_goes_only_to_customers_who_agreed_and_only_the_owner_sends_it(clie
         ).status_code
         == 404
     )
+
+
+def test_prices_include_vat_and_the_order_shows_the_vat_it_contains(client, uow):
+    from decimal import Decimal
+
+    from gnango_kernel.money import Money
+    from sales.domain.model import Currency, vat_included
+
+    # 15 000 with 18 % included is 2 288 of VAT (15 000 x 18 / 118, rounded); never added on top
+    assert vat_included(Money(15000, Currency.XOF), Decimal("18")).amount_minor == 2288
+    assert vat_included(Money(15000, Currency.XOF), Decimal(0)).amount_minor == 0
+
+    address = {"line": "Rue 10, Médina", "city": "Dakar"}
+    body = {"variant_id": str(VARIANT), "quantity": 1, "phone": "77 123 45 67", "name": "Fatou",
+            "channel": "instagram", "social_handle": "@fatou.sn", "delivery": address}  # fmt: skip
+    url = f"/api/v1/public/shops/{SHOP}/orders"
+    OnShopChanged(uow)(
+        ev("account.shop.updated.v1", {"delivery_fee": 1500, "express_fee": 4000, "tax_rate": "18.00"})
+    )
+    plain = client.post(url, json=body, headers={"Idempotency-Key": "v1"}).json()
+    # VAT is inside the prices and the fee: the total is price + delivery, nothing added for VAT
+    assert plain["total"]["amount"] == 15000 + 1500
+    assert plain["tax"]["amount"] == 2288 + 229  # the 1 500 delivery fee carries 229
+    express = client.post(
+        url, json=body | {"delivery_option": "express"}, headers={"Idempotency-Key": "v2"}
+    ).json()
+    # the delivery fee carries VAT too (4 000 x 18 / 118 = 610)
+    assert express["total"]["amount"] == 19000 and express["tax"]["amount"] == 2288 + 610
+
+    OnShopChanged(uow)(ev("account.shop.updated.v1", {"tax_rate": "0.00"}))
+    untaxed = client.post(url, json=body, headers={"Idempotency-Key": "v3"}).json()
+    assert (
+        untaxed["tax"] is None
+        and untaxed["total"]["amount"] == 15000 + (untaxed["delivery_fee"] or {"amount": 0})["amount"]
+    )
+
+
+def test_a_product_has_a_shareable_payment_page_with_its_own_qr_code(client):
+    qr = client.get(f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}/qr.svg?v={VARIANT}")
+    assert qr.status_code == 200 and qr.headers["content-type"].startswith("image/svg+xml")
+    assert b"<svg" in qr.content
+    # a product that is not on sale has no page to share
+    assert client.get(f"/api/v1/public/shops/{SHOP}/products/{new_id()}/qr.svg").status_code == 404
+
+
+def test_a_shop_has_a_shareable_catalogue_listing_its_products_on_sale(client):
+    page = client.get(f"/api/v1/public/shops/{SHOP}/catalog")
+    assert page.status_code == 200
+    body = page.json()
+    assert body["shop"]["id"] == str(SHOP)
+    wax = next(i for i in body["items"] if i["product_id"] == str(PRODUCT))
+    assert wax["name"] == "Wax" and wax["price_from"]["amount"] == 15000
+
+    qr = client.get(f"/api/v1/public/shops/{SHOP}/catalog/qr.svg")
+    assert qr.status_code == 200 and b"<svg" in qr.content
+
+    card = client.get(f"/api/v1/public/share/{SHOP}?ch=facebook")
+    assert card.status_code == 200 and card.headers["content-type"].startswith("text/html")
+    assert '<meta property="og:title"' in card.text and f"/c/{SHOP}?ch=facebook" in card.text
+
+    unknown = new_id()
+    assert client.get(f"/api/v1/public/shops/{unknown}/catalog").status_code == 404
+
+
+def test_in_cote_d_ivoire_the_customer_may_pay_the_courier_by_spi_on_delivery(client, uow, owner):
+    address = {"line": "Rue des Jardins, Cocody", "city": "Abidjan", "landmark": "près de la pharmacie"}
+    body = {"variant_id": str(VARIANT), "quantity": 2, "phone": "07 07 16 24 44", "name": "Kouassi",
+            "channel": "whatsapp", "delivery": address, "pay_on_delivery": True}  # fmt: skip
+    url = f"/api/v1/public/shops/{SHOP}/orders"
+    page = f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}"
+
+    # the fixture shop is in Senegal: not offered there
+    assert client.get(page).json()["pay_on_delivery"] is False
+    refused = client.post(url, json=body, headers={"Idempotency-Key": "d0"})
+    assert refused.status_code == 422 and refused.json()["code"] == "PAY_ON_DELIVERY_UNAVAILABLE"
+
+    OnShopChanged(uow)(
+        ev("account.shop.updated.v1", {"country": "CI", "market": "uemoa", "delivery_fee": 1500})
+    )
+    assert client.get(page).json()["pay_on_delivery"] is True
+    placed = client.post(url, json=body, headers={"Idempotency-Key": "d1"})
+    assert placed.status_code == 201, placed.text
+    order = placed.json()
+    assert order["pay_on_delivery"] is True and order["total"]["amount"] == 2 * 15000 + 1500
+    assert "courier_token" not in order  # the customer's page never carries the courier's key
+
+    order_id = client.get("/api/v1/orders", headers=owner).json()["items"][0]["id"]
+    detail = client.get(f"/api/v1/orders/{order_id}", headers=owner).json()
+    courier = detail["courier_token"]
+    assert courier and courier != order["token"]
+    # held for a day (not 20 minutes): the courier needs time to arrive
+    held_until = (NOW + timedelta(hours=24)).isoformat()
+    OnReservation(uow)(ev("inventory.reservation.held.v1", {"reference": order_id, "expires_at": held_until}))
+
+    page_for_courier = client.get(f"/api/v1/public/deliveries/{courier}").json()
+    assert (
+        page_for_courier["customer_name"] == "Kouassi"
+        and page_for_courier["customer_phone"] == "+2250707162444"
+    )
+    assert page_for_courier["delivery"]["line"] == "Rue des Jardins, Cocody"
+    assert page_for_courier["total"]["amount"] == 31500 and page_for_courier["delivery_fee"]["amount"] == 1500
+    assert page_for_courier["can_pay"] is True and page_for_courier["status"] == "awaiting_payment"
+    qr = client.get(f"/api/v1/public/deliveries/{courier}/qr.svg")
+    assert qr.status_code == 200 and b"<svg" in qr.content
+    assert client.get(f"/api/v1/public/deliveries/{'x' * 20}").status_code == 404
+    # the customer's own token is not a courier key
+    assert client.get(f"/api/v1/public/deliveries/{order['token']}").status_code == 404
+
+    # the customer pays by SPI on their phone (scanning the courier's QR code); the courier's page follows
+    pay = client.post(f"/api/v1/public/orders/{order['token']}/payments", json={"method": "spi"}).json()
+    client.post(f"/api/v1/public/payments/{pay['id']}/sandbox", json={"token": order["token"], "paid": True})
+    done = client.get(f"/api/v1/public/deliveries/{courier}").json()
+    assert done["status"] == "paid" and done["paid_at"] and done["can_pay"] is False
+    assert (
+        client.get(f"/api/v1/public/deliveries/{courier}/qr.svg").status_code == 404
+    )  # nothing left to scan
+    assert "order.paid" in " ".join(uow.event_types()) or any(
+        "paid" in t for t in uow.event_types()
+    )  # stock leaves
+
+    # without an address there is nowhere to deliver
+    no_address = {k: v for k, v in body.items() if k != "delivery"}
+    assert client.post(url, json=no_address, headers={"Idempotency-Key": "d2"}).status_code == 422

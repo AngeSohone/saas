@@ -112,6 +112,10 @@ class PdfReceipts:
         doc.set_font("Helvetica", "B", 12)
         doc.cell(width * 0.6, 8, "Total paye")
         doc.cell(width * 0.4, 8, latin1(money(sale.total)), align="R", new_x="LMARGIN", new_y="NEXT")
+        if not sale.tax.is_zero():
+            doc.set_font("Helvetica", "", 9)
+            doc.cell(width * 0.6, 6, "dont TVA")
+            doc.cell(width * 0.4, 6, latin1(money(sale.tax)), align="R", new_x="LMARGIN", new_y="NEXT")
 
         doc.ln(6)
         doc.set_font("Helvetica", "", 8)

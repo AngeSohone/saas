@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -54,6 +55,8 @@ class OnShopChanged(_Consumer):
         if data.get("country"):
             shop.country = data["country"]
             shop.market = Market(data["market"]) if data.get("market") else market_for_country(shop.country)
+        if data.get("tax_rate") is not None:
+            shop.tax_rate = Decimal(str(data["tax_rate"]))
         if "delivery_fee" in data:  # additive fields of account.shop.updated.v1
             shop.delivery_fee = int(data["delivery_fee"] or 0)
             shop.free_delivery_from = (
@@ -130,6 +133,7 @@ class OnProductChanged(_Consumer):
                     if v.get("active", True)
                 },
                 version=version,
+                tax_rate=Decimal(str(data["tax_rate"])) if data.get("tax_rate") is not None else None,
             )
         )
 

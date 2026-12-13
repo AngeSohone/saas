@@ -360,6 +360,294 @@
         }
       }
     },
+    "/api/v1/public/shops/{shop_id}/products/{product_id}/qr.svg": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "The QR code of a product's payment page (the customer picks the quantity, then pays)",
+        "operationId": "product_qr_api_v1_public_shops__shop_id__products__product_id__qr_svg_get",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          },
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Product Id"
+            }
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "V"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/svg+xml": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/shops/{shop_id}/catalog": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "The shop's catalogue: products on sale with their lowest price",
+        "operationId": "catalog_api_v1_public_shops__shop_id__catalog_get",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/shops/{shop_id}/catalog/qr.svg": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "The QR code of the shop's catalogue page",
+        "operationId": "catalog_qr_api_v1_public_shops__shop_id__catalog_qr_svg_get",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/svg+xml": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/share/{shop_id}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "The link to post for the whole catalogue: a preview card, then the catalogue",
+        "operationId": "catalog_share_page_api_v1_public_share__shop_id__get",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          },
+          {
+            "name": "ch",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(facebook|instagram|whatsapp|tiktok|web|other)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ch"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/deliveries/{token}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "The courier's page (payment on delivery): customer contact, address, amount to collect, status",
+        "operationId": "courier_page_api_v1_public_deliveries__token__get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/deliveries/{token}/qr.svg": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "The QR code the customer scans to pay the courier by SPI (their payment page)",
+        "operationId": "courier_qr_api_v1_public_deliveries__token__qr_svg_get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/svg+xml": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/orders/{token}/qr.svg": {
       "get": {
         "tags": [
@@ -2134,6 +2422,100 @@
         "type": "object",
         "title": "CancelIn"
       },
+      "CatalogItemOut": {
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Product Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "price_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lowest variant price"
+          },
+          "several_prices": {
+            "type": "boolean",
+            "title": "Several Prices",
+            "description": "The variants do not all cost the same",
+            "default": false
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product_id",
+          "name",
+          "brand",
+          "image",
+          "available"
+        ],
+        "title": "CatalogItemOut"
+      },
+      "CatalogOut": {
+        "properties": {
+          "shop": {
+            "$ref": "#/components/schemas/ShopPublicOut"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentMethod"
+            },
+            "type": "array",
+            "title": "Methods",
+            "description": "Online payment methods of the shop's market"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shop",
+          "items",
+          "methods"
+        ],
+        "title": "CatalogOut"
+      },
       "Channel": {
         "type": "string",
         "enum": [
@@ -2156,6 +2538,119 @@
           "reply"
         ],
         "title": "ConsentSource"
+      },
+      "CourierOut": {
+        "properties": {
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "shop_name": {
+            "type": "string",
+            "title": "Shop Name"
+          },
+          "customer_name": {
+            "type": "string",
+            "title": "Customer Name"
+          },
+          "customer_phone": {
+            "type": "string",
+            "title": "Customer Phone"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineOut"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "delivery_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Included in `total`"
+          },
+          "delivery_option": {
+            "$ref": "#/components/schemas/DeliveryOption",
+            "default": "standard"
+          },
+          "tax": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "$ref": "#/components/schemas/MoneyModel",
+            "description": "What the customer pays, delivery fee included"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "can_pay": {
+            "type": "boolean",
+            "title": "Can Pay",
+            "description": "Waiting for the customer's payment: show the SPI QR code"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "status",
+          "shop_name",
+          "customer_name",
+          "customer_phone",
+          "delivery",
+          "lines",
+          "total",
+          "note",
+          "can_pay",
+          "paid_at"
+        ],
+        "title": "CourierOut",
+        "description": "The courier's page: no account, the link is the key. Who to call, where to go, how much to collect."
       },
       "Currency": {
         "type": "string",
@@ -2697,6 +3192,17 @@
             ],
             "description": "Included in `total`"
           },
+          "tax": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "VAT included in `total` (prices include VAT); null: none"
+          },
           "delivery_option": {
             "$ref": "#/components/schemas/DeliveryOption",
             "default": "standard"
@@ -2803,6 +3309,12 @@
             ],
             "description": "Where to deliver, when the order is delivered"
           },
+          "pay_on_delivery": {
+            "type": "boolean",
+            "title": "Pay On Delivery",
+            "description": "The customer pays the courier (SPI) on delivery",
+            "default": false
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -2823,6 +3335,18 @@
                 "type": "null"
               }
             ]
+          },
+          "courier_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier Token",
+            "description": "The courier's link `/d/{token}` (payment on delivery)"
           }
         },
         "type": "object",
@@ -2891,6 +3415,17 @@
             ],
             "description": "Included in `total`"
           },
+          "tax": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "VAT included in `total` (prices include VAT); null: none"
+          },
           "delivery_option": {
             "$ref": "#/components/schemas/DeliveryOption",
             "default": "standard"
@@ -2996,6 +3531,12 @@
               }
             ],
             "description": "Where to deliver, when the order is delivered"
+          },
+          "pay_on_delivery": {
+            "type": "boolean",
+            "title": "Pay On Delivery",
+            "description": "The customer pays the courier (SPI) on delivery",
+            "default": false
           },
           "version": {
             "type": "integer",
@@ -3348,6 +3889,12 @@
             "title": "Whatsapp Consent",
             "description": "The customer ticked: they agree to receive the shop's news on WhatsApp",
             "default": false
+          },
+          "pay_on_delivery": {
+            "type": "boolean",
+            "title": "Pay On Delivery",
+            "description": "Pay the courier (SPI) on delivery: only where the storefront offers it",
+            "default": false
           }
         },
         "type": "object",
@@ -3402,9 +3949,25 @@
             ],
             "description": "Included in `total`"
           },
+          "tax": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "VAT included in `total` (prices include VAT); null: none"
+          },
           "delivery_option": {
             "$ref": "#/components/schemas/DeliveryOption",
             "default": "standard"
+          },
+          "pay_on_delivery": {
+            "type": "boolean",
+            "title": "Pay On Delivery",
+            "default": false
           },
           "total": {
             "$ref": "#/components/schemas/MoneyModel"
@@ -3566,6 +4129,17 @@
             ],
             "description": "Included in `total`"
           },
+          "tax": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "VAT included in `total` (prices include VAT); null: none"
+          },
           "delivery_option": {
             "$ref": "#/components/schemas/DeliveryOption",
             "default": "standard"
@@ -3711,6 +4285,12 @@
           "delivery_option": {
             "$ref": "#/components/schemas/DeliveryOption",
             "default": "standard"
+          },
+          "pay_on_delivery": {
+            "type": "boolean",
+            "title": "Pay On Delivery",
+            "description": "The customer pays the courier on delivery (needs `delivery`; where the shop offers it)",
+            "default": false
           }
         },
         "type": "object",
@@ -3761,6 +4341,17 @@
               }
             ],
             "description": "Included in `total`"
+          },
+          "tax": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "VAT included in `total` (prices include VAT); null: none"
           },
           "delivery_option": {
             "$ref": "#/components/schemas/DeliveryOption",
@@ -3868,6 +4459,12 @@
             ],
             "description": "Where to deliver, when the order is delivered"
           },
+          "pay_on_delivery": {
+            "type": "boolean",
+            "title": "Pay On Delivery",
+            "description": "The customer pays the courier (SPI) on delivery",
+            "default": false
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -3876,6 +4473,18 @@
             "type": "string",
             "title": "Token",
             "description": "Public token of the payment page `/o/{token}` and its QR code"
+          },
+          "courier_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier Token",
+            "description": "The courier's link `/d/{token}`, when paid on delivery"
           }
         },
         "type": "object",
@@ -4192,6 +4801,12 @@
               }
             ],
             "description": "Express delivery fee; null: not offered"
+          },
+          "pay_on_delivery": {
+            "type": "boolean",
+            "title": "Pay On Delivery",
+            "description": "The customer may pay the courier (SPI) on delivery",
+            "default": false
           }
         },
         "type": "object",

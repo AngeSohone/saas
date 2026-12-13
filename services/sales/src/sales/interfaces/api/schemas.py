@@ -7,7 +7,7 @@ from gnango_kernel.money import Money
 from gnango_web.schemas import MoneyModel
 from pydantic import BaseModel, Field
 
-from sales.application.orders import OrderView, Storefront
+from sales.application.orders import Catalog, OrderView, Storefront
 from sales.domain.model import (
     Buyer,
     Channel,
@@ -209,6 +209,9 @@ class SaleOut(BaseModel):
     buyer: BuyerOut
     lines: list[LineOut]
     delivery_fee: MoneyModel | None = Field(None, description="Included in `total`")
+    tax: MoneyModel | None = Field(
+        None, description="VAT included in `total` (prices include VAT); null: none"
+    )
     delivery_option: DeliveryOption = DeliveryOption.STANDARD
     total: MoneyModel
     payment_method: PaymentMethod
@@ -228,6 +231,7 @@ class SaleOut(BaseModel):
             buyer=BuyerOut.of(s.buyer, public=public),
             lines=[LineOut.of(x) for x in s.lines],
             delivery_fee=MoneyModel.of(s.delivery_fee),
+            tax=MoneyModel.of(s.tax) if not s.tax.is_zero() else None,
             delivery_option=s.delivery_option,
             total=MoneyModel.of(s.total),  # type: ignore[arg-type]
             payment_method=s.payment_method,
@@ -264,6 +268,9 @@ class OrderOut(BaseModel):
     lines: list[LineOut]
     subtotal: MoneyModel
     delivery_fee: MoneyModel | None = Field(None, description="Included in `total`")
+    tax: MoneyModel | None = Field(
+        None, description="VAT included in `total` (prices include VAT); null: none"
+    )
     delivery_option: DeliveryOption = DeliveryOption.STANDARD
     total: MoneyModel
     units: int
@@ -276,6 +283,7 @@ class OrderOut(BaseModel):
     closed_reason: str | None
     shortages: list[dict[str, object]]
     delivery: DeliveryOut | None = Field(None, description="Where to deliver, when the order is delivered")
+    pay_on_delivery: bool = Field(False, description="The customer pays the courier (SPI) on delivery")
     version: int
 
     @classmethod
@@ -289,6 +297,7 @@ class OrderOut(BaseModel):
             lines=[LineOut.of(x) for x in o.lines],
             subtotal=MoneyModel.of(o.subtotal),  # type: ignore[arg-type]
             delivery_fee=MoneyModel.of(o.delivery_fee),
+            tax=MoneyModel.of(o.tax) if not o.tax.is_zero() else None,
             delivery_option=o.delivery_option,
             total=MoneyModel.of(o.total),  # type: ignore[arg-type]
             units=o.units,
@@ -301,6 +310,7 @@ class OrderOut(BaseModel):
             closed_reason=o.closed_reason,
             shortages=o.shortages,
             delivery=DeliveryOut.of(o.delivery),
+            pay_on_delivery=o.pay_on_delivery,
             version=o.version,
         )
 
@@ -308,6 +318,9 @@ class OrderOut(BaseModel):
 class OrderDetailOut(OrderOut):
     payments: list[PaymentOut]
     sale: SaleOut | None
+    courier_token: str | None = Field(
+        None, description="The courier's link `/d/{token}` (payment on delivery)"
+    )
 
     @classmethod
     def of_view(cls, v: OrderView) -> OrderDetailOut:
@@ -315,6 +328,7 @@ class OrderDetailOut(OrderOut):
             **OrderOut.of(v.order).model_dump(),
             payments=[PaymentOut.of(p) for p in v.payments],
             sale=SaleOut.of(v.sale) if v.sale else None,
+            courier_token=v.order.courier_token,
         )
 
 
@@ -349,14 +363,21 @@ class ShopCheckoutIn(BaseModel):
     note: str | None = Field(None, max_length=500)
     delivery: DeliveryIn | None = Field(None, description="Where to deliver, if the order is delivered")
     delivery_option: DeliveryOption = DeliveryOption.STANDARD
+    pay_on_delivery: bool = Field(
+        False,
+        description="The customer pays the courier on delivery (needs `delivery`; where the shop offers it)",
+    )
 
 
 class ShopCheckoutOut(OrderOut):
     token: str = Field(description="Public token of the payment page `/o/{token}` and its QR code")
+    courier_token: str | None = Field(
+        None, description="The courier's link `/d/{token}`, when paid on delivery"
+    )
 
     @classmethod
     def of(cls, o: Order) -> ShopCheckoutOut:  # type: ignore[override]
-        return cls(**OrderOut.of(o).model_dump(), token=o.token)
+        return cls(**OrderOut.of(o).model_dump(), token=o.token, courier_token=o.courier_token)
 
 
 # --- public pages ----------------------------------------------------------------------------------------
@@ -372,6 +393,53 @@ class VariantPublicOut(BaseModel):
     label: str
     price: MoneyModel | None
     available: bool
+
+
+class CatalogItemOut(BaseModel):
+    product_id: UUID
+    name: str
+    brand: str | None
+    image: str | None
+    price_from: MoneyModel | None = Field(None, description="Lowest variant price")
+    several_prices: bool = Field(False, description="The variants do not all cost the same")
+    available: bool
+
+
+class CatalogOut(BaseModel):
+    shop: ShopPublicOut
+    items: list[CatalogItemOut]
+    methods: list[PaymentMethod] = Field(description="Online payment methods of the shop's market")
+
+    @classmethod
+    def of(cls, c: Catalog) -> CatalogOut:
+        items = []
+        for i in c.items:
+            prices = {
+                m.amount_minor
+                for v in i.product.variants.values()
+                if (m := v.price(c.shop.currency)) is not None
+            }
+            items.append(
+                CatalogItemOut(
+                    product_id=i.product.product_id,
+                    name=i.product.name,
+                    brand=i.product.brand,
+                    image=i.product.images[0] if i.product.images else None,
+                    price_from=MoneyModel.of(i.price_from) if i.price_from else None,
+                    several_prices=len(prices) > 1,
+                    available=i.available,
+                )
+            )
+        return cls(
+            shop=ShopPublicOut(
+                id=c.shop.shop_id,
+                name=c.shop.name,
+                currency=c.shop.currency.value if c.shop.currency else None,
+                country=c.shop.country,
+            ),
+            items=items,
+            methods=c.methods,
+        )
 
 
 def _fee(amount: int | None, shop: ShopProfile) -> MoneyModel | None:
@@ -393,6 +461,7 @@ class StorefrontOut(BaseModel):
         None, description="Order amount from which delivery is free"
     )
     express_fee: MoneyModel | None = Field(None, description="Express delivery fee; null: not offered")
+    pay_on_delivery: bool = Field(False, description="The customer may pay the courier (SPI) on delivery")
 
     @classmethod
     def of(cls, s: Storefront) -> StorefrontOut:
@@ -423,6 +492,7 @@ class StorefrontOut(BaseModel):
             delivery_fee=_fee(s.shop.delivery_fee, s.shop),
             free_delivery_from=_fee(s.shop.free_delivery_from, s.shop),
             express_fee=_fee(s.shop.express_fee, s.shop),
+            pay_on_delivery=s.shop.offers_pay_on_delivery() and PaymentMethod.SPI in s.methods,
         )
 
 
@@ -443,6 +513,9 @@ class PlaceOrderIn(BaseModel):
     whatsapp_consent: bool = Field(
         False, description="The customer ticked: they agree to receive the shop's news on WhatsApp"
     )
+    pay_on_delivery: bool = Field(
+        False, description="Pay the courier (SPI) on delivery: only where the storefront offers it"
+    )
 
 
 class PublicOrderOut(BaseModel):
@@ -456,7 +529,11 @@ class PublicOrderOut(BaseModel):
     buyer_name: str
     lines: list[LineOut]
     delivery_fee: MoneyModel | None = Field(None, description="Included in `total`")
+    tax: MoneyModel | None = Field(
+        None, description="VAT included in `total` (prices include VAT); null: none"
+    )
     delivery_option: DeliveryOption = DeliveryOption.STANDARD
+    pay_on_delivery: bool = False
     total: MoneyModel
     expires_at: datetime | None
     seconds_left: int | None = Field(
@@ -486,7 +563,9 @@ class PublicOrderOut(BaseModel):
             buyer_name=o.buyer.name,
             lines=[LineOut.of(x) for x in o.lines],
             delivery_fee=MoneyModel.of(o.delivery_fee),
+            tax=MoneyModel.of(o.tax) if not o.tax.is_zero() else None,
             delivery_option=o.delivery_option,
+            pay_on_delivery=o.pay_on_delivery,
             total=MoneyModel.of(o.total),  # type: ignore[arg-type]
             expires_at=o.expires_at,
             seconds_left=(
@@ -497,6 +576,45 @@ class PublicOrderOut(BaseModel):
             methods=v.methods,
             payment=PaymentOut.of(v.payments[-1]) if v.payments else None,
             receipt_token=v.sale.token if v.sale else None,
+        )
+
+
+class CourierOut(BaseModel):
+    """The courier's page: no account, the link is the key. Who to call, where to go, how much to collect."""
+
+    number: str
+    status: OrderStatus
+    shop_name: str
+    customer_name: str
+    customer_phone: str
+    delivery: DeliveryOut | None
+    lines: list[LineOut]
+    delivery_fee: MoneyModel | None = Field(None, description="Included in `total`")
+    delivery_option: DeliveryOption = DeliveryOption.STANDARD
+    tax: MoneyModel | None = None
+    total: MoneyModel = Field(description="What the customer pays, delivery fee included")
+    note: str | None
+    can_pay: bool = Field(description="Waiting for the customer's payment: show the SPI QR code")
+    paid_at: datetime | None
+
+    @classmethod
+    def of(cls, v: OrderView, now: datetime) -> CourierOut:
+        o = v.order
+        return cls(
+            number=o.number,
+            status=o.status,
+            shop_name=v.shop.name,
+            customer_name=o.buyer.name,
+            customer_phone=o.buyer.phone,
+            delivery=DeliveryOut.of(o.delivery),
+            lines=[LineOut.of(x) for x in o.lines],
+            delivery_fee=MoneyModel.of(o.delivery_fee),
+            delivery_option=o.delivery_option,
+            tax=MoneyModel.of(o.tax) if not o.tax.is_zero() else None,
+            total=MoneyModel.of(o.total),  # type: ignore[arg-type]
+            note=o.note,
+            can_pay=o.can_pay(now),
+            paid_at=o.paid_at,
         )
 
 

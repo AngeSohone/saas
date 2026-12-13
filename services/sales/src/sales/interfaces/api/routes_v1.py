@@ -368,6 +368,7 @@ def start_checkout(
             note=body.note,
             delivery=body.delivery.to_domain() if body.delivery else None,
             delivery_option=body.delivery_option,
+            pay_on_delivery=body.pay_on_delivery,
         )
         return guard.remember(
             JSONResponse(
