@@ -354,7 +354,7 @@ export function useStartCheckout() {
       courier_phone?: string | null;
       email?: string | null;
       language?: "fr" | "en";
-    courier_fee?: { amount: number; currency: "XOF" | "EUR" | "USD" } | null;
+      courier_fee?: { amount: number; currency: "XOF" | "EUR" | "USD" } | null;
     }) =>
       unwrap(
         api.sales.POST("/api/v1/sales/checkout", {
@@ -406,8 +406,9 @@ export function usePlaceOrder(shopId: string) {
       ...body
     }: {
       key: string;
-      variant_id: string;
+      variant_id?: string | null;
       quantity: number;
+      lines?: { variant_id: string; quantity: number }[] | null;
       phone: string;
       name: string;
       channel: SalesChannel;

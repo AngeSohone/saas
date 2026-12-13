@@ -31,6 +31,7 @@ import {
 } from "@/pages/connect-callback";
 import { CustomerDetailPage, CustomersPage } from "@/pages/customers";
 import { PublicLayout } from "@/pages/public/layout";
+import { CartPage } from "@/pages/public/cart";
 import { CatalogPage } from "@/pages/public/catalog";
 import { CourierPage } from "@/pages/public/courier";
 import { OrderStatusPage, SalesSandboxPage } from "@/pages/public/order";
@@ -218,6 +219,14 @@ const catalogRoute = createRoute({
     return <CatalogPage shopId={shopId} channel={ch} />;
   },
 });
+const cartRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/c/$shopId/cart",
+  component: function Cart() {
+    const { shopId } = cartRoute.useParams();
+    return <CartPage shopId={shopId} />;
+  },
+});
 const publicOrderRoute = createRoute({
   getParentRoute: () => root,
   path: "/o/$token",
@@ -289,6 +298,7 @@ const routeTree = root.addChildren([
   salesSandboxRoute,
   courierRoute,
   catalogRoute,
+  cartRoute,
   receiptRoute,
   route("/", DashboardPage),
   route("/getting-started", GettingStartedPage),

@@ -294,7 +294,8 @@ const fr = {
   shipment: {
     title: "Suivi de livraison",
     hint: "Le client ({{email}}) reçoit un e-mail avec le transporteur et ce numéro de suivi.",
-    noEmail: "Cette commande n'a pas d'e-mail client : il ne sera pas prévenu, mais le suivi s'affiche sur sa page de commande.",
+    noEmail:
+      "Cette commande n'a pas d'e-mail client : il ne sera pas prévenu, mais le suivi s'affiche sur sa page de commande.",
     carrier: "Transporteur",
     code: "Numéro de suivi",
     url: "Lien de suivi",
@@ -308,7 +309,8 @@ const fr = {
     phone: "Numéro du livreur",
     phoneHint: "Le livreur est payé par SPI à ce numéro.",
     fee: "Montant du livreur",
-    feeHint: "Ce que vous reversez au livreur pour cette livraison (frais de livraison du client).",
+    feeHint:
+      "Ce que vous reversez au livreur pour cette livraison (frais de livraison du client).",
     setupHint: "Indiquez le livreur et son montant avant de générer son lien.",
     generate: "Générer le lien du livreur",
     payoutTitle: "Reversement au livreur",
@@ -345,6 +347,7 @@ const fr = {
     subtitle: "Choisissez un article pour le commander.",
     categories: "Catégories",
     all: "Tout",
+    price: "Prix",
     priceMin: "Prix minimum",
     priceMax: "Prix maximum",
     sort: "Trier",
@@ -357,6 +360,25 @@ const fr = {
     from: "dès",
     order: "Commander",
     soldOut: "Épuisé",
+    add: "Ajouter au panier",
+    added: "Ajouté",
+    full: "Panier plein : {{max}} articles au plus par commande.",
+    variant: "Choisir une déclinaison",
+    viewCart: "Voir le panier ({{count}})",
+  },
+  cart: {
+    title: "Votre panier",
+    back: "Continuer mes achats",
+    empty: "Votre panier est vide.",
+    remove: "Retirer {{name}}",
+    less: "Moins",
+    more: "Plus",
+    unavailable:
+      "Cet article n'est plus disponible : retirez-le pour commander.",
+    clear: "Vider le panier",
+    order: "Commander",
+    secure: "Paiement sécurisé avec Gnango",
+    details: "Vos coordonnées",
   },
   catalogShare: {
     open: "Partager le catalogue",
@@ -369,13 +391,15 @@ const fr = {
     copied: "Lien du catalogue copié",
     whatsapp: "WhatsApp",
     facebook: "Facebook",
-    instagram: "Instagram et TikTok : copiez le lien et collez-le dans votre bio, une story ou une publication.",
+    instagram:
+      "Instagram et TikTok : copiez le lien et collez-le dans votre bio, une story ou une publication.",
     qr: "QR code du catalogue",
     cta: "Découvrez nos articles et commandez ici :",
   },
   storefront: {
     email: "E-mail",
-    emailHint: "Pour recevoir la confirmation de votre commande et le suivi de la livraison.",
+    emailHint:
+      "Pour recevoir la confirmation de votre commande et le suivi de la livraison.",
     emailInvalid: "Adresse e-mail invalide.",
     news: "J'accepte que {{shop}} me contacte sur WhatsApp, à ce numéro, pour m'envoyer ses nouveautés et ses offres. C'est facultatif : je peux répondre STOP à tout moment.",
     variant: "Modèle",
@@ -405,6 +429,8 @@ const fr = {
   },
   orderPage: {
     shipped: "Votre commande est expédiée",
+    backToCatalog: "Retour au catalogue",
+    backSoon: "Vous revenez au catalogue dans quelques secondes.",
     track: "Suivre mon colis",
     payOnDelivery:
       "Paiement à la livraison : vous réglerez au livreur par SPI à la réception.",

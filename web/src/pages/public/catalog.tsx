@@ -1,18 +1,12 @@
-import { formatMoney, parseAmount } from "@gnango/api-client";
+import { formatMoney } from "@gnango/api-client";
 import { Link } from "@tanstack/react-router";
-import { ImageOff } from "lucide-react";
+import { Check, ImageOff, ShoppingCart } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  Badge,
-  Button,
-  Card,
-  Input,
-  PageLoader,
-  Select,
-} from "@/components/ui";
+import { Badge, Button, Card, PageLoader, Select } from "@/components/ui";
 import { locale } from "@/i18n";
+import { addToCart, useCart } from "@/lib/cart";
 import { useCatalog } from "@/lib/sales-queries";
 
 import { PublicNotFound } from "./layout";
@@ -32,9 +26,12 @@ export function CatalogPage({
   const page = useCatalog(shopId);
   const [category, setCategory] = useState("");
   const [sort, setSort] = useState<"name" | "asc" | "desc">("name");
-  const [min, setMin] = useState("");
-  const [max, setMax] = useState("");
+  const [pick, setPick] = useState<[number, number] | null>(null);
   const data = page.data;
+  const cart = useCart(shopId);
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const [justAdded, setJustAdded] = useState("");
+  const [full, setFull] = useState(false);
   const currency = (data?.shop.currency ?? "XOF") as "XOF" | "EUR" | "USD";
   const categories = data?.categories ?? [];
   const tops = categories.filter((c) => !c.parent_id);
@@ -47,8 +44,8 @@ export function CatalogPage({
   const children = categories.filter((c) => c.parent_id === openTop);
   const shown = useMemo(() => {
     if (!data) return [];
-    const lo = min.trim() ? parseAmount(min, currency) : null;
-    const hi = max.trim() ? parseAmount(max, currency) : null;
+    const lo = pick?.[0] ?? null;
+    const hi = pick?.[1] ?? null;
     const inCategory = (id: string | null | undefined) =>
       !category ||
       id === category ||
@@ -67,12 +64,29 @@ export function CatalogPage({
       (a, b) =>
         dir * ((a.price_from?.amount ?? 0) - (b.price_from?.amount ?? 0)),
     );
-  }, [data, category, categories, min, max, sort, currency]);
+  }, [data, category, categories, pick, sort]);
+  // the slider spans this shop's own prices, from its cheapest to its dearest article
+  const bounds = useMemo(() => {
+    const prices = (data?.items ?? []).flatMap((i) =>
+      i.price_from ? [i.price_from.amount] : [],
+    );
+    if (prices.length < 2) return null;
+    const lo = Math.min(...prices);
+    const hi = Math.max(...prices);
+    if (lo === hi) return null;
+    const raw = (hi - lo) / 50;
+    const step = Math.max(1, 10 ** Math.floor(Math.log10(raw)));
+    return { lo, hi, step };
+  }, [data]);
+  const low = Math.max(pick?.[0] ?? bounds?.lo ?? 0, bounds?.lo ?? 0);
+  const high = Math.min(pick?.[1] ?? bounds?.hi ?? 0, bounds?.hi ?? 0);
   if (page.isLoading) return <PageLoader />;
   if (!data) return <PublicNotFound />;
   const { shop } = data;
   const items = shown;
-  const filtered = Boolean(category || min.trim() || max.trim());
+  // a shop with many categories lists them in an aside on the left instead of a row of chips
+  const aside = categories.length > 6;
+  const filtered = Boolean(category || pick);
 
   return (
     <div className="flex flex-col gap-5">
@@ -80,155 +94,304 @@ export function CatalogPage({
         <h1 className="font-display text-2xl font-semibold">{shop.name}</h1>
         <p className="text-sm text-muted">{t("catalogPage.subtitle")}</p>
       </header>
-      {data.items.length > 1 && (
-        <div className="flex flex-col gap-3">
-          {tops.length > 0 && (
-            <div
-              className="flex flex-wrap gap-2"
-              role="group"
-              aria-label={t("catalogPage.categories")}
-            >
-              <Button
-                size="sm"
-                variant={category ? "secondary" : "primary"}
-                aria-pressed={!category}
-                onClick={() => setCategory("")}
-              >
-                {t("catalogPage.all")}
-              </Button>
-              {tops.map((c) => (
-                <Button
-                  key={c.id}
-                  size="sm"
-                  variant={openTop === c.id ? "primary" : "secondary"}
-                  aria-pressed={openTop === c.id}
-                  onClick={() => setCategory(c.id)}
-                >
-                  {c.name}
-                </Button>
-              ))}
-            </div>
-          )}
-          {children.length > 0 && (
-            <div className="flex flex-wrap gap-2" role="group">
-              <Button
-                size="sm"
-                variant={category === openTop ? "primary" : "ghost"}
-                aria-pressed={category === openTop}
-                onClick={() => setCategory(openTop)}
-              >
-                {t("catalogPage.all")}
-              </Button>
-              {children.map((c) => (
-                <Button
-                  key={c.id}
-                  size="sm"
-                  variant={category === c.id ? "primary" : "ghost"}
-                  aria-pressed={category === c.id}
-                  onClick={() => setCategory(c.id)}
-                >
-                  {c.name}
-                </Button>
-              ))}
-            </div>
-          )}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Input
-              inputMode="decimal"
-              aria-label={t("catalogPage.priceMin")}
-              placeholder={t("catalogPage.priceMin")}
-              value={min}
-              onChange={(e) => setMin(e.target.value)}
-            />
-            <Input
-              inputMode="decimal"
-              aria-label={t("catalogPage.priceMax")}
-              placeholder={t("catalogPage.priceMax")}
-              value={max}
-              onChange={(e) => setMax(e.target.value)}
-            />
-            <Select
-              className="col-span-2"
-              aria-label={t("catalogPage.sort")}
-              value={sort}
-              onChange={(e) => setSort(e.target.value as typeof sort)}
-            >
-              <option value="name">{t("catalogPage.sortName")}</option>
-              <option value="asc">{t("catalogPage.sortAsc")}</option>
-              <option value="desc">{t("catalogPage.sortDesc")}</option>
-            </Select>
-          </div>
-        </div>
-      )}
-      {items.length === 0 ? (
-        <p className="rounded-md bg-surface px-4 py-6 text-center text-sm text-muted">
-          {filtered ? t("catalogPage.noMatch") : t("catalogPage.empty")}
-          {filtered && (
-            <Button
-              className="ml-2"
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setCategory("");
-                setMin("");
-                setMax("");
-              }}
-            >
-              {t("catalogPage.reset")}
-            </Button>
-          )}
-        </p>
-      ) : (
-        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-          {items.map((item) => (
-            <li key={item.product_id}>
-              <Link
-                to="/p/$shopId/$productId"
-                params={{ shopId, productId: item.product_id }}
-                search={channel ? { ch: channel } : {}}
-                className="block h-full focus-visible:outline-2 focus-visible:outline-offset-2"
-              >
-                <Card className="flex h-full flex-col gap-2 p-0">
-                  {item.image ? (
-                    <img
-                      src={item.image}
-                      alt=""
-                      loading="lazy"
-                      className="aspect-square w-full rounded-t-lg object-cover"
-                    />
-                  ) : (
-                    <div className="grid aspect-square w-full place-items-center rounded-t-lg bg-surface text-muted">
-                      <ImageOff className="size-8" aria-hidden />
+      <div
+        className={
+          aside ? "grid items-start gap-5 md:grid-cols-[13rem_1fr]" : "contents"
+        }
+      >
+        {aside && (
+          <nav
+            aria-label={t("catalogPage.categories")}
+            className="flex flex-col gap-0.5 rounded-2xl bg-surface p-2 shadow-md md:sticky md:top-3 md:max-h-[calc(100dvh-2rem)] md:overflow-y-auto"
+          >
+            {[{ id: "", name: t("catalogPage.all") }, ...tops].map((c) => {
+              const active = c.id ? openTop === c.id : !category;
+              return (
+                <div key={c.id || "all"}>
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setCategory(c.id)}
+                    className={`w-full rounded-full px-4 py-2 text-left text-sm transition-colors ${active ? "bg-brand-soft font-medium text-ink" : "text-ink/80 hover:bg-canvas"}`}
+                  >
+                    {c.name}
+                  </button>
+                  {active && c.id && children.length > 0 && (
+                    <div className="ml-4 mt-0.5 flex flex-col gap-0.5 border-l border-line pl-2">
+                      {children.map((k) => (
+                        <button
+                          key={k.id}
+                          type="button"
+                          aria-pressed={category === k.id}
+                          onClick={() => setCategory(k.id)}
+                          className={`rounded-full px-3 py-1.5 text-left text-sm ${category === k.id ? "bg-brand-soft font-medium" : "text-ink/70 hover:bg-canvas"}`}
+                        >
+                          {k.name}
+                        </button>
+                      ))}
                     </div>
                   )}
-                  <div className="flex flex-1 flex-col gap-1 px-3 pb-3">
-                    <p className="font-medium">{item.name}</p>
-                    {item.price_from && (
-                      <p className="text-sm">
-                        {item.several_prices && (
-                          <span className="text-muted">
-                            {t("catalogPage.from")}{" "}
-                          </span>
-                        )}
-                        {formatMoney(item.price_from, locale())}
-                      </p>
-                    )}
-                    <span className="mt-auto pt-1">
-                      {item.available ? (
-                        <span className="text-sm font-medium text-accent">
-                          {t("catalogPage.order")}
-                        </span>
-                      ) : (
-                        <Badge>{t("catalogPage.soldOut")}</Badge>
-                      )}
-                    </span>
+                </div>
+              );
+            })}
+          </nav>
+        )}
+        <div className="flex min-w-0 flex-col gap-5">
+          {data.items.length > 1 && (
+            <div className="flex flex-col gap-3">
+              {!aside && tops.length > 0 && (
+                <div
+                  className="flex flex-wrap gap-2"
+                  role="group"
+                  aria-label={t("catalogPage.categories")}
+                >
+                  <Button
+                    size="sm"
+                    variant={category ? "secondary" : "primary"}
+                    aria-pressed={!category}
+                    onClick={() => setCategory("")}
+                  >
+                    {t("catalogPage.all")}
+                  </Button>
+                  {tops.map((c) => (
+                    <Button
+                      key={c.id}
+                      size="sm"
+                      variant={openTop === c.id ? "primary" : "secondary"}
+                      aria-pressed={openTop === c.id}
+                      onClick={() => setCategory(c.id)}
+                    >
+                      {c.name}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {!aside && children.length > 0 && (
+                <div className="flex flex-wrap gap-2" role="group">
+                  <Button
+                    size="sm"
+                    variant={category === openTop ? "primary" : "ghost"}
+                    aria-pressed={category === openTop}
+                    onClick={() => setCategory(openTop)}
+                  >
+                    {t("catalogPage.all")}
+                  </Button>
+                  {children.map((c) => (
+                    <Button
+                      key={c.id}
+                      size="sm"
+                      variant={category === c.id ? "primary" : "ghost"}
+                      aria-pressed={category === c.id}
+                      onClick={() => setCategory(c.id)}
+                    >
+                      {c.name}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {bounds && (
+                  <div className="col-span-2 flex flex-col gap-1 sm:col-span-4">
+                    <p className="flex justify-between text-sm">
+                      <span className="text-muted">
+                        {t("catalogPage.price")}
+                      </span>
+                      <span className="font-medium tabular-nums">
+                        {formatMoney({ amount: low, currency }, locale())} –{" "}
+                        {formatMoney({ amount: high, currency }, locale())}
+                      </span>
+                    </p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <input
+                        type="range"
+                        className="range-green w-full"
+                        aria-label={t("catalogPage.priceMin")}
+                        min={bounds.lo}
+                        max={bounds.hi}
+                        step={bounds.step}
+                        value={low}
+                        onChange={(e) => {
+                          const v = Math.min(Number(e.target.value), high);
+                          setPick([v, high]);
+                        }}
+                      />
+                      <input
+                        type="range"
+                        className="range-green w-full"
+                        aria-label={t("catalogPage.priceMax")}
+                        min={bounds.lo}
+                        max={bounds.hi}
+                        step={bounds.step}
+                        value={high}
+                        onChange={(e) => {
+                          const n = Number(e.target.value);
+                          // the last notch is the dearest article, whatever the step
+                          const v = Math.max(
+                            n >= bounds.hi - bounds.step ? bounds.hi : n,
+                            low,
+                          );
+                          setPick([low, v]);
+                        }}
+                      />
+                    </div>
                   </div>
-                </Card>
+                )}
+                <Select
+                  className="col-span-2"
+                  aria-label={t("catalogPage.sort")}
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as typeof sort)}
+                >
+                  <option value="name">{t("catalogPage.sortName")}</option>
+                  <option value="asc">{t("catalogPage.sortAsc")}</option>
+                  <option value="desc">{t("catalogPage.sortDesc")}</option>
+                </Select>
+              </div>
+            </div>
+          )}
+          {items.length === 0 ? (
+            <p className="rounded-md bg-surface px-4 py-6 text-center text-sm text-muted">
+              {filtered ? t("catalogPage.noMatch") : t("catalogPage.empty")}
+              {filtered && (
+                <Button
+                  className="ml-2"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setCategory("");
+                    setPick(null);
+                  }}
+                >
+                  {t("catalogPage.reset")}
+                </Button>
+              )}
+            </p>
+          ) : (
+            <ul
+              className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${aside ? "" : "lg:grid-cols-4"}`}
+            >
+              {items.map((item) => (
+                <li key={item.product_id}>
+                  <Card className="flex h-full flex-col gap-0 overflow-hidden p-0">
+                    <Link
+                      to="/p/$shopId/$productId"
+                      params={{ shopId, productId: item.product_id }}
+                      search={channel ? { ch: channel } : {}}
+                      className="flex flex-1 flex-col focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      {item.image ? (
+                        <img
+                          src={item.image}
+                          alt=""
+                          loading="lazy"
+                          className="aspect-square w-full object-cover"
+                        />
+                      ) : (
+                        <div className="grid aspect-square w-full place-items-center bg-surface text-muted">
+                          <ImageOff className="size-8" aria-hidden />
+                        </div>
+                      )}
+                      <div className="flex flex-1 flex-col gap-1 px-3 pt-3 pb-2">
+                        <p className="font-medium">{item.name}</p>
+                        {item.price_from && (
+                          <p className="text-sm font-semibold tabular-nums">
+                            {item.several_prices && (
+                              <span className="font-normal text-muted">
+                                {t("catalogPage.from")}{" "}
+                              </span>
+                            )}
+                            {formatMoney(item.price_from, locale())}
+                          </p>
+                        )}
+                        {!item.available && (
+                          <Badge>{t("catalogPage.soldOut")}</Badge>
+                        )}
+                      </div>
+                    </Link>
+                    {item.available && (
+                      <div className="flex flex-col gap-2 px-3 pb-3">
+                        {(item.variants ?? []).filter((v) => v.available)
+                          .length > 1 && (
+                          <Select
+                            aria-label={t("catalogPage.variant")}
+                            value={
+                              picked[item.product_id] ??
+                              (item.variants ?? []).find((v) => v.available)
+                                ?.variant_id
+                            }
+                            onChange={(e) =>
+                              setPicked({
+                                ...picked,
+                                [item.product_id]: e.target.value,
+                              })
+                            }
+                          >
+                            {(item.variants ?? [])
+                              .filter((v) => v.available)
+                              .map((v) => (
+                                <option key={v.variant_id} value={v.variant_id}>
+                                  {v.label} · {formatMoney(v.price, locale())}
+                                </option>
+                              ))}
+                          </Select>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          className="w-full justify-center whitespace-nowrap px-2 text-[13px]"
+                          onClick={() => {
+                            const variantId =
+                              picked[item.product_id] ??
+                              (item.variants ?? []).find((v) => v.available)
+                                ?.variant_id;
+                            if (!variantId) return;
+                            const next = addToCart(
+                              cart.lines,
+                              variantId,
+                              data.max_units,
+                            );
+                            setFull(next === null);
+                            if (!next) return;
+                            cart.set(next);
+                            setJustAdded(item.product_id);
+                            setTimeout(() => setJustAdded(""), 1500);
+                          }}
+                        >
+                          {justAdded === item.product_id ? (
+                            <Check className="size-4" aria-hidden />
+                          ) : (
+                            <ShoppingCart className="size-4" aria-hidden />
+                          )}
+                          {justAdded === item.product_id
+                            ? t("catalogPage.added")
+                            : t("catalogPage.add")}
+                        </Button>
+                      </div>
+                    )}
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          )}
+          {full && (
+            <p role="alert" className="text-sm text-danger">
+              {t("catalogPage.full", { max: data.max_units })}
+            </p>
+          )}
+          {cart.count > 0 && (
+            <div className="sticky bottom-3 flex justify-center">
+              <Link
+                to="/c/$shopId/cart"
+                params={{ shopId }}
+                className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-white shadow-lg"
+              >
+                <ShoppingCart className="size-4" aria-hidden />
+                {t("catalogPage.viewCart", { count: cart.count })}
               </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

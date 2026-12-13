@@ -294,7 +294,8 @@ const en: Messages = {
   shipment: {
     title: "Delivery tracking",
     hint: "The customer ({{email}}) gets an email with the carrier and this tracking number.",
-    noEmail: "This order has no customer email: they will not be told, but tracking shows on their order page.",
+    noEmail:
+      "This order has no customer email: they will not be told, but tracking shows on their order page.",
     carrier: "Carrier",
     code: "Tracking number",
     url: "Tracking link",
@@ -308,8 +309,10 @@ const en: Messages = {
     phone: "Courier's number",
     phoneHint: "The courier is paid by SPI at this number.",
     fee: "Courier's amount",
-    feeHint: "What you pay the courier for this delivery (the customer's delivery fee).",
-    setupHint: "Enter the courier and their amount before generating their link.",
+    feeHint:
+      "What you pay the courier for this delivery (the customer's delivery fee).",
+    setupHint:
+      "Enter the courier and their amount before generating their link.",
     generate: "Generate the courier's link",
     payoutTitle: "Courier payout",
     payoutBody: "{{amount}} to pay to {{phone}} by SPI.",
@@ -345,6 +348,7 @@ const en: Messages = {
     subtitle: "Pick an item to order it.",
     categories: "Categories",
     all: "All",
+    price: "Price",
     priceMin: "Minimum price",
     priceMax: "Maximum price",
     sort: "Sort",
@@ -357,6 +361,24 @@ const en: Messages = {
     from: "from",
     order: "Order",
     soldOut: "Sold out",
+    add: "Add to cart",
+    added: "Added",
+    full: "Cart full: {{max}} items at most per order.",
+    variant: "Choose an option",
+    viewCart: "View cart ({{count}})",
+  },
+  cart: {
+    title: "Your cart",
+    back: "Keep shopping",
+    empty: "Your cart is empty.",
+    remove: "Remove {{name}}",
+    less: "Less",
+    more: "More",
+    unavailable: "This item is no longer available: remove it to order.",
+    clear: "Empty the cart",
+    order: "Order",
+    secure: "Secure payment with Gnango",
+    details: "Your details",
   },
   catalogShare: {
     open: "Share the catalogue",
@@ -369,7 +391,8 @@ const en: Messages = {
     copied: "Catalogue link copied",
     whatsapp: "WhatsApp",
     facebook: "Facebook",
-    instagram: "Instagram and TikTok: copy the link and paste it in your bio, a story or a post.",
+    instagram:
+      "Instagram and TikTok: copy the link and paste it in your bio, a story or a post.",
     qr: "Catalogue QR code",
     cta: "See our items and order here:",
   },
@@ -403,6 +426,8 @@ const en: Messages = {
   },
   orderPage: {
     shipped: "Your order has shipped",
+    backToCatalog: "Back to the catalogue",
+    backSoon: "You are going back to the catalogue in a few seconds.",
     track: "Track my parcel",
     payOnDelivery:
       "Pay on delivery: you will pay the courier by SPI when it arrives.",

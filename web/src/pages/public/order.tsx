@@ -53,15 +53,34 @@ export function OrderStatusPage({ token }: { token: string }) {
 function OrderStatus({ order }: { order: PublicOrder }) {
   const { t } = useTranslation();
   const productId = order.lines[0]?.product_id;
-  // Paid while this page was open: close it once the customer has seen the confirmation. A browser only
-  // lets a script close a page that a script opened, so otherwise the confirmation stays with a close button.
+  // Paid while this page was open: once the customer has seen the confirmation, a page opened by a script
+  // closes (a browser refuses to close any other), and any other page goes back to the shop's catalogue.
+  // Coming back later to an old paid order leaves the page as it is.
+  const navigate = useNavigate();
   const seen = useRef(order.status);
+  // the payment page sends the customer back here already paid: remember they saw it unpaid in this tab
+  const flag = `gnango.unpaid.${order.token}`;
+  const waited = sessionStorage.getItem(flag) === "1";
+  const justPaid =
+    order.status === "paid" && (seen.current !== "paid" || waited);
   useEffect(() => {
-    if (order.status !== "paid") return;
-    if (seen.current === "paid" && !window.opener) return; // came back to an old receipt: leave it open
-    const timer = window.setTimeout(() => window.close(), 3000);
+    if (order.status !== "paid") {
+      sessionStorage.setItem(flag, "1");
+      return;
+    }
+    if (!justPaid && !window.opener) return;
+    const timer = window.setTimeout(() => {
+      sessionStorage.removeItem(flag);
+      if (window.opener) window.close();
+      else
+        void navigate({
+          to: "/c/$shopId",
+          params: { shopId: order.shop.id },
+          search: { ch: undefined },
+        });
+    }, 8000);
     return () => window.clearTimeout(timer);
-  }, [order.status]);
+  }, [order.status, order.shop.id, navigate, flag, justPaid]);
   const back = productId ? (
     <Link
       to="/p/$shopId/$productId"
@@ -130,13 +149,20 @@ function OrderStatus({ order }: { order: PublicOrder }) {
               </Button>
             </Link>
           )}
-          <Button
-            className="mt-2"
-            variant="secondary"
-            onClick={() => window.close()}
+          <Link
+            to="/c/$shopId"
+            params={{ shopId: order.shop.id }}
+            search={{ ch: undefined }}
           >
-            {t("orderPage.closePage")}
-          </Button>
+            <Button className="mt-2 w-full" variant="secondary">
+              {t("orderPage.backToCatalog")}
+            </Button>
+          </Link>
+          {justPaid && (
+            <p className="mt-2 text-center text-xs text-muted">
+              {t("orderPage.backSoon")}
+            </p>
+          )}
         </State>
       )}
       {order.status === "out_of_stock" && (
@@ -241,7 +267,7 @@ function State({
       <div
         className={cn(
           "mb-3 flex size-12 items-center justify-center rounded-2xl",
-          tone === "brand" && "bg-brand-soft text-brand",
+          tone === "brand" && "bg-brand-soft text-brand-text",
           tone === "danger" && "bg-danger-soft text-danger",
           tone === "neutral" && "bg-canvas text-muted",
         )}
