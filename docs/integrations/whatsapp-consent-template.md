@@ -31,6 +31,23 @@ setting `WHATSAPP_OPTIN_TEMPLATE` and sending anything.
 payloads with `OPTIN_YES:<customer id>` and `OPTIN_NO:<customer id>`, which is how the answer finds the
 right customer.
 
+## The announcement sent to customers who said yes (template `gnango_news`)
+
+"Send to customers" on a product's WhatsApp publication sends this message, one per customer, only to the shop's
+customers whose consent is `granted` (owner only; a retry with the same Idempotency-Key never sends twice).
+Submit it to Meta like the opt-in message, and wait for **Approved** before setting `WHATSAPP_NEWS_TEMPLATE`.
+
+| | Français (`fr`) | English (`en`) |
+|---|---|---|
+| Body | Bonjour, {{1}} vous présente : {{2}}. Voir et payer en ligne : {{3}} | Hello, {{1}} presents: {{2}}. See and pay online: {{3}} |
+| Footer | Répondez STOP à tout moment pour ne plus recevoir de messages. | Reply STOP at any time to stop receiving messages. |
+
+`{{1}}` shop name, `{{2}}` product name, `{{3}}` link. Sample values for the review: `Boutique Awa`, `Wax pagne 6 yards`,
+`https://gnango.example/p/…`. Set `PUBLIC_API_URL` so the link is the share page (it carries the preview card);
+without it the link is the payment page. Meta will most likely class it as *Marketing* (paid per message, outside the
+24-hour window). Up to 500 customers per announcement; a customer whose message WhatsApp refuses is counted as
+failed and does not stop the others. A shop that has not set WhatsApp up gets `WHATSAPP_UNAVAILABLE`.
+
 ## Setting it up
 
 1. A WhatsApp Business account and a phone number for Gnango (Meta Business Manager → WhatsApp).
