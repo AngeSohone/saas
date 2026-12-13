@@ -43,6 +43,7 @@ const SERVICES: Record<string, string[]> = {
     "orders",
     "payments",
     "sales",
+    "whatsapp/news",
     "public",
   ],
 };

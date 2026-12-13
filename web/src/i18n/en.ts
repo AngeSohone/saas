@@ -954,6 +954,21 @@ const en: Messages = {
       local:
         "On localhost WhatsApp cannot load the preview card: it will show with Gnango's public address.",
     },
+    news: {
+      open: "Send to customers ({{count}})",
+      title: "Send to customers who agreed",
+      hint: "The message goes straight to WhatsApp, one per customer, from Gnango's number. Only customers of your shop who agreed to receive your news get it.",
+      audience_one:
+        '{{count}} customer will receive the announcement of "{{product}}".',
+      audience_other:
+        '{{count}} customers will receive the announcement of "{{product}}".',
+      nobody:
+        "No customer has agreed to receive your news yet. Ask for their consent from the customer page, or with the checkbox on the payment page.",
+      send: "Send to {{count}} customer(s)",
+      done: "Sent: {{sent}} · refused by WhatsApp: {{failed}}",
+      footnote:
+        "Each customer can reply STOP at any time and will receive nothing more from your shop. The message is a template to be approved by Meta.",
+    },
     channel: {
       facebook: "Facebook Shop",
       whatsapp: "WhatsApp Business",

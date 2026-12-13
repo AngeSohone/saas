@@ -968,6 +968,20 @@ const fr = {
       local:
         "En local, WhatsApp ne peut pas charger la carte d'aperçu : elle s'affichera avec l'adresse publique de Gnango.",
     },
+    news: {
+      open: "Envoyer aux clients ({{count}})",
+      title: "Envoyer aux clients qui ont accepté",
+      hint: "Le message part directement sur WhatsApp, un par client, depuis le numéro de Gnango. Seuls reçoivent le message les clients de votre boutique qui ont accepté de recevoir vos nouveautés.",
+      audience_one: "{{count}} client recevra l'annonce de « {{product}} ».",
+      audience_other:
+        "{{count}} clients recevront l'annonce de « {{product}} ».",
+      nobody:
+        "Aucun client n'a encore accepté de recevoir vos nouveautés. Demandez leur accord depuis la fiche client, ou avec la case à cocher de la page de paiement.",
+      send: "Envoyer à {{count}} client(s)",
+      done: "Envoyé : {{sent}} · refusé par WhatsApp : {{failed}}",
+      footnote:
+        "Chaque client peut répondre STOP à tout moment : il ne recevra plus rien de votre boutique. Le message est un modèle à faire approuver par Meta.",
+    },
     channel: {
       facebook: "Facebook Shop",
       whatsapp: "WhatsApp Business",

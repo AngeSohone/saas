@@ -21,6 +21,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SocialPreview } from "@/components/social-preview";
+import { WhatsAppNews } from "@/components/whatsapp-news";
 import { WhatsAppGroupShare } from "@/components/whatsapp-group-share";
 import { useToast } from "@/components/toast";
 import {
@@ -289,6 +290,7 @@ function CampaignView({
                   </span>
                 )}
                 {c === "whatsapp" && <WhatsAppGroupShare campaign={campaign} />}
+                {c === "whatsapp" && <WhatsAppNews campaign={campaign} />}
                 {owner && !why && (
                   <Button
                     size="sm"

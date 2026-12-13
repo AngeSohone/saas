@@ -412,3 +412,27 @@ export function useReceipt(token: string) {
 
 export const receiptPdfUrl = (token: string) =>
   `${config.apiBaseUrl}/api/v1/public/receipts/${encodeURIComponent(token)}/pdf`;
+
+// --- WhatsApp news to the customers who agreed ----------------------------------------------------------
+/** Owner: how many customers would receive an announcement (those who said yes). */
+export function useNewsAudience(enabled: boolean) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("customers", "news-audience"),
+    enabled,
+    queryFn: () => unwrap(api.sales.GET("/api/v1/whatsapp/news/audience", {})),
+  });
+}
+
+/** Owner: announce a product to every customer who agreed; the key makes a retry or a double click harmless. */
+export function useSendNews() {
+  return useMutation({
+    mutationFn: ({ key, productId }: { key: string; productId: string }) =>
+      unwrap(
+        api.sales.POST("/api/v1/whatsapp/news", {
+          headers: { "Idempotency-Key": key },
+          body: { product_id: productId },
+        }),
+      ),
+  });
+}
