@@ -260,6 +260,7 @@ export function Dialog({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -276,7 +277,17 @@ export function Dialog({
     >
       {open && (
         <div className="flex flex-col">
-          <h2 className="border-b border-line px-5 py-4 text-lg font-semibold">{title}</h2>
+          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+            <h2 className="text-lg font-semibold">{title}</h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t("common.close")}
+              className="-mr-2 grid size-9 shrink-0 place-items-center rounded-md text-muted hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <X className="size-5" aria-hidden />
+            </button>
+          </div>
           <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
           {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
         </div>

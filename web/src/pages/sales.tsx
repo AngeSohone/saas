@@ -1,6 +1,9 @@
 import {
+  amountToInput,
   formatMoney,
+  type OrderDetail,
   type OrderStatus,
+  parseAmount,
   type SalePaymentStatus,
   type SalesChannel,
 } from "@gnango/api-client";
@@ -24,6 +27,8 @@ import {
   CardTitle,
   EmptyState,
   ErrorBanner,
+  Field,
+  Input,
   PageHeader,
   Select,
   Spinner,
@@ -33,11 +38,13 @@ import {
 } from "@/components/ui";
 import { locale } from "@/i18n";
 import {
+  useAssignCourier,
   useCancelOrder,
   useOrder,
   useOrders,
   usePayments,
   useSales,
+  useSettleCourier,
 } from "@/lib/sales-queries";
 import { formatDateTime } from "@/lib/utils";
 import { useShop } from "@/shop";
@@ -430,9 +437,10 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
               </p>
             </Card>
           )}
-          {o.courier_token && (
-            <CourierLinkCard token={o.courier_token} number={o.number} />
-          )}
+          {o.pay_on_delivery &&
+            (open || (o.status === "paid" && o.courier_fee)) && (
+              <CourierCard order={o} open={open} />
+            )}
           <Card>
             <CardTitle>{t("payments.title")}</CardTitle>
             {o.payments.length === 0 ? (
@@ -631,41 +639,149 @@ export function PaymentsPage() {
 }
 
 /** Payment on delivery: the link to give the courier (customer contact, address, amount, SPI QR code). */
-function CourierLinkCard({ token, number }: { token: string; number: string }) {
+/**
+ * Côte d'Ivoire, paid on delivery. Before the courier's link exists: their phone (SPI pays them there) and
+ * what they are paid. Then the link. Once the customer has paid: what the shop still owes the courier.
+ */
+function CourierCard({ order, open }: { order: OrderDetail; open: boolean }) {
   const { t } = useTranslation();
   const toast = useToast();
   const shopName = useShop().current?.name ?? "";
-  const link = `${window.location.origin}/d/${token}`;
-  const text = t("newSale.courierText", { shop: shopName, number, url: link });
+  const currency = order.total.currency;
+  const assign = useAssignCourier(order.id);
+  const settle = useSettleCourier(order.id);
+  const [phone, setPhone] = useState("");
+  const [fee, setFee] = useState(
+    amountToInput(order.delivery_fee?.amount ?? null, currency),
+  );
+  const amount = parseAmount(fee, currency);
+  const token = order.courier_token;
+  const link = token ? `${window.location.origin}/d/${token}` : "";
+  const text = t("newSale.courierText", {
+    shop: shopName,
+    number: order.number,
+    url: link,
+  });
+  const owed = order.courier_fee
+    ? formatMoney(order.courier_fee, locale())
+    : "";
+
+  if (!open) {
+    return (
+      <Card>
+        <CardTitle>{t("courier.payoutTitle")}</CardTitle>
+        <p className="text-sm">
+          {t("courier.payoutBody", { amount: owed, phone: order.courier_phone })}
+        </p>
+        {order.courier_settled_at ? (
+          <p className="mt-2 text-sm text-muted">
+            {t("courier.payoutDone", {
+              date: formatDateTime(order.courier_settled_at, locale()),
+            })}
+          </p>
+        ) : (
+          <>
+            <p className="mt-2 text-sm text-warning">
+              {t("courier.payoutDue")}
+            </p>
+            <Button
+              className="mt-3"
+              size="sm"
+              loading={settle.isPending}
+              onClick={() => settle.mutate()}
+            >
+              {t("courier.payoutMark")}
+            </Button>
+            <ErrorBanner error={settle.error} />
+          </>
+        )}
+      </Card>
+    );
+  }
   return (
     <Card>
       <CardTitle>{t("courier.cardTitle")}</CardTitle>
-      <p className="mb-3 text-sm text-muted">{t("courier.cardHint")}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() =>
-            void navigator.clipboard
-              .writeText(link)
-              .then(() => toast(t("newSale.linkCopied")))
-          }
+      {!token ? (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (amount === null || phone.trim().length < 6) return;
+            assign.mutate({
+              phone: phone.trim(),
+              fee: { amount, currency },
+            });
+          }}
         >
-          {t("newSale.copyLink")}
-        </Button>
-        <a
-          href={`https://wa.me/?text=${encodeURIComponent(text)}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          <Button size="sm">{t("newSale.sendCourierWhatsApp")}</Button>
-        </a>
-        <a href={link} target="_blank" rel="noreferrer">
-          <Button size="sm" variant="ghost">
-            {t("newSale.openLink")}
-          </Button>
-        </a>
-      </div>
+          <p className="text-sm text-muted">{t("courier.setupHint")}</p>
+          <Field label={t("courier.phone")} hint={t("courier.phoneHint")}>
+            {(p) => (
+              <Input
+                {...p}
+                type="tel"
+                inputMode="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field label={t("courier.fee")} hint={t("courier.feeHint")}>
+            {(p) => (
+              <Input
+                {...p}
+                inputMode="decimal"
+                value={fee}
+                onChange={(e) => setFee(e.target.value)}
+              />
+            )}
+          </Field>
+          <ErrorBanner error={assign.error} />
+          <div>
+            <Button
+              type="submit"
+              loading={assign.isPending}
+              disabled={amount === null || phone.trim().length < 6}
+            >
+              {t("courier.generate")}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <p className="mb-1 text-sm text-muted">{t("courier.cardHint")}</p>
+          <p className="mb-3 text-sm">
+            {t("courier.payoutBody", {
+              amount: owed,
+              phone: order.courier_phone,
+            })}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(link)
+                  .then(() => toast(t("newSale.linkCopied")))
+              }
+            >
+              {t("newSale.copyLink")}
+            </Button>
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(text)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Button size="sm">{t("newSale.sendCourierWhatsApp")}</Button>
+            </a>
+            <a href={link} target="_blank" rel="noreferrer">
+              <Button size="sm" variant="ghost">
+                {t("newSale.openLink")}
+              </Button>
+            </a>
+          </div>
+        </>
+      )}
     </Card>
   );
 }

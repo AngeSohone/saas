@@ -200,6 +200,36 @@ export function useCancelOrder() {
   });
 }
 
+export function useAssignCourier(orderId: string) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (body: {
+      phone: string;
+      fee: { amount: number; currency: "XOF" | "EUR" | "USD" };
+    }) =>
+      unwrap(
+        api.sales.PUT("/api/v1/orders/{order_id}/courier", {
+          params: { path: { order_id: orderId } },
+          body,
+        }),
+      ),
+    onSettled: () => invalidate("orders"),
+  });
+}
+
+export function useSettleCourier(orderId: string) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.sales.POST("/api/v1/orders/{order_id}/courier/settled", {
+          params: { path: { order_id: orderId } },
+        }),
+      ),
+    onSettled: () => invalidate("orders"),
+  });
+}
+
 export function usePayments(filters: {
   status?: SalePaymentStatus;
   cursor?: string;
@@ -249,6 +279,19 @@ export function useRecentSales(enabled = true) {
   });
 }
 
+/** The latest orders, followed every 15 s (the notification for owners and sellers: "a customer ordered"). */
+export function useRecentOrders() {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("orders", "recent"),
+    refetchInterval: 15_000,
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/orders", { params: { query: { limit: 10 } } }),
+      ),
+  });
+}
+
 export interface ShopSaleInput {
   key: string;
   lines: {
@@ -290,6 +333,8 @@ export function useStartCheckout() {
       delivery?: { line: string; city: string } | null;
       delivery_option?: "standard" | "express";
       pay_on_delivery?: boolean;
+    courier_phone?: string | null;
+    courier_fee?: { amount: number; currency: "XOF" | "EUR" | "USD" } | null;
     }) =>
       unwrap(
         api.sales.POST("/api/v1/sales/checkout", {

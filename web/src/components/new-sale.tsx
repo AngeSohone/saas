@@ -95,6 +95,8 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
   const [note, setNote] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
+  const [courierPhone, setCourierPhone] = useState("");
+  const [courierFee, setCourierFee] = useState("");
   const [done, setDone] = useState<Sale | null>(null);
 
   const digits = useDebounced(phone.replace(/\D/g, ""), 300);
@@ -139,7 +141,11 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
     (name.trim() || match) &&
     (!needsHandle || handle.trim()) &&
     (!address.trim() || city.trim()) &&
-    (method !== ON_DELIVERY || (address.trim().length >= 3 && city.trim()));
+    (method !== ON_DELIVERY ||
+      (address.trim().length >= 3 &&
+        city.trim() &&
+        courierPhone.trim().length >= 6 &&
+        parseAmount(courierFee, currency) !== null));
 
   const submit = () => {
     const common = {
@@ -163,6 +169,11 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
             ? { line: address.trim(), city: city.trim() }
             : null,
           pay_on_delivery: method === ON_DELIVERY,
+          courier_phone: method === ON_DELIVERY ? courierPhone.trim() : null,
+          courier_fee:
+            method === ON_DELIVERY
+              ? { amount: parseAmount(courierFee, currency) ?? 0, currency }
+              : null,
         },
         {
           onSuccess: (o) =>
@@ -454,6 +465,34 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
                     />
                   )}
                 </Field>
+              )}
+              {method === ON_DELIVERY && (
+                <>
+                  <Field
+                    label={t("courier.phone")}
+                    hint={t("courier.phoneHint")}
+                  >
+                    {(p) => (
+                      <Input
+                        {...p}
+                        type="tel"
+                        inputMode="tel"
+                        value={courierPhone}
+                        onChange={(e) => setCourierPhone(e.target.value)}
+                      />
+                    )}
+                  </Field>
+                  <Field label={t("courier.fee")} hint={t("courier.feeHint")}>
+                    {(p) => (
+                      <Input
+                        {...p}
+                        inputMode="decimal"
+                        value={courierFee}
+                        onChange={(e) => setCourierFee(e.target.value)}
+                      />
+                    )}
+                  </Field>
+                </>
               )}
             </>
           )}

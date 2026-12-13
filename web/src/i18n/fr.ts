@@ -201,10 +201,15 @@ const fr = {
     mobile_money: "Mobile money",
   },
   notifications: {
-    title: "Ventes payées",
-    bell: "Notifications : {{count}} nouvelle(s) vente(s)",
+    title: "Notifications",
+    ordersTitle: "Commandes des clients",
+    noOrders: "Aucune commande pour le moment.",
+    salesTitle: "Ventes payées",
+    onDelivery: "paiement à la livraison",
+    bell: "Notifications : {{count}} nouveauté(s)",
     empty: "Aucune vente payée pour le moment.",
     toast: "Nouvelle vente payée : {{customer}} · {{total}}",
+    orderToast: "Nouvelle commande : {{customer}} · {{items}}",
   },
   newSale: {
     onDelivery: "Paiement à la livraison (lien livreur)",
@@ -282,6 +287,17 @@ const fr = {
     optional: "Adresse de livraison (si le client est livré)",
   },
   courier: {
+    phone: "Numéro du livreur",
+    phoneHint: "Le livreur est payé par SPI à ce numéro.",
+    fee: "Montant du livreur",
+    feeHint: "Ce que vous reversez au livreur pour cette livraison (frais de livraison du client).",
+    setupHint: "Indiquez le livreur et son montant avant de générer son lien.",
+    generate: "Générer le lien du livreur",
+    payoutTitle: "Reversement au livreur",
+    payoutBody: "{{amount}} à reverser au {{phone}} par SPI.",
+    payoutDue: "Le client a payé : le livreur n'a pas encore été payé.",
+    payoutMark: "Marquer comme payé",
+    payoutDone: "Livreur payé le {{date}}.",
     title: "Livraison {{number}}",
     toCollect: "À encaisser",
     total: "Total de la commande",
@@ -309,6 +325,16 @@ const fr = {
   },
   catalogPage: {
     subtitle: "Choisissez un article pour le commander.",
+    categories: "Catégories",
+    all: "Tout",
+    priceMin: "Prix minimum",
+    priceMax: "Prix maximum",
+    sort: "Trier",
+    sortName: "Par nom",
+    sortAsc: "Prix croissant",
+    sortDesc: "Prix décroissant",
+    noMatch: "Aucun article ne correspond à ce choix.",
+    reset: "Tout afficher",
     empty: "Cette boutique n'a pas encore d'article à vendre.",
     from: "dès",
     order: "Commander",
@@ -349,7 +375,7 @@ const fr = {
     methods: "Paiement : {{methods}}",
     methodNames: {
       spi: "portefeuille mobile (SPI) ou QR code",
-      card: "Apple Pay, carte bancaire ou QR code",
+      card: "carte bancaire, Apple Pay, PayPal ou QR code",
     },
     noOnlinePayment:
       "Le paiement en ligne n'est pas encore disponible pour cette boutique.",
@@ -358,7 +384,7 @@ const fr = {
   },
   orderPage: {
     payOnDelivery:
-      "Paiement à la livraison : vous réglerez au livreur par SPI à la réception. Vous pouvez aussi payer dès maintenant.",
+      "Paiement à la livraison : vous réglerez au livreur par SPI à la réception.",
     title: "Commande {{number}}",
     placed: "Nous réservons votre article…",
     canClose: "Paiement reçu : vous pouvez fermer cette page.",
@@ -369,14 +395,14 @@ const fr = {
     failed: "Le paiement n'a pas abouti. Vous pouvez réessayer.",
     payWith: {
       spi: "Payer {{amount}} avec mon portefeuille mobile",
-      card: "Payer {{amount}} par Apple Pay ou carte bancaire",
+      card: "Payer {{amount}} par carte, Apple Pay ou PayPal",
       cash: "Payer {{amount}}",
       mobile_money: "Payer {{amount}}",
     },
     payQr: "Payer par QR code",
     payHint: {
       spi: "Wave, Orange Money, MTN… : le paiement passe par le système instantané de la BCEAO (SPI).",
-      card: "Apple Pay s'affiche sur les appareils compatibles. Paiement sécurisé par Stripe.",
+      card: "Apple Pay et PayPal s'affichent quand votre appareil et la boutique les acceptent. Paiement sécurisé par Stripe.",
     },
     qrAlt: "QR code de paiement",
     qrHint: {

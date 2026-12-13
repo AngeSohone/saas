@@ -72,6 +72,11 @@ function OrderStatus({ order }: { order: PublicOrder }) {
     </Link>
   ) : null;
 
+  // Pay on delivery: nothing to pay now. The courier's QR code opens this page with `?pay=1`.
+  const waitingForCourier =
+    order.pay_on_delivery &&
+    new URLSearchParams(window.location.search).get("pay") !== "1";
+
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-4">
       <div>
@@ -84,12 +89,14 @@ function OrderStatus({ order }: { order: PublicOrder }) {
       {order.status === "placed" && (
         <State icon={<Spinner />} title={t("orderPage.placed")} />
       )}
-      {order.status === "awaiting_payment" && order.pay_on_delivery && (
-        <p className="mb-3 rounded-md bg-brand-soft px-3 py-2 text-sm text-brand-dark">
+      {order.status === "awaiting_payment" && waitingForCourier && (
+        <p className="rounded-md bg-brand-soft px-3 py-2 text-sm text-brand-dark">
           {t("orderPage.payOnDelivery")}
         </p>
       )}
-      {order.status === "awaiting_payment" && <Pay order={order} />}
+      {order.status === "awaiting_payment" && !waitingForCourier && (
+        <Pay order={order} />
+      )}
       {order.status === "paid" && (
         <State
           tone="brand"
