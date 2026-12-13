@@ -32,7 +32,9 @@ import {
   Input,
   Select,
 } from "@/components/ui";
+import { PhoneField, usePhone } from "@/components/phone-field";
 import { locale } from "@/i18n";
+import { EMAIL, EUROPE } from "@/lib/phone";
 import { useShopProfile } from "@/lib/queries";
 import { useDebounced } from "@/lib/use-debounced";
 import {
@@ -87,7 +89,8 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
   } | null>(null);
   const [key, setKey] = useState(newUuid);
   const [lines, setLines] = useState<Line[]>([]);
-  const [phone, setPhone] = useState("");
+  const phone = usePhone(profile.data?.country);
+  const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [channel, setChannel] = useState<SalesChannel>("store");
   const [handle, setHandle] = useState("");
@@ -95,11 +98,11 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
   const [note, setNote] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
-  const [courierPhone, setCourierPhone] = useState("");
+  const courierPhone = usePhone(profile.data?.country);
   const [courierFee, setCourierFee] = useState("");
   const [done, setDone] = useState<Sale | null>(null);
 
-  const digits = useDebounced(phone.replace(/\D/g, ""), 300);
+  const digits = useDebounced(phone.e164.replace(/\D/g, ""), 300);
   const known = useCustomers(digits.length >= 6 ? digits : "__none__");
   const match = digits.length >= 6 ? known.data?.items[0] : undefined;
 
@@ -127,6 +130,12 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
   const knownHandle = match?.socials[channel as "facebook"] ?? null;
   const needsHandle =
     ["facebook", "instagram", "tiktok"].includes(channel) && !knownHandle;
+  const emailTyped = email.trim();
+  const needsEmail = EUROPE.has((profile.data?.country ?? "").toUpperCase());
+  const emailValid = emailTyped
+    ? EMAIL.test(emailTyped)
+    : !(method === ONLINE && needsEmail);
+
   const valid =
     parsed.length > 0 &&
     parsed.every(
@@ -137,14 +146,15 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
         l.amount !== null &&
         l.amount >= 0,
     ) &&
-    phone.trim().length >= 6 &&
+    phone.valid &&
+    emailValid &&
     (name.trim() || match) &&
     (!needsHandle || handle.trim()) &&
     (!address.trim() || city.trim()) &&
     (method !== ON_DELIVERY ||
       (address.trim().length >= 3 &&
         city.trim() &&
-        courierPhone.trim().length >= 6 &&
+        courierPhone.valid &&
         parseAmount(courierFee, currency) !== null));
 
   const submit = () => {
@@ -155,7 +165,7 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
         quantity: l.qty,
         unit_price: { amount: l.amount!, currency },
       })),
-      phone: phone.trim(),
+      phone: phone.e164,
       name: name.trim() || match?.name || "",
       channel,
       social_handle: handle.trim() || knownHandle,
@@ -169,7 +179,9 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
             ? { line: address.trim(), city: city.trim() }
             : null,
           pay_on_delivery: method === ON_DELIVERY,
-          courier_phone: method === ON_DELIVERY ? courierPhone.trim() : null,
+          email: emailTyped || null,
+          language: locale().startsWith("en") ? "en" : "fr",
+          courier_phone: method === ON_DELIVERY ? courierPhone.e164 : null,
           courier_fee:
             method === ON_DELIVERY
               ? { amount: parseAmount(courierFee, currency) ?? 0, currency }
@@ -192,7 +204,9 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
     setPay(null);
     checkout.reset();
     setLines([]);
-    setPhone("");
+    phone.reset();
+    courierPhone.reset();
+    setEmail("");
     setName("");
     setHandle("");
     setNote("");
@@ -209,7 +223,7 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
         orderId={pay.id}
         token={pay.token}
         courier={pay.courier}
-        phone={phone}
+        phone={phone.e164}
         onClose={onClose}
         again={again}
       />
@@ -348,21 +362,11 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
           </ul>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field
+          <PhoneField
+            phone={phone}
             label={t("storefront.phone")}
             hint={match ? t("newSale.known", { name: match.name }) : undefined}
-          >
-            {(p) => (
-              <Input
-                {...p}
-                type="tel"
-                inputMode="tel"
-                maxLength={30}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
-            )}
-          </Field>
+          />
           <Field label={t("storefront.name")} optional={!!match}>
             {(p) => (
               <Input
@@ -466,22 +470,35 @@ export function NewSaleDialog({ onClose }: { onClose: () => void }) {
                   )}
                 </Field>
               )}
+              <Field
+                label={t("storefront.email")}
+                hint={needsEmail ? t("storefront.emailHint") : undefined}
+                optional={!needsEmail}
+                error={
+                  emailTyped && !EMAIL.test(emailTyped)
+                    ? t("storefront.emailInvalid")
+                    : undefined
+                }
+                className="sm:col-span-2"
+              >
+                {(p) => (
+                  <Input
+                    {...p}
+                    type="email"
+                    inputMode="email"
+                    maxLength={200}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                )}
+              </Field>
               {method === ON_DELIVERY && (
                 <>
-                  <Field
+                  <PhoneField
+                    phone={courierPhone}
                     label={t("courier.phone")}
                     hint={t("courier.phoneHint")}
-                  >
-                    {(p) => (
-                      <Input
-                        {...p}
-                        type="tel"
-                        inputMode="tel"
-                        value={courierPhone}
-                        onChange={(e) => setCourierPhone(e.target.value)}
-                      />
-                    )}
-                  </Field>
+                  />
                   <Field label={t("courier.fee")} hint={t("courier.feeHint")}>
                     {(p) => (
                       <Input

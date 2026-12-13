@@ -286,6 +286,24 @@ const en: Messages = {
     landmark: "Landmark",
     optional: "Delivery address (if the customer is delivered)",
   },
+  phone: {
+    country: "Country code",
+    placeholder: "Mobile number",
+    invalid: "Not a valid mobile number for {{country}}.",
+  },
+  shipment: {
+    title: "Delivery tracking",
+    hint: "The customer ({{email}}) gets an email with the carrier and this tracking number.",
+    noEmail: "This order has no customer email: they will not be told, but tracking shows on their order page.",
+    carrier: "Carrier",
+    code: "Tracking number",
+    url: "Tracking link",
+    urlInvalid: "The link must start with https://",
+    save: "Save and notify the customer",
+    update: "Update and notify the customer",
+    saved: "Tracking saved",
+    done: "Shipped with {{carrier}} · {{code}} ({{date}}).",
+  },
   courier: {
     phone: "Courier's number",
     phoneHint: "The courier is paid by SPI at this number.",
@@ -356,6 +374,9 @@ const en: Messages = {
     cta: "See our items and order here:",
   },
   storefront: {
+    email: "Email",
+    emailHint: "To receive your order confirmation and delivery tracking.",
+    emailInvalid: "Invalid email address.",
     news: "I agree that {{shop}} may contact me on WhatsApp, at this number, to send me its news and offers. This is optional: I can reply STOP at any time.",
     variant: "Option",
     quantity: "Quantity",
@@ -381,6 +402,8 @@ const en: Messages = {
     privacy: "Your details are only used by this shop for your order.",
   },
   orderPage: {
+    shipped: "Your order has shipped",
+    track: "Track my parcel",
     payOnDelivery:
       "Pay on delivery: you will pay the courier by SPI when it arrives.",
     title: "Order {{number}}",

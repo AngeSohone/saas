@@ -13,6 +13,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { NewSaleDialog } from "@/components/new-sale";
+import { PhoneField, usePhone } from "@/components/phone-field";
 import {
   PAGE_SIZE,
   Pagination,
@@ -45,7 +46,9 @@ import {
   usePayments,
   useSales,
   useSettleCourier,
+  useShipOrder,
 } from "@/lib/sales-queries";
+import { useShopProfile } from "@/lib/queries";
 import { formatDateTime } from "@/lib/utils";
 import { useShop } from "@/shop";
 
@@ -437,6 +440,9 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
               </p>
             </Card>
           )}
+          {o.delivery && o.status === "paid" && !o.pay_on_delivery && (
+            <ShipmentCard order={o} />
+          )}
           {o.pay_on_delivery &&
             (open || (o.status === "paid" && o.courier_fee)) && (
               <CourierCard order={o} open={open} />
@@ -495,6 +501,19 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
                 </a>
               </dd>
             </div>
+            {o.buyer.email && (
+              <div>
+                <dt className="text-muted">{t("storefront.email")}</dt>
+                <dd className="font-medium">
+                  <a
+                    href={`mailto:${o.buyer.email}`}
+                    className="break-all hover:underline"
+                  >
+                    {o.buyer.email}
+                  </a>
+                </dd>
+              </div>
+            )}
             <div>
               <dt className="text-muted">{t("newSale.channel")}</dt>
               <dd className="font-medium">
@@ -650,7 +669,7 @@ function CourierCard({ order, open }: { order: OrderDetail; open: boolean }) {
   const currency = order.total.currency;
   const assign = useAssignCourier(order.id);
   const settle = useSettleCourier(order.id);
-  const [phone, setPhone] = useState("");
+  const phone = usePhone(useShopProfile().data?.country);
   const [fee, setFee] = useState(
     amountToInput(order.delivery_fee?.amount ?? null, currency),
   );
@@ -706,25 +725,19 @@ function CourierCard({ order, open }: { order: OrderDetail; open: boolean }) {
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (amount === null || phone.trim().length < 6) return;
+            if (amount === null || !phone.valid) return;
             assign.mutate({
-              phone: phone.trim(),
+              phone: phone.e164,
               fee: { amount, currency },
             });
           }}
         >
           <p className="text-sm text-muted">{t("courier.setupHint")}</p>
-          <Field label={t("courier.phone")} hint={t("courier.phoneHint")}>
-            {(p) => (
-              <Input
-                {...p}
-                type="tel"
-                inputMode="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
-            )}
-          </Field>
+          <PhoneField
+            phone={phone}
+            label={t("courier.phone")}
+            hint={t("courier.phoneHint")}
+          />
           <Field label={t("courier.fee")} hint={t("courier.feeHint")}>
             {(p) => (
               <Input
@@ -740,7 +753,7 @@ function CourierCard({ order, open }: { order: OrderDetail; open: boolean }) {
             <Button
               type="submit"
               loading={assign.isPending}
-              disabled={amount === null || phone.trim().length < 6}
+              disabled={amount === null || !phone.valid}
             >
               {t("courier.generate")}
             </Button>
@@ -782,6 +795,126 @@ function CourierCard({ order, open }: { order: OrderDetail; open: boolean }) {
           </div>
         </>
       )}
+    </Card>
+  );
+}
+
+const CARRIERS = [
+  "Colissimo",
+  "La Poste",
+  "Chronopost",
+  "Mondial Relay",
+  "DHL",
+  "UPS",
+  "FedEx",
+  "DPD",
+  "GLS",
+];
+
+/**
+ * Delivered orders: the carrier and tracking code, given by the owner or a seller. Saving them emails the
+ * customer (Europe) with this information; the customer's order page shows it too.
+ */
+function ShipmentCard({ order }: { order: OrderDetail }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const ship = useShipOrder(order.id);
+  const [carrier, setCarrier] = useState(order.carrier ?? "");
+  const [code, setCode] = useState(order.tracking_code ?? "");
+  const [url, setUrl] = useState(order.tracking_url ?? "");
+  const link = url.trim();
+  const linkValid = !link || /^https:\/\/\S+$/.test(link);
+  const valid = carrier.trim() && code.trim() && linkValid;
+  const email = order.buyer.email;
+  return (
+    <Card>
+      <CardTitle>{t("shipment.title")}</CardTitle>
+      {order.shipped_at && (
+        <p className="mb-2 text-sm text-brand-dark">
+          {t("shipment.done", {
+            carrier: order.carrier,
+            code: order.tracking_code,
+            date: formatDateTime(order.shipped_at, locale()),
+          })}
+        </p>
+      )}
+      <p className="mb-3 text-sm text-muted">
+        {email
+          ? t("shipment.hint", { email })
+          : t("shipment.noEmail")}
+      </p>
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!valid) return;
+          ship.mutate(
+            {
+              carrier: carrier.trim(),
+              tracking_code: code.trim(),
+              tracking_url: link || null,
+            },
+            { onSuccess: () => toast(t("shipment.saved")) },
+          );
+        }}
+      >
+        <Field label={t("shipment.carrier")}>
+          {(p) => (
+            <>
+              <Input
+                {...p}
+                list="carriers"
+                maxLength={60}
+                value={carrier}
+                onChange={(e) => setCarrier(e.target.value)}
+              />
+              <datalist id="carriers">
+                {CARRIERS.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+            </>
+          )}
+        </Field>
+        <Field label={t("shipment.code")}>
+          {(p) => (
+            <Input
+              {...p}
+              maxLength={80}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field
+          label={t("shipment.url")}
+          optional
+          error={linkValid ? undefined : t("shipment.urlInvalid")}
+          className="sm:col-span-2"
+        >
+          {(p) => (
+            <Input
+              {...p}
+              inputMode="url"
+              maxLength={300}
+              placeholder="https://"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          )}
+        </Field>
+        <div className="sm:col-span-2">
+          <ErrorBanner error={ship.error} />
+          <Button
+            type="submit"
+            loading={ship.isPending}
+            disabled={!valid}
+            className="mt-2"
+          >
+            {t(order.shipped_at ? "shipment.update" : "shipment.save")}
+          </Button>
+        </div>
+      </form>
     </Card>
   );
 }

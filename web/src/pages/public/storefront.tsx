@@ -20,6 +20,8 @@ import {
   PageLoader,
   Select,
 } from "@/components/ui";
+import { PhoneField, usePhone } from "@/components/phone-field";
+import { EMAIL } from "@/lib/phone";
 import { locale } from "@/i18n";
 import { fieldError } from "@/lib/errors";
 import { usePlaceOrder, useStorefront } from "@/lib/sales-queries";
@@ -85,7 +87,8 @@ function ProductOrder({
   );
   const [quantity, setQuantity] = useState(1);
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  const phone = usePhone(page.shop.country);
+  const [email, setEmail] = useState("");
   const [channel, setChannel] = useState<SalesChannel>(
     ONLINE_CHANNELS.includes(search.ch as SalesChannel)
       ? (search.ch as SalesChannel)
@@ -121,13 +124,16 @@ function ProductOrder({
   const grandTotal =
     total && fee ? { ...total, amount: total.amount + fee.amount } : total;
   const needsHandle = NEEDS_ACCOUNT.includes(channel);
+  const emailTyped = email.trim();
+  const emailValid = emailTyped ? EMAIL.test(emailTyped) : !page.collects_email;
   const payable = page.methods.length > 0;
   const valid =
     variant?.price &&
     variant.available &&
     payable &&
     name.trim() &&
-    phone.trim().length >= 6 &&
+    phone.valid &&
+    emailValid &&
     address.trim().length >= 3 &&
     city.trim() &&
     (!needsHandle || handle.trim());
@@ -139,7 +145,9 @@ function ProductOrder({
         variant_id: variantId,
         quantity,
         name: name.trim(),
-        phone: phone.trim(),
+        phone: phone.e164,
+        email: emailTyped || null,
+        language: locale().startsWith("en") ? "en" : "fr",
         channel,
         social_handle: handle.trim() || null,
         whatsapp_consent: news,
@@ -249,20 +257,31 @@ function ProductOrder({
               />
             )}
           </Field>
-          <Field
+          <PhoneField
+            phone={phone}
             label={t("storefront.phone")}
             hint={t("storefront.phoneHint")}
-            error={fieldError(place.error, "phone")}
+            serverError={fieldError(place.error, "phone")}
+          />
+          <Field
+            label={t("storefront.email")}
+            hint={page.collects_email ? t("storefront.emailHint") : undefined}
+            optional={!page.collects_email}
+            error={
+              emailTyped && !EMAIL.test(emailTyped)
+                ? t("storefront.emailInvalid")
+                : fieldError(place.error, "email")
+            }
           >
             {(p) => (
               <Input
                 {...p}
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                maxLength={30}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                maxLength={200}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
               />
             )}
           </Field>

@@ -104,6 +104,24 @@ function OrderStatus({ order }: { order: PublicOrder }) {
           title={t("orderPage.paid", { name: order.buyer_name })}
           body={t("orderPage.canClose")}
         >
+          {order.tracking_code && (
+            <div className="mt-3 rounded-md bg-brand-soft px-3 py-2 text-left text-sm">
+              <p className="font-medium">{t("orderPage.shipped")}</p>
+              <p>
+                {order.carrier} · {order.tracking_code}
+              </p>
+              {order.tracking_url && (
+                <a
+                  href={order.tracking_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium underline"
+                >
+                  {t("orderPage.track")}
+                </a>
+              )}
+            </div>
+          )}
           {order.receipt_token && (
             <Link to="/r/$token" params={{ token: order.receipt_token }}>
               <Button className="mt-3">

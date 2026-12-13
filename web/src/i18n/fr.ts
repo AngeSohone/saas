@@ -286,6 +286,24 @@ const fr = {
     landmark: "Repère",
     optional: "Adresse de livraison (si le client est livré)",
   },
+  phone: {
+    country: "Indicatif du pays",
+    placeholder: "Numéro de mobile",
+    invalid: "Numéro de mobile invalide pour {{country}}.",
+  },
+  shipment: {
+    title: "Suivi de livraison",
+    hint: "Le client ({{email}}) reçoit un e-mail avec le transporteur et ce numéro de suivi.",
+    noEmail: "Cette commande n'a pas d'e-mail client : il ne sera pas prévenu, mais le suivi s'affiche sur sa page de commande.",
+    carrier: "Transporteur",
+    code: "Numéro de suivi",
+    url: "Lien de suivi",
+    urlInvalid: "Le lien doit commencer par https://",
+    save: "Enregistrer et prévenir le client",
+    update: "Mettre à jour et prévenir le client",
+    saved: "Suivi enregistré",
+    done: "Expédiée avec {{carrier}} · {{code}} (le {{date}}).",
+  },
   courier: {
     phone: "Numéro du livreur",
     phoneHint: "Le livreur est payé par SPI à ce numéro.",
@@ -356,6 +374,9 @@ const fr = {
     cta: "Découvrez nos articles et commandez ici :",
   },
   storefront: {
+    email: "E-mail",
+    emailHint: "Pour recevoir la confirmation de votre commande et le suivi de la livraison.",
+    emailInvalid: "Adresse e-mail invalide.",
     news: "J'accepte que {{shop}} me contacte sur WhatsApp, à ce numéro, pour m'envoyer ses nouveautés et ses offres. C'est facultatif : je peux répondre STOP à tout moment.",
     variant: "Modèle",
     quantity: "Quantité",
@@ -383,6 +404,8 @@ const fr = {
       "Vos coordonnées servent uniquement à cette boutique pour votre commande.",
   },
   orderPage: {
+    shipped: "Votre commande est expédiée",
+    track: "Suivre mon colis",
     payOnDelivery:
       "Paiement à la livraison : vous réglerez au livreur par SPI à la réception.",
     title: "Commande {{number}}",

@@ -217,6 +217,24 @@ export function useAssignCourier(orderId: string) {
   });
 }
 
+export function useShipOrder(orderId: string) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (body: {
+      carrier: string;
+      tracking_code: string;
+      tracking_url: string | null;
+    }) =>
+      unwrap(
+        api.sales.PUT("/api/v1/orders/{order_id}/shipment", {
+          params: { path: { order_id: orderId } },
+          body,
+        }),
+      ),
+    onSettled: () => invalidate("orders"),
+  });
+}
+
 export function useSettleCourier(orderId: string) {
   const invalidate = useInvalidate();
   return useMutation({
@@ -333,7 +351,9 @@ export function useStartCheckout() {
       delivery?: { line: string; city: string } | null;
       delivery_option?: "standard" | "express";
       pay_on_delivery?: boolean;
-    courier_phone?: string | null;
+      courier_phone?: string | null;
+      email?: string | null;
+      language?: "fr" | "en";
     courier_fee?: { amount: number; currency: "XOF" | "EUR" | "USD" } | null;
     }) =>
       unwrap(
@@ -342,6 +362,7 @@ export function useStartCheckout() {
           body: {
             delivery_option: "standard",
             pay_on_delivery: false,
+            language: "fr",
             ...body,
           },
         }),
@@ -395,6 +416,8 @@ export function usePlaceOrder(shopId: string) {
       whatsapp_consent: boolean;
       delivery_option: "standard" | "express";
       pay_on_delivery: boolean;
+      email?: string | null;
+      language: "fr" | "en";
       delivery: {
         line: string;
         city: string;

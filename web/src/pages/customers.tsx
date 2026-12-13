@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { waNumber } from "@/components/new-sale";
+import { PhoneField, usePhone } from "@/components/phone-field";
 import {
   Pagination,
   serverPagination,
@@ -42,6 +43,7 @@ import {
 } from "@/lib/sales-queries";
 import { useDebounced } from "@/lib/use-debounced";
 import { formatDate, formatDateTime } from "@/lib/utils";
+import { useShopProfile } from "@/lib/queries";
 import { useShop } from "@/shop";
 
 import { ORDER_TONE } from "./sales";
@@ -178,7 +180,7 @@ function CustomerDialog({
   const create = useCreateCustomer();
   const update = useUpdateCustomer(customer);
   const mutation = customer ? update : create;
-  const [phone, setPhone] = useState("");
+  const phone = usePhone(useShopProfile().data?.country);
   const [name, setName] = useState(customer?.name ?? "");
   const [email, setEmail] = useState(customer?.email ?? "");
   const [notes, setNotes] = useState(customer?.notes ?? "");
@@ -191,7 +193,7 @@ function CustomerDialog({
       NETWORKS.map((n) => [n, socials[n]?.trim() || null]),
     ) as Socials,
   };
-  const valid = name.trim() && (customer || phone.trim().length >= 6);
+  const valid = name.trim() && (customer || phone.valid);
   const save = () =>
     customer
       ? update.mutate(body, {
@@ -201,7 +203,7 @@ function CustomerDialog({
           },
         })
       : create.mutate(
-          { ...body, phone: phone.trim() },
+          { ...body, phone: phone.e164 },
           {
             onSuccess: (c) => {
               toast(t("customers.saved"));
@@ -231,22 +233,12 @@ function CustomerDialog({
     >
       <div className="grid gap-4 sm:grid-cols-2">
         {!customer && (
-          <Field
+          <PhoneField
+            phone={phone}
             label={t("storefront.phone")}
-            error={fieldError(create.error, "phone")}
-          >
-            {(p) => (
-              <Input
-                {...p}
-                type="tel"
-                inputMode="tel"
-                autoFocus
-                maxLength={30}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
-            )}
-          </Field>
+            serverError={fieldError(create.error, "phone")}
+            autoFocus
+          />
         )}
         <Field label={t("storefront.name")}>
           {(p) => (
