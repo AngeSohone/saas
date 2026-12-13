@@ -264,6 +264,7 @@ class Product(AggregateRoot):
                 images=product.images,
                 variants=[v.snapshot() for v in product.variants],
                 provider_id=product.provider_id,
+                tax_rate=product.tax_rate,
             )
         )
         return product
@@ -389,6 +390,7 @@ class Product(AggregateRoot):
                 active=self.active,
                 variants=[v.snapshot() for v in self.variants],
                 provider_id=self.provider_id,
+                tax_rate=self.tax_rate,
             )
         )
 

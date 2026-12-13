@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -17,6 +18,7 @@ class ProductCreated(DomainEvent):
     images: list[str]
     variants: list[dict[str, Any]] = field(default_factory=list)
     provider_id: UUID | None = None  # main provider (additive field: still v1)
+    tax_rate: Decimal | None = None  # the product's own VAT (%); null: the shop's rate (additive: still v1)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -30,6 +32,7 @@ class ProductUpdated(DomainEvent):
     active: bool
     variants: list[dict[str, Any]] = field(default_factory=list)
     provider_id: UUID | None = None
+    tax_rate: Decimal | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
