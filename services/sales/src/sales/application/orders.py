@@ -42,6 +42,7 @@ from sales.domain.model import (
     ProductRef,
     Sale,
     ShopProfile,
+    clean_email,
     clean_handle,
     order_number,
     receipt_number,
@@ -92,10 +93,12 @@ def _line(
     return OrderLine(variant_id, product.product_id, product.title(variant_id), quantity, unit_price, rate)
 
 
-def _buyer(customer: Customer, name: str, channel: Channel, handle: str | None) -> Buyer:
+def _buyer(
+    customer: Customer, name: str, channel: Channel, handle: str | None, email: str | None = None
+) -> Buyer:
     if channel is Channel.WHATSAPP and handle is None:
         handle = customer.phone
-    return Buyer(customer.id, name.strip() or customer.name, customer.phone, handle)
+    return Buyer(customer.id, name.strip() or customer.name, customer.phone, handle, email or customer.email)
 
 
 def _learn_payer(uow: SalesUnitOfWork, order: Order, payer: PayerInfo) -> None:
@@ -295,6 +298,8 @@ class PlaceOrder:
         delivery: DeliveryAddress,
         delivery_option: DeliveryOption = DeliveryOption.STANDARD,
         pay_on_delivery: bool = False,
+        email: str | None = None,
+        language: str = "fr",
     ) -> Order:
         if channel is Channel.STORE:
             raise DomainError("online orders come from a channel, not the shop", code="INVALID_CHANNEL")
@@ -309,6 +314,9 @@ class PlaceOrder:
                 # no stock is held, and no customer data kept, for an order that could never be paid
                 raise PaymentUnavailable("this shop does not take online payments yet")
             _check_pay_on_delivery(shop, self.gateway, now, pay_on_delivery)
+            address = clean_email(email)
+            if shop.collects_email() and address is None:
+                raise DomainError("give an email address for the order's emails", code="EMAIL_REQUIRED")
             line = _line(uow.products.by_variant(variant_id), variant_id, quantity, shop, None)
             handle = _handle(channel, social_handle)
             customer = customer_for(
@@ -322,7 +330,7 @@ class PlaceOrder:
                 shop_id=shop_id,
                 number=order_number(uow.counters.next(shop_id, "order")),
                 channel=channel,
-                buyer=_buyer(customer, name, channel, handle),
+                buyer=_buyer(customer, name, channel, handle, address),
                 lines=[line],
                 currency=shop.currency,  # type: ignore[arg-type]  # _shop checked it
                 now=now,
@@ -332,6 +340,7 @@ class PlaceOrder:
                 delivery_option=delivery_option,
                 delivery_tax_rate=shop.tax_rate,
                 pay_on_delivery=pay_on_delivery,
+                language=language,
             )
             uow.orders.add(order)
             uow.commit()
@@ -623,6 +632,8 @@ class StartShopCheckout:
         pay_on_delivery: bool = False,
         courier_phone: str | None = None,
         courier_fee: int | None = None,
+        email: str | None = None,
+        language: str = "fr",
     ) -> Order:
         actor.require(Permission.SALE_CREATE)
         now = self.clock.now()
@@ -639,6 +650,7 @@ class StartShopCheckout:
                 _line(uow.products.by_variant(x.variant_id), x.variant_id, x.quantity, shop, x.unit_price)
                 for x in lines
             ]
+            address = clean_email(email)
             handle = _handle(channel, social_handle)
             customer = customer_for(
                 uow, shop, phone=phone, name=name, channel=channel, handle=handle, now=now
@@ -647,7 +659,7 @@ class StartShopCheckout:
                 shop_id=actor.shop_id,
                 number=order_number(uow.counters.next(actor.shop_id, "order")),
                 channel=channel,
-                buyer=_buyer(customer, name, channel, handle),
+                buyer=_buyer(customer, name, channel, handle, address),
                 lines=order_lines,
                 currency=shop.currency,  # type: ignore[arg-type]
                 now=now,
@@ -662,6 +674,7 @@ class StartShopCheckout:
                 pay_on_delivery=pay_on_delivery,
                 courier_phone=normalise_phone(courier_phone, shop.country) if courier_phone else None,
                 courier_fee=courier_fee if pay_on_delivery else None,
+                language=language,
             )
             uow.orders.add(order)
             uow.commit()
@@ -700,6 +713,28 @@ class GetOrder:
             if order is None:
                 raise NotFound("order not found")
             return _view(uow, order)
+
+
+@dataclass(frozen=True)
+class ShipOrder:
+    """The owner or a seller gives the carrier and tracking code of a paid order: the customer is emailed by
+    the worker (`sales.order.shipped.v1`). Giving the same code again changes nothing."""
+
+    uow: UowFactory
+    clock: Clock
+
+    def __call__(
+        self, actor: Actor, order_id: UUID, *, carrier: str, tracking_code: str, tracking_url: str | None
+    ) -> Order:
+        actor.require(Permission.ORDERS_MANAGE)
+        with self.uow(actor.shop_id) as uow:
+            order = uow.orders.get(order_id, for_update=True)
+            if order is None:
+                raise NotFound("order not found")
+            if order.ship(carrier, tracking_code, tracking_url, self.clock.now()):
+                uow.orders.save(order)
+                uow.commit()
+        return order
 
 
 @dataclass(frozen=True)

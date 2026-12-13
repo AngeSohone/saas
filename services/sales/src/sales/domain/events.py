@@ -32,6 +32,17 @@ class OrderPaid(DomainEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
+class OrderShipped(DomainEvent):
+    """The shop handed the order to a carrier and gave its tracking code: the customer is told by email."""
+
+    TYPE = "sales.order.shipped.v1"
+    number: str
+    carrier: str
+    tracking_code: str
+    tracking_url: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class OrderCancelled(DomainEvent):
     """Cancelled or not paid in time: held units are available again."""
 

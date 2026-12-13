@@ -101,6 +101,7 @@ def pay(uow, api):
     order = od.PlaceOrder(uow, gw, CLOCK)(
         SHOP, variant_id=VARIANT, quantity=2, phone="+33612345678", name="Claire",
         channel=Channel.FACEBOOK, social_handle="claire", campaign_id=None, delivery=ADDRESS,
+        email="buyer@example.eu",
     )  # fmt: skip
     pj.OnReservation(uow)(
         event(
@@ -254,6 +255,7 @@ def test_an_email_held_by_another_customer_is_not_taken_twice(uow):
     other = od.PlaceOrder(uow, gw, CLOCK)(
         SHOP, variant_id=VARIANT, quantity=1, phone="+33698765432", name="Paul",
         channel=Channel.FACEBOOK, social_handle="paul", campaign_id=None, delivery=ADDRESS,
+        email="buyer@example.eu",
     )  # fmt: skip
     pj.OnReservation(uow)(
         event(

@@ -1588,6 +1588,70 @@
         }
       }
     },
+    "/api/v1/orders/{order_id}/shipment": {
+      "put": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Give the carrier and tracking code of a paid order: the customer is emailed (Europe)",
+        "operationId": "ship_order_api_v1_orders__order_id__shipment_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShipmentIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/orders/{order_id}/courier/settled": {
       "post": {
         "tags": [
@@ -2511,6 +2575,18 @@
             ],
             "title": "Social Handle",
             "description": "Their account on the order's channel"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "description": "Where the order's emails go (Europe)"
           }
         },
         "type": "object",
@@ -3505,6 +3581,52 @@
             "description": "The customer pays the courier (SPI) on delivery",
             "default": false
           },
+          "carrier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier",
+            "description": "Who delivers, once the order is shipped"
+          },
+          "tracking_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Code"
+          },
+          "tracking_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Url"
+          },
+          "shipped_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipped At"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -3763,6 +3885,52 @@
             "title": "Pay On Delivery",
             "description": "The customer pays the courier (SPI) on delivery",
             "default": false
+          },
+          "carrier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier",
+            "description": "Who delivers, once the order is shipped"
+          },
+          "tracking_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Code"
+          },
+          "tracking_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Url"
+          },
+          "shipped_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipped At"
           },
           "version": {
             "type": "integer",
@@ -4121,6 +4289,26 @@
             "title": "Pay On Delivery",
             "description": "Pay the courier (SPI) on delivery: only where the storefront offers it",
             "default": false
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "description": "Required where the storefront says `collects_email` (Europe)"
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^(fr|en)$",
+            "title": "Language",
+            "description": "The language of the customer's emails",
+            "default": "fr"
           }
         },
         "type": "object",
@@ -4194,6 +4382,52 @@
             "type": "boolean",
             "title": "Pay On Delivery",
             "default": false
+          },
+          "carrier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier",
+            "description": "Who delivers, once the order is shipped"
+          },
+          "tracking_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Code"
+          },
+          "tracking_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Url"
+          },
+          "shipped_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipped At"
           },
           "total": {
             "$ref": "#/components/schemas/MoneyModel"
@@ -4445,6 +4679,42 @@
         ],
         "title": "SandboxIn"
       },
+      "ShipmentIn": {
+        "properties": {
+          "carrier": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Carrier",
+            "description": "Colissimo, DHL, Chronopost…"
+          },
+          "tracking_code": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Tracking Code"
+          },
+          "tracking_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Url",
+            "description": "An https link to follow the parcel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "carrier",
+          "tracking_code"
+        ],
+        "title": "ShipmentIn"
+      },
       "ShopCheckoutIn": {
         "properties": {
           "lines": {
@@ -4517,6 +4787,26 @@
             "title": "Pay On Delivery",
             "description": "The customer pays the courier on delivery (needs `delivery`; where the shop offers it)",
             "default": false
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "description": "The customer's email: their order emails (Europe)"
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^(fr|en)$",
+            "title": "Language",
+            "description": "The language of the customer's emails",
+            "default": "fr"
           },
           "courier_phone": {
             "anyOf": [
@@ -4714,6 +5004,52 @@
             "title": "Pay On Delivery",
             "description": "The customer pays the courier (SPI) on delivery",
             "default": false
+          },
+          "carrier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier",
+            "description": "Who delivers, once the order is shipped"
+          },
+          "tracking_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Code"
+          },
+          "tracking_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Url"
+          },
+          "shipped_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipped At"
           },
           "version": {
             "type": "integer",
@@ -5056,6 +5392,12 @@
             "type": "boolean",
             "title": "Pay On Delivery",
             "description": "The customer may pay the courier (SPI) on delivery",
+            "default": false
+          },
+          "collects_email": {
+            "type": "boolean",
+            "title": "Collects Email",
+            "description": "Ask the customer for an email (Europe): their order emails",
             "default": false
           }
         },

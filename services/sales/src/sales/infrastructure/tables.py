@@ -151,6 +151,11 @@ class OrderRow(Timestamped, Table, table=True):
     courier_phone: str | None = Field(default=None, max_length=20)
     courier_fee: int | None = None
     courier_settled_at: datetime | None = _at(nullable=True)
+    language: str = Field(default="fr", max_length=5)
+    carrier: str | None = Field(default=None, max_length=60)
+    tracking_code: str | None = Field(default=None, max_length=80)
+    tracking_url: str | None = Field(default=None, max_length=300)
+    shipped_at: datetime | None = _at(nullable=True)
     version: int = 1
 
 

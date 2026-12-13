@@ -105,6 +105,8 @@ def place_order(shop_id: UUID, body: PlaceOrderIn, request: Request) -> Response
             delivery=body.delivery.to_domain(),
             delivery_option=body.delivery_option,
             pay_on_delivery=body.pay_on_delivery,
+            email=body.email,
+            language=body.language,
         )
         return guard.remember(_json(_order(request, order.token), status_code=201))
 

@@ -26,13 +26,27 @@ def main() -> None:
         from gnango_web.runtime import run_worker
 
         from sales.application.orders import ExpireOrders
+        from sales.infrastructure.mailer import NoMailer, SmtpOrderMailer
         from sales.infrastructure.sql import sql_uow_factory
         from sales.interfaces.worker import handlers
 
         engine = make_engine(settings.database_url)
         uow = sql_uow_factory(engine)
         expire = ExpireOrders(uow, SystemClock())  # unpaid online orders give their units back
-        asyncio.run(run_worker(settings, engine, handlers(uow), periodic=[(60, expire)]))
+        mailer = (
+            SmtpOrderMailer(
+                host=settings.smtp_host,
+                port=settings.smtp_port,
+                username=settings.smtp_username,
+                password=settings.smtp_password.get_secret_value() if settings.smtp_password else None,
+                sender=settings.smtp_sender,
+                starttls=settings.smtp_starttls,
+            )
+            if settings.smtp_host
+            else NoMailer()
+        )
+        handler_map = handlers(uow, mailer, settings.web_app_url)
+        asyncio.run(run_worker(settings, engine, handler_map, periodic=[(60, expire)]))
     elif command == "migrate":
         from gnango_db.migrations import upgrade_head
 

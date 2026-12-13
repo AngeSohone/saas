@@ -43,6 +43,7 @@ from sales.interfaces.api.schemas import (
     OrderOut,
     PaymentOut,
     SaleOut,
+    ShipmentIn,
     ShopCheckoutIn,
     ShopCheckoutOut,
     ShopSaleIn,
@@ -281,6 +282,29 @@ def assign_courier(
     return JSONResponse(jsonable_encoder(out), headers={"Cache-Control": NO_STORE})
 
 
+@router.put(
+    "/orders/{order_id}/shipment",
+    response_model=OrderDetailOut,
+    tags=["orders"],
+    summary="Give the carrier and tracking code of a paid order: the customer is emailed (Europe)",
+)
+def ship_order(
+    order_id: UUID,
+    body: ShipmentIn,
+    request: Request,
+    actor: Actor = Depends(require(Permission.ORDERS_MANAGE)),
+) -> Response:
+    od.ShipOrder(_uow(request), _clock(request))(
+        actor,
+        order_id,
+        carrier=body.carrier,
+        tracking_code=body.tracking_code,
+        tracking_url=body.tracking_url,
+    )
+    out = OrderDetailOut.of_view(od.GetOrder(_uow(request))(actor, order_id))
+    return JSONResponse(jsonable_encoder(out), headers={"Cache-Control": NO_STORE})
+
+
 @router.post(
     "/orders/{order_id}/courier/settled",
     response_model=OrderDetailOut,
@@ -401,6 +425,8 @@ def start_checkout(
             delivery=body.delivery.to_domain() if body.delivery else None,
             delivery_option=body.delivery_option,
             pay_on_delivery=body.pay_on_delivery,
+            email=body.email,
+            language=body.language,
             courier_phone=body.courier_phone,
             courier_fee=body.courier_fee.to_money().amount_minor if body.courier_fee else None,
         )

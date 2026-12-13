@@ -94,11 +94,12 @@ def _buyer_dict(b: Buyer) -> dict[str, Any]:
         "name": b.name,
         "phone": b.phone,
         "social_handle": b.social_handle,
+        "email": b.email,
     }
 
 
 def _buyer_of(d: dict[str, Any]) -> Buyer:
-    return Buyer(UUID(d["customer_id"]), d["name"], d["phone"], d.get("social_handle"))
+    return Buyer(UUID(d["customer_id"]), d["name"], d["phone"], d.get("social_handle"), d.get("email"))
 
 
 # --- projections -----------------------------------------------------------------------------------------
@@ -397,6 +398,11 @@ def _order(r: OrderRow) -> Order:
         courier_phone=r.courier_phone,
         courier_fee=r.courier_fee,
         courier_settled_at=r.courier_settled_at,
+        language=r.language,
+        carrier=r.carrier,
+        tracking_code=r.tracking_code,
+        tracking_url=r.tracking_url,
+        shipped_at=r.shipped_at,
         delivery_tax_rate=r.delivery_tax_rate,
         version=r.version,
     )
@@ -453,6 +459,8 @@ class SqlOrders(TrackingRepository):
         row.pay_on_delivery, row.courier_token = o.pay_on_delivery, o.courier_token
         row.courier_phone, row.courier_fee = o.courier_phone, o.courier_fee
         row.courier_settled_at = o.courier_settled_at
+        row.language, row.carrier = o.language, o.carrier
+        row.tracking_code, row.tracking_url, row.shipped_at = o.tracking_code, o.tracking_url, o.shipped_at
         row.version = o.version
         self._s.add(row)
 

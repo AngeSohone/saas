@@ -7,6 +7,7 @@ from gnango_kernel.ids import new_id
 from gnango_kernel.permissions import Role
 from gnango_testing import AUDIENCE, ISSUER, auth_headers
 from gnango_web.cache import InMemoryCache
+from sales.application.emails import OnOrderEmail
 from sales.application.projections import (
     OnCategoryChanged,
     OnProductChanged,
@@ -144,7 +145,7 @@ def test_a_customer_buys_from_a_social_post_and_gets_a_receipt(client, uow, owne
     detail = client.get(f"/api/v1/orders/{order_id}", headers=owner).json()
     assert detail["buyer"] == {
         "customer_id": detail["buyer"]["customer_id"], "name": "Fatou", "phone": "+221771234567",
-        "social_handle": "fatou.sn",
+        "social_handle": "fatou.sn", "email": None,
     }  # fmt: skip
     assert detail["sale"]["receipt_number"] == "2026-000001" and detail["payments"][0]["method"] == "spi"
     assert detail["delivery"] == {
@@ -214,6 +215,102 @@ def test_a_uemoa_shop_with_approved_card_payouts_offers_the_card_too(client, uow
         )
     )
     assert client.get(page).json()["methods"] == ["spi", "card"]
+
+
+class FakeMailer:
+    def __init__(self):
+        self.sent = []
+
+    def send_received(self, *, order, shop, status_url):
+        self.sent.append(("received", order.buyer.email, order.language, status_url))
+
+    def send_shipped(self, *, order, shop, status_url):
+        self.sent.append(("shipped", order.buyer.email, order.tracking_code, status_url))
+
+
+def test_a_europe_customer_gives_an_email_and_is_told_when_the_order_is_received_and_shipped(
+    client, uow, owner
+):
+    OnShopChanged(uow)(ev("account.shop.updated.v1", {"country": "FR", "market": "europe"}))
+    OnSubscriptionChanged(uow)(
+        ev(
+            "account.subscription.changed.v1",
+            {"status": "active", "features": ["payments.stripe"], "stripe_account_id": "acct_1Fr"},
+        )
+    )
+    page = client.get(f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}").json()
+    assert page["collects_email"] is True
+    url = f"/api/v1/public/shops/{SHOP}/orders"
+    body = {"variant_id": str(VARIANT), "quantity": 1, "phone": "+33612345678", "name": "Camille",
+            "channel": "web", "language": "en",
+            "delivery": {"line": "12 rue des Lilas", "city": "Lyon"}}  # fmt: skip
+
+    missing = client.post(url, json=body, headers={"Idempotency-Key": "e0"})
+    assert missing.status_code == 422 and missing.json()["code"] == "EMAIL_REQUIRED"
+    wrong = client.post(url, json={**body, "email": "not-an-email"}, headers={"Idempotency-Key": "e1"})
+    assert wrong.status_code == 422 and wrong.json()["code"] == "INVALID_EMAIL"
+    placed = client.post(
+        url, json={**body, "email": " Camille@Example.COM "}, headers={"Idempotency-Key": "e2"}
+    )
+    assert placed.status_code == 201, placed.text
+    token = placed.json()["token"]
+    order_id = client.get("/api/v1/orders", headers=owner).json()["items"][0]["id"]
+    detail = client.get(f"/api/v1/orders/{order_id}", headers=owner).json()
+    assert detail["buyer"]["email"] == "camille@example.com"
+    assert "email" not in client.get(f"/api/v1/public/orders/{token}").json()["buyer_name"]  # not public
+
+    # not paid: nothing to ship
+    ship = {
+        "carrier": "Colissimo",
+        "tracking_code": "6A12345678901",
+        "tracking_url": "https://track.example/6A1",
+    }
+    assert client.put(f"/api/v1/orders/{order_id}/shipment", json=ship, headers=owner).status_code == 422
+
+    held = (NOW + timedelta(minutes=20)).isoformat()
+    OnReservation(uow)(ev("inventory.reservation.held.v1", {"reference": order_id, "expires_at": held}))
+    pay = client.post(f"/api/v1/public/orders/{token}/payments", json={"method": "card"}).json()
+    client.post(f"/api/v1/public/payments/{pay['id']}/sandbox", json={"token": token, "paid": True})
+    paid = ev("sales.order.paid.v1", {}, order_id)
+    mailer = FakeMailer()
+    consumer = OnOrderEmail(uow, mailer, "https://app.example")
+    consumer(paid)
+    consumer(paid)  # delivered twice by the broker: one email
+    assert mailer.sent == [("received", "camille@example.com", "en", f"https://app.example/o/{token}")]
+
+    assert client.put(f"/api/v1/orders/{order_id}/shipment", json={**ship, "tracking_url": "http://x"},
+                      headers=owner).status_code == 422  # https only  # fmt: skip
+    shipped = client.put(f"/api/v1/orders/{order_id}/shipment", json=ship, headers=owner)
+    assert shipped.status_code == 200, shipped.text
+    out = shipped.json()
+    assert out["carrier"] == "Colissimo" and out["tracking_code"] == "6A12345678901" and out["shipped_at"]
+    public = client.get(f"/api/v1/public/orders/{token}").json()
+    assert public["tracking_code"] == "6A12345678901" and public["carrier"] == "Colissimo"
+    before = uow.event_types().count("sales.order.shipped.v1")
+    again = client.put(f"/api/v1/orders/{order_id}/shipment", json=ship, headers=owner)
+    assert again.status_code == 200 and uow.event_types().count("sales.order.shipped.v1") == before == 1
+
+    consumer(ev("sales.order.shipped.v1", {}, order_id))
+    assert mailer.sent[-1] == (
+        "shipped",
+        "camille@example.com",
+        "6A12345678901",
+        f"https://app.example/o/{token}",
+    )
+
+
+def test_a_shop_outside_europe_sends_no_order_email(client, uow, owner):
+    mailer = FakeMailer()
+    placed = client.post(
+        f"/api/v1/public/shops/{SHOP}/orders",
+        json={"variant_id": str(VARIANT), "quantity": 1, "phone": "+221771234567", "name": "Fatou",
+              "channel": "web", "delivery": {"line": "Rue 10", "city": "Dakar"}, "email": "f@example.sn"},
+        headers={"Idempotency-Key": "n1"},
+    )  # fmt: skip
+    assert placed.status_code == 201
+    order_id = client.get("/api/v1/orders", headers=owner).json()["items"][0]["id"]
+    OnOrderEmail(uow, mailer, "https://app.example")(ev("sales.order.paid.v1", {}, order_id))
+    assert mailer.sent == []
 
 
 def test_the_sandbox_is_closed_outside_dev(tokens, uow):

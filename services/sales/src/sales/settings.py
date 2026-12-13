@@ -34,6 +34,13 @@ class SalesSettings(ServiceSettings):
     whatsapp_verify_token: SecretStr | None = None  # the handshake when the webhook is registered
     whatsapp_optin_template: str = "gnango_optin"
     whatsapp_news_template: str = "gnango_news"  # the product announcement, to customers who said yes
+    # Email to Europe customers (order received, shipped): any SMTP provider. Unset: nothing is sent.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_sender: str = "Gnango <no-reply@gnango.app>"
+    smtp_starttls: bool = True
     public_api_url: str | None = None  # the API's public address: links in news carry a preview card
     whatsapp_api_url: str = "https://graph.facebook.com/v21.0"
 

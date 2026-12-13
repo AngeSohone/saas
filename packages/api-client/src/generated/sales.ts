@@ -452,6 +452,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{order_id}/shipment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Give the carrier and tracking code of a paid order: the customer is emailed (Europe) */
+        put: operations["ship_order_api_v1_orders__order_id__shipment_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders/{order_id}/courier/settled": {
         parameters: {
             query?: never;
@@ -724,6 +741,11 @@ export interface components {
              * @description Their account on the order's channel
              */
             social_handle: string | null;
+            /**
+             * Email
+             * @description Where the order's emails go (Europe)
+             */
+            email?: string | null;
         };
         /** CancelIn */
         CancelIn: {
@@ -1085,6 +1107,17 @@ export interface components {
              * @default false
              */
             pay_on_delivery: boolean;
+            /**
+             * Carrier
+             * @description Who delivers, once the order is shipped
+             */
+            carrier?: string | null;
+            /** Tracking Code */
+            tracking_code?: string | null;
+            /** Tracking Url */
+            tracking_url?: string | null;
+            /** Shipped At */
+            shipped_at?: string | null;
             /** Version */
             version: number;
             /** Payments */
@@ -1164,6 +1197,17 @@ export interface components {
              * @default false
              */
             pay_on_delivery: boolean;
+            /**
+             * Carrier
+             * @description Who delivers, once the order is shipped
+             */
+            carrier?: string | null;
+            /** Tracking Code */
+            tracking_code?: string | null;
+            /** Tracking Url */
+            tracking_url?: string | null;
+            /** Shipped At */
+            shipped_at?: string | null;
             /** Version */
             version: number;
         };
@@ -1295,6 +1339,17 @@ export interface components {
              * @default false
              */
             pay_on_delivery: boolean;
+            /**
+             * Email
+             * @description Required where the storefront says `collects_email` (Europe)
+             */
+            email?: string | null;
+            /**
+             * Language
+             * @description The language of the customer's emails
+             * @default fr
+             */
+            language: string;
         };
         /**
          * PublicOrderOut
@@ -1323,6 +1378,17 @@ export interface components {
              * @default false
              */
             pay_on_delivery: boolean;
+            /**
+             * Carrier
+             * @description Who delivers, once the order is shipped
+             */
+            carrier?: string | null;
+            /** Tracking Code */
+            tracking_code?: string | null;
+            /** Tracking Url */
+            tracking_url?: string | null;
+            /** Shipped At */
+            shipped_at?: string | null;
             total: components["schemas"]["MoneyModel"];
             /** Expires At */
             expires_at: string | null;
@@ -1401,6 +1467,21 @@ export interface components {
             /** Paid */
             paid: boolean;
         };
+        /** ShipmentIn */
+        ShipmentIn: {
+            /**
+             * Carrier
+             * @description Colissimo, DHL, Chronopost…
+             */
+            carrier: string;
+            /** Tracking Code */
+            tracking_code: string;
+            /**
+             * Tracking Url
+             * @description An https link to follow the parcel
+             */
+            tracking_url?: string | null;
+        };
         /** ShopCheckoutIn */
         ShopCheckoutIn: {
             /** Lines */
@@ -1428,6 +1509,17 @@ export interface components {
              * @default false
              */
             pay_on_delivery: boolean;
+            /**
+             * Email
+             * @description The customer's email: their order emails (Europe)
+             */
+            email?: string | null;
+            /**
+             * Language
+             * @description The language of the customer's emails
+             * @default fr
+             */
+            language: string;
             /**
              * Courier Phone
              * @description Required when paid on delivery
@@ -1492,6 +1584,17 @@ export interface components {
              * @default false
              */
             pay_on_delivery: boolean;
+            /**
+             * Carrier
+             * @description Who delivers, once the order is shipped
+             */
+            carrier?: string | null;
+            /** Tracking Code */
+            tracking_code?: string | null;
+            /** Tracking Url */
+            tracking_url?: string | null;
+            /** Shipped At */
+            shipped_at?: string | null;
             /** Version */
             version: number;
             /**
@@ -1602,6 +1705,12 @@ export interface components {
              * @default false
              */
             pay_on_delivery: boolean;
+            /**
+             * Collects Email
+             * @description Ask the customer for an email (Europe): their order emails
+             * @default false
+             */
+            collects_email: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -2539,6 +2648,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CourierIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ship_order_api_v1_orders__order_id__shipment_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShipmentIn"];
             };
         };
         responses: {

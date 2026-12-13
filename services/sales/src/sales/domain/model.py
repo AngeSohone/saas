@@ -27,6 +27,7 @@ from sales.domain.events import (
     OrderCancelled,
     OrderPaid,
     OrderPlaced,
+    OrderShipped,
     PaymentConfirmed,
     SaleCompleted,
 )
@@ -122,6 +123,10 @@ class ShopProfile:
     free_delivery_from: int | None = None  # order amount from which delivery is free
     express_fee: int | None = None  # None: express delivery is not offered
     tax_rate: Decimal = Decimal(0)  # standard VAT (%) of the shop, from account.shop.*.v1; prices include it
+
+    def collects_email(self) -> bool:
+        """Europe: the customer gives an email, and gets the order's emails (received, shipped)."""
+        return self.market is Market.EUROPE
 
     def offers_pay_on_delivery(self) -> bool:
         return (self.country or "") in PAY_ON_DELIVERY_COUNTRIES
@@ -450,6 +455,21 @@ class Buyer:
     name: str
     phone: str
     social_handle: str | None = None  # their account on the order's channel
+    email: str | None = None  # where the order's emails go (Europe)
+
+
+LANGUAGES = frozenset({"fr", "en"})
+
+
+def clean_email(raw: str | None) -> str | None:
+    """A usable address, lowercased; empty -> None."""
+    value = (raw or "").strip().lower()
+    if not value:
+        return None
+    local, _, domain = value.partition("@")
+    if not local or "." not in domain or len(value) > 200 or " " in value:
+        raise DomainError("invalid email address", code="INVALID_EMAIL")
+    return value
 
 
 def public_token() -> str:
@@ -558,6 +578,11 @@ class Order(AggregateRoot):
     courier_phone: str | None = None  # E.164: where the courier is paid (SPI), set before the link is given
     courier_fee: int | None = None  # minor units: what the shop pays the courier once the customer has paid
     courier_settled_at: datetime | None = None  # the shop paid the courier
+    language: str = "fr"  # the customer's language: their emails are written in it
+    carrier: str | None = None  # who delivers (Colissimo, DHL…), once the order is handed over
+    tracking_code: str | None = None
+    tracking_url: str | None = None
+    shipped_at: datetime | None = None
     version: int = 1
 
     @property
@@ -605,6 +630,7 @@ class Order(AggregateRoot):
         pay_on_delivery: bool = False,
         courier_phone: str | None = None,
         courier_fee: int | None = None,
+        language: str = "fr",
     ) -> Order:
         """An online order (payment page): inventory is asked to hold the units. Paid on delivery: the hold
         lasts a day and a courier link is made."""
@@ -619,6 +645,7 @@ class Order(AggregateRoot):
             created_by=created_by, note=(note or "").strip()[:500] or None, delivery=delivery,
             delivery_fee=delivery_fee, delivery_option=delivery_option, delivery_tax_rate=delivery_tax_rate,
             pay_on_delivery=pay_on_delivery, courier_token=public_token() if pay_on_delivery else None,
+            language=language if language in LANGUAGES else "fr",
         )  # fmt: skip
         if courier_phone is not None and courier_fee is not None:
             order.assign_courier(courier_phone, courier_fee)
@@ -708,6 +735,36 @@ class Order(AggregateRoot):
                 "the courier's amount cannot exceed the order total", code="INVALID_COURIER_FEE"
             )
         self.courier_phone, self.courier_fee = phone, fee
+
+    def ship(self, carrier: str, tracking_code: str, tracking_url: str | None, now: datetime) -> bool:
+        """The shop gave the carrier's tracking code (the customer is emailed). Returns False when nothing
+        changed, so a second click does not send the same email again."""
+        if self.status is not OrderStatus.PAID:
+            raise InvalidOrderState("only a paid order can be shipped")
+        if self.delivery is None:
+            raise DomainError("this order is not delivered", code="NOT_DELIVERED")
+        carrier, code = carrier.strip()[:60], tracking_code.strip()[:80]
+        url = (tracking_url or "").strip() or None
+        if not carrier or not code:
+            raise DomainError("give the carrier and the tracking code", code="TRACKING_REQUIRED")
+        if url and (not url.startswith("https://") or len(url) > 300 or " " in url):
+            raise DomainError("the tracking link must be an https address", code="INVALID_TRACKING_URL")
+        if (carrier, code, url) == (self.carrier, self.tracking_code, self.tracking_url):
+            return False
+        self.carrier, self.tracking_code, self.tracking_url = carrier, code, url
+        self.shipped_at = now
+        self.record(
+            OrderShipped(
+                shop_id=self.shop_id,
+                aggregate_id=self.id,
+                aggregate_version=self.version + 1,
+                number=self.number,
+                carrier=carrier,
+                tracking_code=code,
+                tracking_url=url,
+            )
+        )
+        return True
 
     def courier_link_ready(self) -> bool:
         return bool(self.courier_token and self.courier_phone and self.courier_fee is not None)

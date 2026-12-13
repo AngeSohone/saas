@@ -160,6 +160,7 @@ class BuyerOut(BaseModel):
     name: str
     phone: str
     social_handle: str | None = Field(description="Their account on the order's channel")
+    email: str | None = Field(None, description="Where the order's emails go (Europe)")
 
     @classmethod
     def of(cls, b: Buyer, *, public: bool = False) -> BuyerOut:
@@ -168,6 +169,7 @@ class BuyerOut(BaseModel):
             name=b.name,
             phone=mask_phone(b.phone) if public else b.phone,
             social_handle=None if public else b.social_handle,
+            email=None if public else b.email,
         )
 
 
@@ -284,6 +286,10 @@ class OrderOut(BaseModel):
     shortages: list[dict[str, object]]
     delivery: DeliveryOut | None = Field(None, description="Where to deliver, when the order is delivered")
     pay_on_delivery: bool = Field(False, description="The customer pays the courier (SPI) on delivery")
+    carrier: str | None = Field(None, description="Who delivers, once the order is shipped")
+    tracking_code: str | None = None
+    tracking_url: str | None = None
+    shipped_at: datetime | None = None
     version: int
 
     @classmethod
@@ -311,6 +317,10 @@ class OrderOut(BaseModel):
             shortages=o.shortages,
             delivery=DeliveryOut.of(o.delivery),
             pay_on_delivery=o.pay_on_delivery,
+            carrier=o.carrier,
+            tracking_code=o.tracking_code,
+            tracking_url=o.tracking_url,
+            shipped_at=o.shipped_at,
             version=o.version,
         )
 
@@ -339,6 +349,12 @@ class OrderDetailOut(OrderOut):
             else None,
             courier_settled_at=o.courier_settled_at,
         )
+
+
+class ShipmentIn(BaseModel):
+    carrier: str = Field(min_length=1, max_length=60, description="Colissimo, DHL, Chronopost…")
+    tracking_code: str = Field(min_length=1, max_length=80)
+    tracking_url: str | None = Field(None, max_length=300, description="An https link to follow the parcel")
 
 
 class CourierIn(BaseModel):
@@ -381,6 +397,10 @@ class ShopCheckoutIn(BaseModel):
         False,
         description="The customer pays the courier on delivery (needs `delivery`; where the shop offers it)",
     )
+    email: str | None = Field(
+        None, max_length=200, description="The customer's email: their order emails (Europe)"
+    )
+    language: str = Field("fr", pattern="^(fr|en)$", description="The language of the customer's emails")
     courier_phone: str | None = Field(None, max_length=30, description="Required when paid on delivery")
     courier_fee: MoneyModel | None = Field(None, description="Required when paid on delivery")
 
@@ -496,6 +516,9 @@ class StorefrontOut(BaseModel):
     )
     express_fee: MoneyModel | None = Field(None, description="Express delivery fee; null: not offered")
     pay_on_delivery: bool = Field(False, description="The customer may pay the courier (SPI) on delivery")
+    collects_email: bool = Field(
+        False, description="Ask the customer for an email (Europe): their order emails"
+    )
 
     @classmethod
     def of(cls, s: Storefront) -> StorefrontOut:
@@ -527,6 +550,7 @@ class StorefrontOut(BaseModel):
             free_delivery_from=_fee(s.shop.free_delivery_from, s.shop),
             express_fee=_fee(s.shop.express_fee, s.shop),
             pay_on_delivery=s.shop.offers_pay_on_delivery() and PaymentMethod.SPI in s.methods,
+            collects_email=s.shop.collects_email(),
         )
 
 
@@ -550,6 +574,10 @@ class PlaceOrderIn(BaseModel):
     pay_on_delivery: bool = Field(
         False, description="Pay the courier (SPI) on delivery: only where the storefront offers it"
     )
+    email: str | None = Field(
+        None, max_length=200, description="Required where the storefront says `collects_email` (Europe)"
+    )
+    language: str = Field("fr", pattern="^(fr|en)$", description="The language of the customer's emails")
 
 
 class PublicOrderOut(BaseModel):
@@ -568,6 +596,10 @@ class PublicOrderOut(BaseModel):
     )
     delivery_option: DeliveryOption = DeliveryOption.STANDARD
     pay_on_delivery: bool = False
+    carrier: str | None = Field(None, description="Who delivers, once the order is shipped")
+    tracking_code: str | None = None
+    tracking_url: str | None = None
+    shipped_at: datetime | None = None
     total: MoneyModel
     expires_at: datetime | None
     seconds_left: int | None = Field(
@@ -600,6 +632,10 @@ class PublicOrderOut(BaseModel):
             tax=MoneyModel.of(o.tax) if not o.tax.is_zero() else None,
             delivery_option=o.delivery_option,
             pay_on_delivery=o.pay_on_delivery,
+            carrier=o.carrier,
+            tracking_code=o.tracking_code,
+            tracking_url=o.tracking_url,
+            shipped_at=o.shipped_at,
             total=MoneyModel.of(o.total),  # type: ignore[arg-type]
             expires_at=o.expires_at,
             seconds_left=(
