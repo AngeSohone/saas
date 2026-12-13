@@ -74,6 +74,16 @@ def test_categories_have_two_levels():
         Category.create(shop_id=SHOP, name="Too deep", parent=sub)
 
 
+def test_a_category_announces_itself_when_created_and_renamed():
+    top = Category.create(shop_id=SHOP, name="Cheveux")
+    child = Category.create(shop_id=SHOP, name="Mèches", parent=top)
+    child.rename("Tresses")
+    events = [e for e in child.pull_events()]
+    assert [e.TYPE for e in events] == ["catalog.category.upserted.v1"] * 2
+    assert events[-1].name == "Tresses" and events[-1].parent_id == top.id
+    assert len(top.pull_events()) == 1
+
+
 def test_provider_validation():
     provider = Provider.create(shop_id=SHOP, name="  Ets  Diallo ", phone="+221771234567", lead_time_days=5)
     assert provider.name == "Ets Diallo"

@@ -414,6 +414,11 @@ class RepublishProducts:
     cache: ProductCache = field(default_factory=NullProductCache)  # versions change: evict
 
     def __call__(self, shop_id: UUID) -> int:
+        with self.uow(shop_id) as uow:  # the categories first: consumers name products' categories
+            for category in uow.categories.all():
+                category.republish()
+                uow.categories.save(category)
+            uow.commit()
         count, after = 0, None
         while True:
             with self.uow(shop_id) as uow:

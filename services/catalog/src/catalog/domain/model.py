@@ -13,6 +13,7 @@ from gnango_kernel.ids import new_id
 from gnango_kernel.money import Currency, Money
 
 from catalog.domain.events import (
+    CategoryUpserted,
     ProductArchived,
     ProductCreated,
     ProductUpdated,
@@ -58,15 +59,30 @@ class Category(AggregateRoot):
                 raise NotFound("parent category not found")
             if parent.parent_id is not None:
                 raise DomainError("categories have at most two levels", code="CATEGORY_TOO_DEEP")
-        return cls(
+        category = cls(
             id=new_id(),
             shop_id=shop_id,
             name=_text(name, "name", 80, required=True) or "",
             parent_id=parent.id if parent else None,
         )
+        category.republish(version=1)
+        return category
 
     def rename(self, name: str) -> None:
         self.name = _text(name, "name", 80, required=True) or ""
+        self.republish()
+
+    def republish(self, version: int | None = None) -> None:
+        """Announce the category as it is (catalog.category.upserted.v1)."""
+        self.record(
+            CategoryUpserted(
+                shop_id=self.shop_id,
+                aggregate_id=self.id,
+                aggregate_version=version or self.version + 1,
+                name=self.name,
+                parent_id=self.parent_id,
+            )
+        )
 
 
 # ---------------------------------------------------------------------------------------------------------

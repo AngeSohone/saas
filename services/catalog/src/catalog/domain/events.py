@@ -9,6 +9,15 @@ from gnango_kernel.events import DomainEvent
 
 
 @dataclass(frozen=True, kw_only=True)
+class CategoryUpserted(DomainEvent):
+    """A category was created or renamed: consumers that show categories (sales) keep their names."""
+
+    TYPE = "catalog.category.upserted.v1"
+    name: str
+    parent_id: UUID | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class ProductCreated(DomainEvent):
     TYPE = "catalog.product.created.v1"
     name: str
