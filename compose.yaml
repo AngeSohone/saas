@@ -51,6 +51,12 @@ services:
     image: docker.io/library/redis:7-alpine
     ports: ["6379:6379"]
 
+  mailpit:
+    # dev only: catches the emails the services send (SMTP :1025, inbox at http://localhost:8025)
+    image: docker.io/axllent/mailpit:v1.21
+    restart: unless-stopped
+    ports: ["8025:8025", "1025:1025"]
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
     command: ["start-dev", "--import-realm"]
@@ -178,7 +184,14 @@ services:
     <<: *service
     image: localhost/gnango-sales:dev
     command: ["worker"]
-    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://sales:sales@postgres:5432/sales" }
+    environment:
+      <<: *env
+      DATABASE_URL: "postgresql+psycopg://sales:sales@postgres:5432/sales"
+      # order emails (Europe) go to Mailpit in dev: read them at http://localhost:8025
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_STARTTLS: "false"
+      WEB_APP_URL: http://localhost:5173
     depends_on: { <<: *deps, sales-migrate: { condition: service_completed_successfully } }
 
 volumes:
