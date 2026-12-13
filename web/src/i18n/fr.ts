@@ -538,6 +538,58 @@ const fr = {
     submit: "Créer ma boutique",
     otherCountry: "Autre pays (code ISO, ex. MA)",
   },
+  walkthrough: {
+    start: "Voir la vidéo de prise en main",
+    title: "Prise en main en vidéo",
+    chapter: "Chapitre {{n}} sur {{total}}",
+    chapters: "Chapitres",
+    play: "Lecture",
+    pause: "Pause",
+    prev: "Chapitre précédent",
+    next: "Chapitre suivant",
+    replay: "Revoir",
+    skip: "Passer",
+    done: "Terminer",
+    close: "Fermer la vidéo",
+    scenes: {
+      welcome: {
+        title: "Votre espace",
+        text: "Le menu vous mène à tout ce que vous utilisez : produits, ventes, commandes et clients. Vous ne voyez que ce qui vous est ouvert.",
+      },
+      products: {
+        title: "Les produits à vendre",
+        text: "Retrouvez ici le catalogue de la boutique et les quantités disponibles avant de promettre un article à un client.",
+      },
+      newSale: {
+        title: "Enregistrer une vente",
+        text: "« Nouvelle vente » : choisissez les produits et les quantités, puis indiquez le client et son téléphone. L'adresse de livraison est facultative.",
+      },
+      payment: {
+        title: "Payer par lien ou QR code",
+        text: "Choisissez le paiement en ligne : un lien et un QR code apparaissent. Le client paie par carte, Apple Pay ou paiement instantané (SPI) depuis son téléphone. Envoyez le lien par WhatsApp ou faites-le scanner.",
+      },
+      stock: {
+        title: "Le stock suit le paiement",
+        text: "Les quantités sont réservées pendant le paiement. Paiement validé : elles sortent du stock. Paiement échoué ou abandonné : la réservation est libérée.",
+      },
+      orders: {
+        title: "Suivre les commandes",
+        text: "Chaque vente apparaît ici avec son statut : payée, en attente ou échouée. Ouvrez-la pour voir le détail, l'adresse et le reçu.",
+      },
+      customers: {
+        title: "Vos clients",
+        text: "Le client est enregistré tout seul à chaque paiement, sans doublon. Vous retrouvez son historique et son consentement WhatsApp.",
+      },
+      bell: {
+        title: "Les ventes payées",
+        text: "La cloche vous prévient dès qu'une vente est payée : produit, quantité, montant et client.",
+      },
+      end: {
+        title: "À vous de jouer",
+        text: "Vous savez tout faire : vendre, encaisser, suivre le stock et les clients. Vous pouvez revoir cette vidéo à tout moment depuis « Prise en main ».",
+      },
+    },
+  },
   tour: {
     title: "Prise en main",
     subtitleOwner:

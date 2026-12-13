@@ -527,6 +527,58 @@ const en: Messages = {
     submit: "Create my shop",
     otherCountry: "Other country (ISO code, e.g. MA)",
   },
+  walkthrough: {
+    start: "Watch the getting-started video",
+    title: "Getting started video",
+    chapter: "Chapter {{n}} of {{total}}",
+    chapters: "Chapters",
+    play: "Play",
+    pause: "Pause",
+    prev: "Previous chapter",
+    next: "Next chapter",
+    replay: "Watch again",
+    skip: "Skip",
+    done: "Finish",
+    close: "Close the video",
+    scenes: {
+      welcome: {
+        title: "Your workspace",
+        text: "The menu leads to everything you use: products, sales, orders and customers. You only see what is open to you.",
+      },
+      products: {
+        title: "Products to sell",
+        text: "Find the shop's catalogue here, and the quantities available before you promise an item to a customer.",
+      },
+      newSale: {
+        title: "Record a sale",
+        text: '"New sale": pick the products and quantities, then enter the customer and their phone. The delivery address is optional.',
+      },
+      payment: {
+        title: "Pay by link or QR code",
+        text: "Choose online payment: a link and a QR code appear. The customer pays by card, Apple Pay or instant payment (SPI) from their phone. Send the link on WhatsApp or let them scan it.",
+      },
+      stock: {
+        title: "Stock follows the payment",
+        text: "Quantities are held while the customer pays. Payment confirmed: they leave the stock. Payment failed or abandoned: the hold is released.",
+      },
+      orders: {
+        title: "Follow the orders",
+        text: "Every sale shows up here with its status: paid, pending or failed. Open it for the detail, the address and the receipt.",
+      },
+      customers: {
+        title: "Your customers",
+        text: "The customer is saved automatically at each payment, without duplicates. Find their history and WhatsApp consent.",
+      },
+      bell: {
+        title: "Paid sales",
+        text: "The bell tells you as soon as a sale is paid: product, quantity, amount and customer.",
+      },
+      end: {
+        title: "Your turn",
+        text: 'You can now sell, get paid, and follow stock and customers. Watch this video again any time from "Getting started".',
+      },
+    },
+  },
   tour: {
     title: "Getting started",
     subtitleOwner:

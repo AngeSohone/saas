@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Circle,
   Lock,
+  PlayCircle,
   Rocket,
   X,
 } from "lucide-react";
@@ -13,6 +14,7 @@ import { useTranslation } from "react-i18next";
 
 import { Badge, Button, Card, PageHeader } from "@/components/ui";
 import { STEPS, type TourStep, useTourProgress } from "@/lib/getting-started";
+import { walkthrough } from "@/lib/walkthrough";
 import { useMembers, useProducts, useShopChannels } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { useShop } from "@/shop";
@@ -68,6 +70,12 @@ export function GettingStartedPage() {
         subtitle={t(owner ? "tour.subtitleOwner" : "tour.subtitleSeller", {
           shop: shop.current?.name ?? "",
         })}
+        actions={
+          <Button onClick={walkthrough.start}>
+            <PlayCircle className="size-4" aria-hidden />
+            {t("walkthrough.start")}
+          </Button>
+        }
       />
       <Progress done={tour.doneCount} total={tour.total} />
       {!owner && (
@@ -226,6 +234,10 @@ export function GettingStartedCard(): ReactNode {
             <Link to="/getting-started">
               <Button size="sm">{t("tour.open")}</Button>
             </Link>
+            <Button size="sm" variant="secondary" onClick={walkthrough.start}>
+              <PlayCircle className="size-4" aria-hidden />
+              {t("walkthrough.start")}
+            </Button>
           </div>
         </div>
         <button
