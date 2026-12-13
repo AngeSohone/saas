@@ -102,29 +102,32 @@ export function CatalogPage({
         {aside && (
           <nav
             aria-label={t("catalogPage.categories")}
-            className="flex flex-col gap-0.5 rounded-2xl bg-surface p-2 shadow-md md:sticky md:top-3 md:max-h-[calc(100dvh-2rem)] md:overflow-y-auto"
+            className="flex items-start gap-1 overflow-x-auto rounded-2xl bg-surface p-2 shadow-md md:sticky md:flex-col md:items-stretch md:gap-0.5 md:top-3 md:max-h-[calc(100dvh-2rem)] md:overflow-y-auto"
           >
             {[{ id: "", name: t("catalogPage.all") }, ...tops].map((c) => {
               const active = c.id ? openTop === c.id : !category;
               return (
-                <div key={c.id || "all"}>
+                <div
+                  key={c.id || "all"}
+                  className="flex shrink-0 items-start gap-1 md:block md:shrink"
+                >
                   <button
                     type="button"
                     aria-pressed={active}
                     onClick={() => setCategory(c.id)}
-                    className={`w-full rounded-full px-4 py-2 text-left text-sm transition-colors ${active ? "bg-brand-soft font-medium text-ink" : "text-ink/80 hover:bg-canvas"}`}
+                    className={`whitespace-nowrap rounded-full px-4 py-2 text-left text-sm transition-colors md:w-full ${active ? "bg-brand-soft font-medium text-ink" : "text-ink/80 hover:bg-canvas"}`}
                   >
                     {c.name}
                   </button>
                   {active && c.id && children.length > 0 && (
-                    <div className="ml-4 mt-0.5 flex flex-col gap-0.5 border-l border-line pl-2">
+                    <div className="flex gap-1 md:ml-4 md:mt-0.5 md:flex-col md:gap-0.5 md:border-l md:border-line md:pl-2">
                       {children.map((k) => (
                         <button
                           key={k.id}
                           type="button"
                           aria-pressed={category === k.id}
                           onClick={() => setCategory(k.id)}
-                          className={`rounded-full px-3 py-1.5 text-left text-sm ${category === k.id ? "bg-brand-soft font-medium" : "text-ink/70 hover:bg-canvas"}`}
+                          className={`whitespace-nowrap rounded-full px-3 py-1.5 text-left text-sm ${category === k.id ? "bg-brand-soft font-medium" : "text-ink/70 hover:bg-canvas"}`}
                         >
                           {k.name}
                         </button>
