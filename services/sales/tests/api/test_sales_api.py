@@ -484,3 +484,32 @@ def test_the_delivery_fee_is_added_by_the_server_and_free_above_the_shops_thresh
         headers=vendor | {"Idempotency-Key": "v2"},
     ).json()
     assert delivered["delivery_fee"]["amount"] == 1500 and delivered["total"]["amount"] == 16500
+
+
+def test_express_delivery_has_its_own_fee_and_is_only_offered_when_the_shop_sets_one(client, uow, owner):
+    address = {"line": "Rue 10, Médina", "city": "Dakar"}
+    body = {"variant_id": str(VARIANT), "quantity": 1, "phone": "77 123 45 67", "name": "Fatou",
+            "channel": "instagram", "social_handle": "@fatou.sn", "delivery": address,
+            "delivery_option": "express"}  # fmt: skip
+    url = f"/api/v1/public/shops/{SHOP}/orders"
+    not_offered = client.post(url, json=body, headers={"Idempotency-Key": "e0"})
+    assert not_offered.status_code == 422 and not_offered.json()["code"] == "EXPRESS_UNAVAILABLE"
+
+    OnShopChanged(uow)(
+        ev(
+            "account.shop.updated.v1",
+            {"delivery_fee": 1500, "free_delivery_from": 10000, "express_fee": 4000},
+        )
+    )
+    page = client.get(f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}").json()
+    assert page["express_fee"]["amount"] == 4000
+    express = client.post(url, json=body, headers={"Idempotency-Key": "e1"}).json()
+    # free standard delivery above 10 000 does not make express free
+    assert express["delivery_option"] == "express" and express["delivery_fee"]["amount"] == 4000
+    assert express["total"]["amount"] == 15000 + 4000
+    standard = client.post(
+        url, json=body | {"delivery_option": "standard"}, headers={"Idempotency-Key": "e2"}
+    ).json()
+    assert (
+        standard["delivery_fee"] is None and standard["total"]["amount"] == 15000
+    )  # free above the threshold

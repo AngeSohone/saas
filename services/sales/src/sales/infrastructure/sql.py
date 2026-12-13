@@ -19,6 +19,7 @@ from sales.domain.model import (
     ConsentSource,
     Customer,
     DeliveryAddress,
+    DeliveryOption,
     Order,
     OrderLine,
     OrderStatus,
@@ -127,6 +128,7 @@ class SqlShops:
             spi_merchant_id=r.spi_merchant_id,
             delivery_fee=r.delivery_fee,
             free_delivery_from=r.free_delivery_from,
+            express_fee=r.express_fee,
         )
 
     def get(self, shop_id: UUID) -> ShopProfile | None:
@@ -144,6 +146,7 @@ class SqlShops:
         row.stripe_account_id = shop.stripe_account_id
         row.spi_merchant_id = shop.spi_merchant_id
         row.delivery_fee, row.free_delivery_from = shop.delivery_fee, shop.free_delivery_from
+        row.express_fee = shop.express_fee
         self._s.add(row)
 
 
@@ -340,6 +343,7 @@ def _order(r: OrderRow) -> Order:
         shortages=list(r.shortages),
         delivery=DeliveryAddress(**r.delivery) if r.delivery else None,
         delivery_fee=Money(r.delivery_fee_amount, Currency(r.currency)) if r.delivery_fee_amount else None,
+        delivery_option=DeliveryOption(r.delivery_option),
         version=r.version,
     )
 
@@ -386,6 +390,7 @@ class SqlOrders(TrackingRepository):
         row.paid_at, row.closed_reason, row.shortages = o.paid_at, o.closed_reason, list(o.shortages)
         row.delivery = o.delivery.as_dict() if o.delivery else None
         row.delivery_fee_amount = o.delivery_fee.amount_minor if o.delivery_fee else 0
+        row.delivery_option = o.delivery_option.value
         row.version = o.version
         self._s.add(row)
 
@@ -507,6 +512,7 @@ def _sale(r: SaleRow) -> Sale:
         sold_by=r.sold_by,
         token=r.token,
         delivery_fee=Money(r.delivery_fee_amount, Currency(r.currency)) if r.delivery_fee_amount else None,
+        delivery_option=DeliveryOption(r.delivery_option),
         version=r.version,
     )
 
@@ -548,6 +554,7 @@ class SqlSales(TrackingRepository):
                 campaign_id=s.campaign_id,
                 sold_by=s.sold_by,
                 delivery_fee_amount=s.delivery_fee.amount_minor if s.delivery_fee else 0,
+                delivery_option=s.delivery_option.value,
                 version=s.version,
             )
         )

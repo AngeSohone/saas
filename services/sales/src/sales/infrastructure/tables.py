@@ -35,6 +35,7 @@ class ShopProfileRow(Timestamped, Table, table=True):
     spi_merchant_id: str | None = Field(default=None, max_length=120)
     delivery_fee: int = 0
     free_delivery_from: int | None = None
+    express_fee: int | None = None
 
 
 class ProductRefRow(Timestamped, Table, table=True):
@@ -129,6 +130,7 @@ class OrderRow(Timestamped, Table, table=True):
     shortages: list[dict[str, Any]] = Field(default_factory=list, sa_type=JSON)
     delivery: dict[str, Any] | None = Field(default=None, sa_type=JSON)
     delivery_fee_amount: int = 0
+    delivery_option: str = Field(default="standard", max_length=10)
     version: int = 1
 
 
@@ -172,6 +174,7 @@ class SaleRow(Timestamped, Table, table=True):
     campaign_id: UUID | None = None
     sold_by: UUID | None = None
     delivery_fee_amount: int = 0
+    delivery_option: str = Field(default="standard", max_length=10)
     version: int = 1
 
 

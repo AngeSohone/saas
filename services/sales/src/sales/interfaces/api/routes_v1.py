@@ -316,6 +316,7 @@ def start_checkout(
             social_handle=body.social_handle,
             note=body.note,
             delivery=body.delivery.to_domain() if body.delivery else None,
+            delivery_option=body.delivery_option,
         )
         return guard.remember(
             JSONResponse(

@@ -670,6 +670,11 @@ export interface components {
              */
             landmark?: string | null;
         };
+        /**
+         * DeliveryOption
+         * @enum {string}
+         */
+        DeliveryOption: "standard" | "express";
         /** DeliveryOut */
         DeliveryOut: {
             /**
@@ -744,6 +749,8 @@ export interface components {
             subtotal: components["schemas"]["MoneyModel"];
             /** @description Included in `total` */
             delivery_fee?: components["schemas"]["MoneyModel"] | null;
+            /** @default standard */
+            delivery_option: components["schemas"]["DeliveryOption"];
             total: components["schemas"]["MoneyModel"];
             /** Units */
             units: number;
@@ -796,6 +803,8 @@ export interface components {
             subtotal: components["schemas"]["MoneyModel"];
             /** @description Included in `total` */
             delivery_fee?: components["schemas"]["MoneyModel"] | null;
+            /** @default standard */
+            delivery_option: components["schemas"]["DeliveryOption"];
             total: components["schemas"]["MoneyModel"];
             /** Units */
             units: number;
@@ -940,6 +949,11 @@ export interface components {
             /** @description Where to deliver the order */
             delivery: components["schemas"]["DeliveryIn"];
             /**
+             * @description `express` only when the shop offers it (see the storefront)
+             * @default standard
+             */
+            delivery_option: components["schemas"]["DeliveryOption"];
+            /**
              * Whatsapp Consent
              * @description The customer ticked: they agree to receive the shop's news on WhatsApp
              * @default false
@@ -964,6 +978,8 @@ export interface components {
             lines: components["schemas"]["LineOut"][];
             /** @description Included in `total` */
             delivery_fee?: components["schemas"]["MoneyModel"] | null;
+            /** @default standard */
+            delivery_option: components["schemas"]["DeliveryOption"];
             total: components["schemas"]["MoneyModel"];
             /** Expires At */
             expires_at: string | null;
@@ -1016,6 +1032,8 @@ export interface components {
             lines: components["schemas"]["LineOut"][];
             /** @description Included in `total` */
             delivery_fee?: components["schemas"]["MoneyModel"] | null;
+            /** @default standard */
+            delivery_option: components["schemas"]["DeliveryOption"];
             total: components["schemas"]["MoneyModel"];
             payment_method: components["schemas"]["PaymentMethod"];
             /**
@@ -1057,6 +1075,8 @@ export interface components {
             note?: string | null;
             /** @description Where to deliver, if the order is delivered */
             delivery?: components["schemas"]["DeliveryIn"] | null;
+            /** @default standard */
+            delivery_option: components["schemas"]["DeliveryOption"];
         };
         /** ShopCheckoutOut */
         ShopCheckoutOut: {
@@ -1075,6 +1095,8 @@ export interface components {
             subtotal: components["schemas"]["MoneyModel"];
             /** @description Included in `total` */
             delivery_fee?: components["schemas"]["MoneyModel"] | null;
+            /** @default standard */
+            delivery_option: components["schemas"]["DeliveryOption"];
             total: components["schemas"]["MoneyModel"];
             /** Units */
             units: number;
@@ -1201,6 +1223,8 @@ export interface components {
             delivery_fee?: components["schemas"]["MoneyModel"] | null;
             /** @description Order amount from which delivery is free */
             free_delivery_from?: components["schemas"]["MoneyModel"] | null;
+            /** @description Express delivery fee; null: not offered */
+            express_fee?: components["schemas"]["MoneyModel"] | null;
         };
         /** ValidationError */
         ValidationError: {

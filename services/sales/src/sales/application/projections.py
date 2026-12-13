@@ -59,6 +59,7 @@ class OnShopChanged(_Consumer):
             shop.free_delivery_from = (
                 int(data["free_delivery_from"]) if data.get("free_delivery_from") else None
             )
+            shop.express_fee = int(data["express_fee"]) if data.get("express_fee") else None
         uow.shops.save(shop)
 
 

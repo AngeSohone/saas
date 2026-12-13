@@ -29,6 +29,7 @@ from sales.domain.model import (
     ConsentSource,
     Customer,
     DeliveryAddress,
+    DeliveryOption,
     InvalidOrderState,
     Order,
     OrderLine,
@@ -227,6 +228,7 @@ class PlaceOrder:
         campaign_id: UUID | None = None,
         whatsapp_consent: bool = False,
         delivery: DeliveryAddress,
+        delivery_option: DeliveryOption = DeliveryOption.STANDARD,
     ) -> Order:
         if channel is Channel.STORE:
             raise DomainError("online orders come from a channel, not the shop", code="INVALID_CHANNEL")
@@ -259,7 +261,8 @@ class PlaceOrder:
                 now=now,
                 campaign_id=campaign_id,
                 delivery=delivery,
-                delivery_fee=shop.delivery_fee_for(line.total),
+                delivery_fee=shop.delivery_fee_for(line.total, delivery_option),
+                delivery_option=delivery_option,
             )
             uow.orders.add(order)
             uow.commit()
@@ -528,6 +531,7 @@ class StartShopCheckout:
         social_handle: str | None = None,
         note: str | None = None,
         delivery: DeliveryAddress | None = None,
+        delivery_option: DeliveryOption = DeliveryOption.STANDARD,
     ) -> Order:
         actor.require(Permission.SALE_CREATE)
         now = self.clock.now()
@@ -554,7 +558,10 @@ class StartShopCheckout:
                 created_by=actor.user_id,
                 note=note,
                 delivery=delivery,
-                delivery_fee=shop.delivery_fee_for(_subtotal(order_lines, shop)) if delivery else None,
+                delivery_fee=(
+                    shop.delivery_fee_for(_subtotal(order_lines, shop), delivery_option) if delivery else None
+                ),
+                delivery_option=delivery_option,
             )
             uow.orders.add(order)
             uow.commit()

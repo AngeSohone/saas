@@ -2380,6 +2380,14 @@
         ],
         "title": "DeliveryIn"
       },
+      "DeliveryOption": {
+        "type": "string",
+        "enum": [
+          "standard",
+          "express"
+        ],
+        "title": "DeliveryOption"
+      },
       "DeliveryOut": {
         "properties": {
           "line": {
@@ -2551,6 +2559,10 @@
               }
             ],
             "description": "Included in `total`"
+          },
+          "delivery_option": {
+            "$ref": "#/components/schemas/DeliveryOption",
+            "default": "standard"
           },
           "total": {
             "$ref": "#/components/schemas/MoneyModel"
@@ -2741,6 +2753,10 @@
               }
             ],
             "description": "Included in `total`"
+          },
+          "delivery_option": {
+            "$ref": "#/components/schemas/DeliveryOption",
+            "default": "standard"
           },
           "total": {
             "$ref": "#/components/schemas/MoneyModel"
@@ -3185,6 +3201,11 @@
             "$ref": "#/components/schemas/DeliveryIn",
             "description": "Where to deliver the order"
           },
+          "delivery_option": {
+            "$ref": "#/components/schemas/DeliveryOption",
+            "description": "`express` only when the shop offers it (see the storefront)",
+            "default": "standard"
+          },
           "whatsapp_consent": {
             "type": "boolean",
             "title": "Whatsapp Consent",
@@ -3243,6 +3264,10 @@
               }
             ],
             "description": "Included in `total`"
+          },
+          "delivery_option": {
+            "$ref": "#/components/schemas/DeliveryOption",
+            "default": "standard"
           },
           "total": {
             "$ref": "#/components/schemas/MoneyModel"
@@ -3404,6 +3429,10 @@
             ],
             "description": "Included in `total`"
           },
+          "delivery_option": {
+            "$ref": "#/components/schemas/DeliveryOption",
+            "default": "standard"
+          },
           "total": {
             "$ref": "#/components/schemas/MoneyModel"
           },
@@ -3541,6 +3570,10 @@
               }
             ],
             "description": "Where to deliver, if the order is delivered"
+          },
+          "delivery_option": {
+            "$ref": "#/components/schemas/DeliveryOption",
+            "default": "standard"
           }
         },
         "type": "object",
@@ -3591,6 +3624,10 @@
               }
             ],
             "description": "Included in `total`"
+          },
+          "delivery_option": {
+            "$ref": "#/components/schemas/DeliveryOption",
+            "default": "standard"
           },
           "total": {
             "$ref": "#/components/schemas/MoneyModel"
@@ -4007,6 +4044,17 @@
               }
             ],
             "description": "Order amount from which delivery is free"
+          },
+          "express_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Express delivery fee; null: not offered"
           }
         },
         "type": "object",

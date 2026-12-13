@@ -101,6 +101,7 @@ def place_order(shop_id: UUID, body: PlaceOrderIn, request: Request) -> Response
             campaign_id=body.campaign_id,
             whatsapp_consent=body.whatsapp_consent,
             delivery=body.delivery.to_domain(),
+            delivery_option=body.delivery_option,
         )
         return guard.remember(_json(_order(request, order.token), status_code=201))
 

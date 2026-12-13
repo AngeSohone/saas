@@ -85,6 +85,11 @@ class InvalidPaymentState(DomainError):
 
 
 # --- projections from other services ---------------------------------------------------------------------
+class DeliveryOption(StrEnum):
+    STANDARD = "standard"
+    EXPRESS = "express"  # faster, charged its own fee
+
+
 @dataclass
 class ShopProfile:
     shop_id: UUID
@@ -103,10 +108,22 @@ class ShopProfile:
     # from account.shop.updated.v1, minor units of the shop currency
     delivery_fee: int = 0
     free_delivery_from: int | None = None  # order amount from which delivery is free
+    express_fee: int | None = None  # None: express delivery is not offered
 
-    def delivery_fee_for(self, subtotal: Money) -> Money | None:
+    def offers_express(self) -> bool:
+        return bool(self.express_fee) and self.currency is not None
+
+    def delivery_fee_for(
+        self, subtotal: Money, option: DeliveryOption = DeliveryOption.STANDARD
+    ) -> Money | None:
         """The delivery fee of an order, computed here and never taken from the client (None: no fee)."""
-        if not self.delivery_fee or self.currency is None or subtotal.currency != self.currency:
+        if self.currency is None or subtotal.currency != self.currency:
+            return None
+        if option is DeliveryOption.EXPRESS:
+            if not self.express_fee:
+                raise DomainError("this shop does not offer express delivery", code="EXPRESS_UNAVAILABLE")
+            return Money(self.express_fee, self.currency)  # express is never free
+        if not self.delivery_fee:
             return None
         if self.free_delivery_from is not None and subtotal.amount_minor >= self.free_delivery_from:
             return None
@@ -500,6 +517,7 @@ class Order(AggregateRoot):
     shortages: list[dict[str, Any]] = field(default_factory=list)
     delivery: DeliveryAddress | None = None
     delivery_fee: Money | None = None  # charged on top of the lines; None: delivery is free or not charged
+    delivery_option: DeliveryOption = DeliveryOption.STANDARD
     version: int = 1
 
     @property
@@ -534,6 +552,7 @@ class Order(AggregateRoot):
         note: str | None = None,
         delivery: DeliveryAddress | None = None,
         delivery_fee: Money | None = None,
+        delivery_option: DeliveryOption = DeliveryOption.STANDARD,
     ) -> Order:
         """An online order (payment page): inventory is asked to hold the units."""
         _check_lines(lines, currency)
@@ -541,7 +560,7 @@ class Order(AggregateRoot):
             new_id(), shop_id, number, channel, buyer, list(lines), currency, now,
             expires_at=now + window, campaign_id=campaign_id,
             created_by=created_by, note=(note or "").strip()[:500] or None, delivery=delivery,
-            delivery_fee=delivery_fee,
+            delivery_fee=delivery_fee, delivery_option=delivery_option,
         )  # fmt: skip
         order.record(
             OrderPlaced(
@@ -724,6 +743,7 @@ class Sale(AggregateRoot):
     sold_by: UUID | None = None
     token: str = field(default_factory=public_token)
     delivery_fee: Money | None = None  # included in `total`, shown on the receipt
+    delivery_option: DeliveryOption = DeliveryOption.STANDARD
     version: int = 1
 
     @classmethod
@@ -734,6 +754,7 @@ class Sale(AggregateRoot):
             new_id(), order.shop_id, order.id, order.number, receipt_number, order.channel, order.buyer,
             list(order.lines), order.total, payment.method, order.paid_at,
             campaign_id=order.campaign_id, sold_by=order.created_by, delivery_fee=order.delivery_fee,
+            delivery_option=order.delivery_option,
         )  # fmt: skip
         sale.record(
             SaleCompleted(

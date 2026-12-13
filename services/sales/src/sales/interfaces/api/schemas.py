@@ -14,6 +14,7 @@ from sales.domain.model import (
     ConsentSource,
     Customer,
     DeliveryAddress,
+    DeliveryOption,
     Order,
     OrderLine,
     OrderStatus,
@@ -194,6 +195,7 @@ class SaleOut(BaseModel):
     buyer: BuyerOut
     lines: list[LineOut]
     delivery_fee: MoneyModel | None = Field(None, description="Included in `total`")
+    delivery_option: DeliveryOption = DeliveryOption.STANDARD
     total: MoneyModel
     payment_method: PaymentMethod
     paid_at: datetime
@@ -212,6 +214,7 @@ class SaleOut(BaseModel):
             buyer=BuyerOut.of(s.buyer, public=public),
             lines=[LineOut.of(x) for x in s.lines],
             delivery_fee=MoneyModel.of(s.delivery_fee),
+            delivery_option=s.delivery_option,
             total=MoneyModel.of(s.total),  # type: ignore[arg-type]
             payment_method=s.payment_method,
             paid_at=s.paid_at,
@@ -247,6 +250,7 @@ class OrderOut(BaseModel):
     lines: list[LineOut]
     subtotal: MoneyModel
     delivery_fee: MoneyModel | None = Field(None, description="Included in `total`")
+    delivery_option: DeliveryOption = DeliveryOption.STANDARD
     total: MoneyModel
     units: int
     created_at: datetime
@@ -271,6 +275,7 @@ class OrderOut(BaseModel):
             lines=[LineOut.of(x) for x in o.lines],
             subtotal=MoneyModel.of(o.subtotal),  # type: ignore[arg-type]
             delivery_fee=MoneyModel.of(o.delivery_fee),
+            delivery_option=o.delivery_option,
             total=MoneyModel.of(o.total),  # type: ignore[arg-type]
             units=o.units,
             created_at=o.created_at,
@@ -329,6 +334,7 @@ class ShopCheckoutIn(BaseModel):
     social_handle: str | None = Field(None, max_length=200)
     note: str | None = Field(None, max_length=500)
     delivery: DeliveryIn | None = Field(None, description="Where to deliver, if the order is delivered")
+    delivery_option: DeliveryOption = DeliveryOption.STANDARD
 
 
 class ShopCheckoutOut(OrderOut):
@@ -372,6 +378,7 @@ class StorefrontOut(BaseModel):
     free_delivery_from: MoneyModel | None = Field(
         None, description="Order amount from which delivery is free"
     )
+    express_fee: MoneyModel | None = Field(None, description="Express delivery fee; null: not offered")
 
     @classmethod
     def of(cls, s: Storefront) -> StorefrontOut:
@@ -401,6 +408,7 @@ class StorefrontOut(BaseModel):
             max_quantity=s.max_quantity,
             delivery_fee=_fee(s.shop.delivery_fee, s.shop),
             free_delivery_from=_fee(s.shop.free_delivery_from, s.shop),
+            express_fee=_fee(s.shop.express_fee, s.shop),
         )
 
 
@@ -415,6 +423,9 @@ class PlaceOrderIn(BaseModel):
     )
     campaign_id: UUID | None = Field(None, description="The `c` parameter of the payment link")
     delivery: DeliveryIn = Field(description="Where to deliver the order")
+    delivery_option: DeliveryOption = Field(
+        DeliveryOption.STANDARD, description="`express` only when the shop offers it (see the storefront)"
+    )
     whatsapp_consent: bool = Field(
         False, description="The customer ticked: they agree to receive the shop's news on WhatsApp"
     )
@@ -431,6 +442,7 @@ class PublicOrderOut(BaseModel):
     buyer_name: str
     lines: list[LineOut]
     delivery_fee: MoneyModel | None = Field(None, description="Included in `total`")
+    delivery_option: DeliveryOption = DeliveryOption.STANDARD
     total: MoneyModel
     expires_at: datetime | None
     seconds_left: int | None = Field(
@@ -460,6 +472,7 @@ class PublicOrderOut(BaseModel):
             buyer_name=o.buyer.name,
             lines=[LineOut.of(x) for x in o.lines],
             delivery_fee=MoneyModel.of(o.delivery_fee),
+            delivery_option=o.delivery_option,
             total=MoneyModel.of(o.total),  # type: ignore[arg-type]
             expires_at=o.expires_at,
             seconds_left=(
