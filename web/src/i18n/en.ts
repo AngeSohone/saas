@@ -253,6 +253,10 @@ const en: Messages = {
   delivery: {
     title: "Delivery",
     fee: "Delivery",
+    mode: "Delivery mode",
+    standard: "Standard",
+    express: "Express",
+    expressFee: "Express delivery",
     free: "Free",
     address: "Delivery address",
     addressHint: "Street, district or estate",
@@ -1066,6 +1070,8 @@ const en: Messages = {
     deliveryFeeHint: "Added to every delivered order. 0: free delivery.",
     freeDeliveryFrom: "Free delivery from ({{currency}})",
     freeDeliveryHint: "Leave empty: never free.",
+    expressFee: "Express delivery fee ({{currency}})",
+    expressFeeHint: "Leave empty: express delivery is not offered.",
     saved: "Shop updated",
   },
   invitation: {

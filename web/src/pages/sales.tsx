@@ -512,7 +512,13 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
             )}
             {o.delivery_fee && (
               <div className="flex justify-between border-t border-line pt-3">
-                <dt className="text-muted">{t("delivery.fee")}</dt>
+                <dt className="text-muted">
+                  {t(
+                    o.delivery_option === "express"
+                      ? "delivery.expressFee"
+                      : "delivery.fee",
+                  )}
+                </dt>
                 <dd className="tabular-nums">
                   {formatMoney(o.delivery_fee, locale())}
                 </dd>

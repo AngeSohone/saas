@@ -59,10 +59,19 @@ function ShopForm({ shop }: { shop: Shop }) {
   const [freeFrom, setFreeFrom] = useState(
     amountToInput(shop.free_delivery_from, shop.currency),
   );
+  const [expressFee, setExpressFee] = useState(
+    amountToInput(shop.express_fee, shop.currency),
+  );
   const currencies = allowedCurrencies(shop.market);
   const feeMinor = deliveryFee.trim() ? parseAmount(deliveryFee, currency) : 0;
   const freeMinor = freeFrom.trim() ? parseAmount(freeFrom, currency) : null;
-  const feesValid = feeMinor !== null && (freeMinor === null || freeMinor > 0);
+  const expressMinor = expressFee.trim()
+    ? parseAmount(expressFee, currency)
+    : null;
+  const feesValid =
+    feeMinor !== null &&
+    (freeMinor === null || freeMinor > 0) &&
+    (!expressFee.trim() || (expressMinor !== null && expressMinor > 0));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -76,6 +85,9 @@ function ShopForm({ shop }: { shop: Shop }) {
         delivery_fee: feeMinor ?? 0,
         free_delivery_from: freeMinor && freeMinor > 0 ? freeMinor : undefined,
         clear_free_delivery: freeMinor === null,
+        express_fee:
+          expressMinor && expressMinor > 0 ? expressMinor : undefined,
+        clear_express: !expressFee.trim(),
       },
     });
     toast(t("settings.saved"));
@@ -183,6 +195,21 @@ function ShopForm({ shop }: { shop: Shop }) {
                 inputMode="decimal"
                 value={freeFrom}
                 onChange={(e) => setFreeFrom(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field
+            label={t("settings.expressFee", { currency })}
+            hint={t("settings.expressFeeHint")}
+            error={fieldError(update.error, "express_fee")}
+            optional
+          >
+            {(p) => (
+              <Input
+                {...p}
+                inputMode="decimal"
+                value={expressFee}
+                onChange={(e) => setExpressFee(e.target.value)}
               />
             )}
           </Field>

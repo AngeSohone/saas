@@ -153,7 +153,13 @@ function Summary({ order }: { order: PublicOrder }) {
       </ul>
       {order.delivery_fee && (
         <div className="mt-2 flex justify-between text-sm text-muted">
-          <span>{t("delivery.fee")}</span>
+          <span>
+            {t(
+              order.delivery_option === "express"
+                ? "delivery.expressFee"
+                : "delivery.fee",
+            )}
+          </span>
           <span className="tabular-nums">
             {formatMoney(order.delivery_fee, locale())}
           </span>

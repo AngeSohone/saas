@@ -286,13 +286,14 @@ export function useStartCheckout() {
     mutationFn: ({
       key,
       ...body
-    }: Omit<ShopSaleInput, "method"> & {
+    }: Omit<ShopSaleInput, "method" | "delivery_option"> & {
       delivery?: { line: string; city: string } | null;
+      delivery_option?: "standard" | "express";
     }) =>
       unwrap(
         api.sales.POST("/api/v1/sales/checkout", {
           headers: { "Idempotency-Key": key },
-          body,
+          body: { delivery_option: "standard", ...body },
         }),
       ),
     onSettled: () => invalidate("orders", "stock"),
@@ -328,6 +329,7 @@ export function usePlaceOrder(shopId: string) {
       social_handle?: string | null;
       campaign_id?: string | null;
       whatsapp_consent: boolean;
+      delivery_option: "standard" | "express";
       delivery: {
         line: string;
         city: string;

@@ -253,6 +253,10 @@ const fr = {
   delivery: {
     title: "Livraison",
     fee: "Livraison",
+    mode: "Mode de livraison",
+    standard: "Standard",
+    express: "Express",
+    expressFee: "Livraison express",
     free: "Offerte",
     address: "Adresse de livraison",
     addressHint: "Rue, quartier ou cité",
@@ -1087,6 +1091,8 @@ const fr = {
       "Ajoutés à chaque commande livrée. 0 : livraison gratuite.",
     freeDeliveryFrom: "Livraison offerte dès ({{currency}})",
     freeDeliveryHint: "Laisser vide : jamais offerte.",
+    expressFee: "Livraison express ({{currency}})",
+    expressFeeHint: "Laisser vide : la livraison express n'est pas proposée.",
     saved: "Boutique mise à jour",
   },
   invitation: {

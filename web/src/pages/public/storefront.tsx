@@ -98,17 +98,25 @@ function ProductOrder({
   const [city, setCity] = useState("");
   const [landmark, setLandmark] = useState("");
   const [news, setNews] = useState(false); // opt-in to the shop's news on WhatsApp: never pre-ticked
+  const [option, setOption] = useState<"standard" | "express">("standard");
   const variant = page.variants.find((v) => v.variant_id === variantId);
   const total = variant?.price
     ? { ...variant.price, amount: variant.price.amount * quantity }
     : null;
   // shown before ordering; the server computes the real fee and adds it to the order
+  // express is never free; standard is free above the shop's threshold
+  const chosen = page.express_fee ? option : "standard";
   const fee =
-    page.delivery_fee &&
-    total &&
-    !(page.free_delivery_from && total.amount >= page.free_delivery_from.amount)
-      ? page.delivery_fee
-      : null;
+    chosen === "express"
+      ? page.express_fee
+      : page.delivery_fee &&
+          total &&
+          !(
+            page.free_delivery_from &&
+            total.amount >= page.free_delivery_from.amount
+          )
+        ? page.delivery_fee
+        : null;
   const grandTotal =
     total && fee ? { ...total, amount: total.amount + fee.amount } : total;
   const needsHandle = NEEDS_ACCOUNT.includes(channel);
@@ -134,6 +142,7 @@ function ProductOrder({
         channel,
         social_handle: handle.trim() || null,
         whatsapp_consent: news,
+        delivery_option: chosen,
         delivery: {
           line: address.trim(),
           city: city.trim(),
@@ -293,6 +302,39 @@ function ProductOrder({
               )}
             </Field>
           </div>
+          {page.express_fee && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-sm font-medium">
+                {t("delivery.mode")}
+              </legend>
+              {(["standard", "express"] as const).map((o) => {
+                const price =
+                  o === "express"
+                    ? formatMoney(page.express_fee, locale())
+                    : page.delivery_fee
+                      ? formatMoney(page.delivery_fee, locale())
+                      : t("delivery.free");
+                return (
+                  <label
+                    key={o}
+                    className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-line px-3 py-2 text-sm has-[:checked]:border-accent"
+                  >
+                    <span className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="delivery-option"
+                        className="size-4"
+                        checked={chosen === o}
+                        onChange={() => setOption(o)}
+                      />
+                      {t(`delivery.${o}`)}
+                    </span>
+                    <span className="tabular-nums text-muted">{price}</span>
+                  </label>
+                );
+              })}
+            </fieldset>
+          )}
           <Field label={t("storefront.channel")}>
             {(p) => (
               <Select
@@ -349,7 +391,7 @@ function ProductOrder({
             </p>
           )}
           <div className="flex flex-col gap-1 border-t border-line pt-4">
-            {page.delivery_fee && (
+            {(page.delivery_fee || page.express_fee) && (
               <>
                 <div className="flex justify-between text-sm text-muted">
                   <span>{t("common.subtotal")}</span>
@@ -358,7 +400,13 @@ function ProductOrder({
                   </span>
                 </div>
                 <div className="flex justify-between text-sm text-muted">
-                  <span>{t("delivery.fee")}</span>
+                  <span>
+                    {t(
+                      chosen === "express"
+                        ? "delivery.expressFee"
+                        : "delivery.fee",
+                    )}
+                  </span>
                   <span className="tabular-nums">
                     {fee ? formatMoney(fee, locale()) : t("delivery.free")}
                   </span>

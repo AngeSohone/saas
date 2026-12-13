@@ -106,7 +106,13 @@ function ReceiptView({ token, receipt }: { token: string; receipt: Receipt }) {
         </table>
         {sale.delivery_fee && (
           <div className="mt-2 flex justify-between text-sm text-muted">
-            <span>{t("delivery.fee")}</span>
+            <span>
+              {t(
+                sale.delivery_option === "express"
+                  ? "delivery.expressFee"
+                  : "delivery.fee",
+              )}
+            </span>
             <span className="tabular-nums">
               {formatMoney(sale.delivery_fee, locale())}
             </span>
