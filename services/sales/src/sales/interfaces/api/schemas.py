@@ -7,7 +7,7 @@ from gnango_kernel.money import Money
 from gnango_web.schemas import MoneyModel
 from pydantic import BaseModel, Field
 
-from sales.application.orders import Catalog, OrderView, Storefront
+from sales.application.orders import MAX_ONLINE_UNITS, Catalog, OrderView, Storefront
 from sales.domain.model import (
     Buyer,
     Channel,
@@ -436,6 +436,7 @@ class VariantPublicOut(BaseModel):
 
 
 class CatalogItemOut(BaseModel):
+    variants: list[VariantPublicOut] = Field(default_factory=list, description="What can go in the cart")
     product_id: UUID
     name: str
     brand: str | None
@@ -459,6 +460,14 @@ class CatalogOut(BaseModel):
         default_factory=list, description="Categories holding at least one item (and their parents)"
     )
     methods: list[PaymentMethod] = Field(description="Online payment methods of the shop's market")
+    max_units: int = Field(MAX_ONLINE_UNITS, description="Units per online order (the cart's limit)")
+    delivery_fee: MoneyModel | None = Field(None, description="Charged on top of the products, unless free")
+    free_delivery_from: MoneyModel | None = Field(
+        None, description="Order amount from which delivery is free"
+    )
+    express_fee: MoneyModel | None = Field(None, description="Express delivery fee; null: not offered")
+    pay_on_delivery: bool = Field(False, description="The customer may pay the courier (SPI) on delivery")
+    collects_email: bool = Field(False, description="Ask the customer for an email (Europe)")
 
     @classmethod
     def of(cls, c: Catalog) -> CatalogOut:
@@ -479,6 +488,15 @@ class CatalogOut(BaseModel):
                     several_prices=len(prices) > 1,
                     available=i.available,
                     category_id=i.category.category_id if i.category else None,
+                    variants=[
+                        VariantPublicOut(
+                            variant_id=v.variant_id,
+                            label=v.label,
+                            price=MoneyModel.of(v.price),
+                            available=v.available,
+                        )
+                        for v in i.variants
+                    ],
                 )
             )
         return cls(
@@ -493,6 +511,12 @@ class CatalogOut(BaseModel):
                 CatalogCategoryOut(id=x.category_id, name=x.name, parent_id=x.parent_id) for x in c.categories
             ],
             methods=c.methods,
+            max_units=MAX_ONLINE_UNITS,
+            delivery_fee=_fee(c.shop.delivery_fee, c.shop),
+            free_delivery_from=_fee(c.shop.free_delivery_from, c.shop),
+            express_fee=_fee(c.shop.express_fee, c.shop),
+            pay_on_delivery=c.shop.offers_pay_on_delivery() and PaymentMethod.SPI in c.methods,
+            collects_email=c.shop.collects_email(),
         )
 
 
@@ -554,9 +578,15 @@ class StorefrontOut(BaseModel):
         )
 
 
-class PlaceOrderIn(BaseModel):
+class CartLineIn(BaseModel):
     variant_id: UUID
     quantity: int = Field(ge=1, le=999)
+
+
+class PlaceOrderIn(BaseModel):
+    variant_id: UUID | None = Field(None, description="One article (or `lines` for a cart)")
+    quantity: int = Field(1, ge=1, le=999)
+    lines: list[CartLineIn] | None = Field(None, max_length=20, description="A cart: several articles")
     phone: str = Field(min_length=4, max_length=30)
     name: str = Field(min_length=1, max_length=120)
     channel: Channel = Field(description="Where the customer saw the product")

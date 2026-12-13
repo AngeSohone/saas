@@ -852,3 +852,34 @@ def test_in_cote_d_ivoire_the_customer_may_pay_the_courier_by_spi_on_delivery(cl
     # without an address there is nowhere to deliver
     no_address = {k: v for k, v in body.items() if k != "delivery"}
     assert client.post(url, json=no_address, headers={"Idempotency-Key": "d2"}).status_code == 422
+
+
+def test_a_cart_of_several_lines_makes_one_order_and_respects_the_unit_limit(client):
+    url = f"/api/v1/public/shops/{SHOP}/orders"
+    who = {
+        "phone": "77 123 45 67",
+        "name": "Fatou",
+        "channel": "instagram",
+        "social_handle": "@fatou.sn",
+        "delivery": {"line": "Rue 10", "city": "Dakar"},
+    }
+    one = client.post(
+        url,
+        json=who
+        | {
+            "lines": [
+                {"variant_id": str(VARIANT), "quantity": 1},
+                {"variant_id": str(VARIANT), "quantity": 2},
+            ]
+        },
+        headers={"Idempotency-Key": "cart1"},
+    )
+    assert one.status_code in (200, 201), one.text
+    assert sum(x["quantity"] for x in one.json()["lines"]) == 3  # same article merged
+    many = client.post(
+        url,
+        json=who | {"lines": [{"variant_id": str(VARIANT), "quantity": 21}]},
+        headers={"Idempotency-Key": "cart2"},
+    )
+    assert many.status_code == 422
+    assert client.get(f"/api/v1/public/shops/{SHOP}/catalog").json()["max_units"] == 20

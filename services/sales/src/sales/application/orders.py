@@ -232,6 +232,7 @@ class CatalogItem:
     price_from: Money | None
     available: bool
     category: CategoryRef | None = None
+    variants: list[StorefrontVariant] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -265,6 +266,15 @@ class GetCatalog:
                     min(prices, key=lambda m: m.amount_minor) if prices else None,
                     any(available.get(v, 0) > 0 for v in p.variants),
                     known.get(p.category_id) if p.category_id else None,
+                    [
+                        StorefrontVariant(
+                            variant_id=v,
+                            label=info.label() or p.name,
+                            price=info.price(shop.currency),
+                            available=available.get(v, 0) > 0,
+                        )
+                        for v, info in p.variants.items()
+                    ],
                 )
             )
         used: dict[UUID, CategoryRef] = {}
@@ -287,8 +297,9 @@ class PlaceOrder:
         self,
         shop_id: UUID,
         *,
-        variant_id: UUID,
-        quantity: int,
+        variant_id: UUID | None = None,
+        quantity: int = 1,
+        items: list[tuple[UUID, int]] | None = None,
         phone: str,
         name: str,
         channel: Channel,
@@ -303,7 +314,12 @@ class PlaceOrder:
     ) -> Order:
         if channel is Channel.STORE:
             raise DomainError("online orders come from a channel, not the shop", code="INVALID_CHANNEL")
-        if not 1 <= quantity <= MAX_ONLINE_UNITS:
+        wanted: dict[UUID, int] = {}
+        for item_variant, item_quantity in items or ([(variant_id, quantity)] if variant_id else []):
+            wanted[item_variant] = (
+                wanted.get(item_variant, 0) + item_quantity
+            )  # the same article twice: one line
+        if not wanted or any(q < 1 for q in wanted.values()) or sum(wanted.values()) > MAX_ONLINE_UNITS:
             raise DomainError(
                 f"order 1 to {MAX_ONLINE_UNITS} units online", code="INVALID_QUANTITY", max=MAX_ONLINE_UNITS
             )
@@ -317,7 +333,8 @@ class PlaceOrder:
             address = clean_email(email)
             if shop.collects_email() and address is None:
                 raise DomainError("give an email address for the order's emails", code="EMAIL_REQUIRED")
-            line = _line(uow.products.by_variant(variant_id), variant_id, quantity, shop, None)
+            order_lines = [_line(uow.products.by_variant(v), v, q, shop, None) for v, q in wanted.items()]
+            subtotal = _subtotal(order_lines, shop)
             handle = _handle(channel, social_handle)
             customer = customer_for(
                 uow, shop, phone=phone, name=name, channel=channel, handle=handle, now=now
@@ -331,12 +348,12 @@ class PlaceOrder:
                 number=order_number(uow.counters.next(shop_id, "order")),
                 channel=channel,
                 buyer=_buyer(customer, name, channel, handle, address),
-                lines=[line],
+                lines=order_lines,
                 currency=shop.currency,  # type: ignore[arg-type]  # _shop checked it
                 now=now,
                 campaign_id=campaign_id,
                 delivery=delivery,
-                delivery_fee=shop.delivery_fee_for(line.total, delivery_option),
+                delivery_fee=shop.delivery_fee_for(subtotal, delivery_option),
                 delivery_option=delivery_option,
                 delivery_tax_rate=shop.tax_rate,
                 pay_on_delivery=pay_on_delivery,

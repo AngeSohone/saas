@@ -96,6 +96,7 @@ def place_order(shop_id: UUID, body: PlaceOrderIn, request: Request) -> Response
             shop_id,
             variant_id=body.variant_id,
             quantity=body.quantity,
+            items=[(x.variant_id, x.quantity) for x in body.lines] if body.lines else None,
             phone=body.phone,
             name=body.name,
             channel=body.channel,

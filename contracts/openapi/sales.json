@@ -2616,6 +2616,27 @@
         "type": "object",
         "title": "CancelIn"
       },
+      "CartLineIn": {
+        "properties": {
+          "variant_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Variant Id"
+          },
+          "quantity": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 1.0,
+            "title": "Quantity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "variant_id",
+          "quantity"
+        ],
+        "title": "CartLineIn"
+      },
       "CatalogCategoryOut": {
         "properties": {
           "id": {
@@ -2649,6 +2670,14 @@
       },
       "CatalogItemOut": {
         "properties": {
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/VariantPublicOut"
+            },
+            "type": "array",
+            "title": "Variants",
+            "description": "What can go in the cart"
+          },
           "product_id": {
             "type": "string",
             "format": "uuid",
@@ -2751,6 +2780,57 @@
             "type": "array",
             "title": "Methods",
             "description": "Online payment methods of the shop's market"
+          },
+          "max_units": {
+            "type": "integer",
+            "title": "Max Units",
+            "description": "Units per online order (the cart's limit)",
+            "default": 20
+          },
+          "delivery_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Charged on top of the products, unless free"
+          },
+          "free_delivery_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Order amount from which delivery is free"
+          },
+          "express_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Express delivery fee; null: not offered"
+          },
+          "pay_on_delivery": {
+            "type": "boolean",
+            "title": "Pay On Delivery",
+            "description": "The customer may pay the courier (SPI) on delivery",
+            "default": false
+          },
+          "collects_email": {
+            "type": "boolean",
+            "title": "Collects Email",
+            "description": "Ask the customer for an email (Europe)",
+            "default": false
           }
         },
         "type": "object",
@@ -4217,15 +4297,40 @@
       "PlaceOrderIn": {
         "properties": {
           "variant_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Variant Id"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Id",
+            "description": "One article (or `lines` for a cart)"
           },
           "quantity": {
             "type": "integer",
             "maximum": 999.0,
             "minimum": 1.0,
-            "title": "Quantity"
+            "title": "Quantity",
+            "default": 1
+          },
+          "lines": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CartLineIn"
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lines",
+            "description": "A cart: several articles"
           },
           "phone": {
             "type": "string",
@@ -4313,8 +4418,6 @@
         },
         "type": "object",
         "required": [
-          "variant_id",
-          "quantity",
           "phone",
           "name",
           "channel",

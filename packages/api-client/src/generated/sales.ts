@@ -752,6 +752,16 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** CartLineIn */
+        CartLineIn: {
+            /**
+             * Variant Id
+             * Format: uuid
+             */
+            variant_id: string;
+            /** Quantity */
+            quantity: number;
+        };
         /** CatalogCategoryOut */
         CatalogCategoryOut: {
             /**
@@ -766,6 +776,11 @@ export interface components {
         };
         /** CatalogItemOut */
         CatalogItemOut: {
+            /**
+             * Variants
+             * @description What can go in the cart
+             */
+            variants?: components["schemas"]["VariantPublicOut"][];
             /**
              * Product Id
              * Format: uuid
@@ -805,6 +820,30 @@ export interface components {
              * @description Online payment methods of the shop's market
              */
             methods: components["schemas"]["PaymentMethod"][];
+            /**
+             * Max Units
+             * @description Units per online order (the cart's limit)
+             * @default 20
+             */
+            max_units: number;
+            /** @description Charged on top of the products, unless free */
+            delivery_fee?: components["schemas"]["MoneyModel"] | null;
+            /** @description Order amount from which delivery is free */
+            free_delivery_from?: components["schemas"]["MoneyModel"] | null;
+            /** @description Express delivery fee; null: not offered */
+            express_fee?: components["schemas"]["MoneyModel"] | null;
+            /**
+             * Pay On Delivery
+             * @description The customer may pay the courier (SPI) on delivery
+             * @default false
+             */
+            pay_on_delivery: boolean;
+            /**
+             * Collects Email
+             * @description Ask the customer for an email (Europe)
+             * @default false
+             */
+            collects_email: boolean;
         };
         /**
          * Channel
@@ -1299,11 +1338,19 @@ export interface components {
         PlaceOrderIn: {
             /**
              * Variant Id
-             * Format: uuid
+             * @description One article (or `lines` for a cart)
              */
-            variant_id: string;
-            /** Quantity */
+            variant_id?: string | null;
+            /**
+             * Quantity
+             * @default 1
+             */
             quantity: number;
+            /**
+             * Lines
+             * @description A cart: several articles
+             */
+            lines?: components["schemas"]["CartLineIn"][] | null;
             /** Phone */
             phone: string;
             /** Name */
