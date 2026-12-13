@@ -41,7 +41,7 @@ export function messageFor(
 
 /** The group the owner publishes to by default (can be changed per shop in the dialog). */
 export const DEFAULT_GROUP_LINK =
-  "https://chat.whatsapp.com/EBFJBBZ4ft968BctaiY0xO?s=sh&p=i&iam=2";
+  "https://chat.whatsapp.com/KovEMp7i9GZJknA8yX7eb4?s=ms&p=i&iam=2";
 
 export function isGroupLink(value: string): boolean {
   try {
