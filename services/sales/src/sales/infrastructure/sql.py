@@ -16,6 +16,7 @@ from sqlmodel import Session, col, delete, select
 from sales.domain.model import (
     OPEN_STATUSES,
     Buyer,
+    CategoryRef,
     Channel,
     ConsentSource,
     Customer,
@@ -35,6 +36,7 @@ from sales.domain.model import (
 )
 from sales.infrastructure.tables import (
     AvailabilityRow,
+    CategoryRefRow,
     CounterRow,
     CustomerRow,
     OrderRow,
@@ -155,6 +157,30 @@ class SqlShops:
         self._s.add(row)
 
 
+class SqlCategories:
+    def __init__(self, s: Session) -> None:
+        self._s = s
+
+    @staticmethod
+    def _of(r: CategoryRefRow) -> CategoryRef:
+        return CategoryRef(r.category_id, r.shop_id, r.name, r.parent_id, r.version)
+
+    def get(self, category_id: UUID) -> CategoryRef | None:
+        row = self._s.get(CategoryRefRow, category_id)
+        return self._of(row) if row else None
+
+    def upsert(self, c: CategoryRef) -> None:
+        row = self._s.get(CategoryRefRow, c.category_id) or CategoryRefRow(
+            category_id=c.category_id, shop_id=c.shop_id, name=c.name
+        )
+        row.name, row.parent_id, row.version = c.name[:80], c.parent_id, c.version
+        self._s.add(row)
+
+    def for_shop(self, shop_id: UUID) -> list[CategoryRef]:
+        rows = self._s.exec(select(CategoryRefRow).where(CategoryRefRow.shop_id == shop_id)).all()
+        return [self._of(r) for r in rows]
+
+
 class SqlProducts:
     def __init__(self, s: Session) -> None:
         self._s = s
@@ -179,6 +205,7 @@ class SqlProducts:
             },
             version=r.version,
             tax_rate=r.tax_rate,
+            category_id=r.category_id,
         )
 
     def get(self, product_id: UUID, *, lock: bool = False) -> ProductRef | None:
@@ -202,6 +229,7 @@ class SqlProducts:
             product_id=p.product_id, shop_id=p.shop_id, name=p.name
         )
         row.name, row.description, row.brand = p.name[:200], p.description, p.brand
+        row.category_id = p.category_id
         row.images, row.active, row.version = list(p.images), p.active, p.version
         row.tax_rate = p.tax_rate
         row.variants = {
@@ -366,6 +394,9 @@ def _order(r: OrderRow) -> Order:
         delivery_option=DeliveryOption(r.delivery_option),
         pay_on_delivery=r.pay_on_delivery,
         courier_token=r.courier_token,
+        courier_phone=r.courier_phone,
+        courier_fee=r.courier_fee,
+        courier_settled_at=r.courier_settled_at,
         delivery_tax_rate=r.delivery_tax_rate,
         version=r.version,
     )
@@ -420,6 +451,8 @@ class SqlOrders(TrackingRepository):
         row.delivery_option = o.delivery_option.value
         row.delivery_tax_rate = o.delivery_tax_rate
         row.pay_on_delivery, row.courier_token = o.pay_on_delivery, o.courier_token
+        row.courier_phone, row.courier_fee = o.courier_phone, o.courier_fee
+        row.courier_settled_at = o.courier_settled_at
         row.version = o.version
         self._s.add(row)
 
@@ -626,6 +659,7 @@ class SqlCounters:
 class SqlSalesUow(SqlUnitOfWork):
     def _repositories(self, session: Session) -> list[TrackingRepository]:
         self.shops, self.products = SqlShops(session), SqlProducts(session)
+        self.categories = SqlCategories(session)
         self.availability = SqlAvailability(session, self._shop_id)
         self.customers, self.orders = SqlCustomers(session), SqlOrders(session)
         self.payments, self.sales = SqlPayments(session), SqlSales(session)

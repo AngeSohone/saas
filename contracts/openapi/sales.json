@@ -1524,6 +1524,124 @@
         }
       }
     },
+    "/api/v1/orders/{order_id}/courier": {
+      "put": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Côte d'Ivoire, paid on delivery: the courier's phone and amount, before their link is given",
+        "operationId": "assign_courier_api_v1_orders__order_id__courier_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourierIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{order_id}/courier/settled": {
+      "post": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "The shop paid the courier (once the customer has paid)",
+        "operationId": "settle_courier_api_v1_orders__order_id__courier_settled_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/payments": {
       "get": {
         "tags": [
@@ -2422,6 +2540,37 @@
         "type": "object",
         "title": "CancelIn"
       },
+      "CatalogCategoryOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CatalogCategoryOut"
+      },
       "CatalogItemOut": {
         "properties": {
           "product_id": {
@@ -2475,6 +2624,18 @@
           "available": {
             "type": "boolean",
             "title": "Available"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
           }
         },
         "type": "object",
@@ -2498,6 +2659,14 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogCategoryOut"
+            },
+            "type": "array",
+            "title": "Categories",
+            "description": "Categories holding at least one item (and their parents)"
           },
           "methods": {
             "items": {
@@ -2538,6 +2707,27 @@
           "reply"
         ],
         "title": "ConsentSource"
+      },
+      "CourierIn": {
+        "properties": {
+          "phone": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 4,
+            "title": "Phone",
+            "description": "The courier's phone: SPI pays them there"
+          },
+          "fee": {
+            "$ref": "#/components/schemas/MoneyModel",
+            "description": "What the courier is paid for this delivery (before the link)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phone",
+          "fee"
+        ],
+        "title": "CourierIn"
       },
       "CourierOut": {
         "properties": {
@@ -3346,7 +3536,43 @@
               }
             ],
             "title": "Courier Token",
-            "description": "The courier's link `/d/{token}` (payment on delivery)"
+            "description": "The courier's link `/d/{token}`: only once the courier's phone and amount are set"
+          },
+          "courier_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier Phone",
+            "description": "Where the courier is paid (SPI)"
+          },
+          "courier_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the shop pays the courier"
+          },
+          "courier_settled_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier Settled At",
+            "description": "The shop paid the courier"
           }
         },
         "type": "object",
@@ -4291,6 +4517,30 @@
             "title": "Pay On Delivery",
             "description": "The customer pays the courier on delivery (needs `delivery`; where the shop offers it)",
             "default": false
+          },
+          "courier_phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier Phone",
+            "description": "Required when paid on delivery"
+          },
+          "courier_fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required when paid on delivery"
           }
         },
         "type": "object",

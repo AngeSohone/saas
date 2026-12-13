@@ -14,6 +14,7 @@ from gnango_kernel.errors import VersionConflict
 
 from sales.domain.model import (
     OPEN_STATUSES,
+    CategoryRef,
     Channel,
     Customer,
     Order,
@@ -30,6 +31,7 @@ from sales.domain.model import (
 class _Store:
     shops: dict[UUID, ShopProfile] = field(default_factory=dict)
     products: dict[UUID, ProductRef] = field(default_factory=dict)
+    categories: dict[UUID, CategoryRef] = field(default_factory=dict)
     availability: dict[tuple[UUID, UUID], tuple[UUID, int, int]] = field(default_factory=dict)
     customers: dict[UUID, Customer] = field(default_factory=dict)
     orders: dict[UUID, Order] = field(default_factory=dict)
@@ -100,6 +102,20 @@ class MemProducts:
     def on_sale(self, shop_id: UUID, limit: int) -> list[ProductRef]:
         found = [p for p in self._st.products.values() if p.shop_id == shop_id and p.active and p.variants]
         return copy.deepcopy(sorted(found, key=lambda p: p.name.lower())[:limit])
+
+
+class MemCategories:
+    def __init__(self, store: _Store) -> None:
+        self._st = store
+
+    def get(self, category_id: UUID) -> CategoryRef | None:
+        return copy.deepcopy(self._st.categories.get(category_id))
+
+    def upsert(self, category: CategoryRef) -> None:
+        self._st.categories[category.category_id] = copy.deepcopy(category)
+
+    def for_shop(self, shop_id: UUID) -> list[CategoryRef]:
+        return copy.deepcopy([c for c in self._st.categories.values() if c.shop_id == shop_id])
 
 
 class MemAvailability:
@@ -276,6 +292,7 @@ class InMemorySalesUow(InMemoryUnitOfWork):
     def _repositories(self) -> list[TrackingRepository]:
         st, shop = self._store, self._shop
         self.shops, self.products, self.counters = MemShops(st), MemProducts(st), MemCounters(st)
+        self.categories = MemCategories(st)
         self.availability = MemAvailability(st, shop)
         self.customers, self.orders = MemCustomers(st, shop), MemOrders(st, shop)
         self.payments, self.sales = MemPayments(st, shop), MemSales(st, shop)

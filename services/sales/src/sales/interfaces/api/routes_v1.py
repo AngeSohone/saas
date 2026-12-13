@@ -32,6 +32,7 @@ from sales.interfaces.api.schemas import (
     AdminCustomerDetailOut,
     AdminCustomerOut,
     CancelIn,
+    CourierIn,
     CustomerIn,
     CustomerOut,
     CustomerUpdateIn,
@@ -263,6 +264,37 @@ def cancel_order(
     )
 
 
+@router.put(
+    "/orders/{order_id}/courier",
+    response_model=OrderDetailOut,
+    tags=["orders"],
+    summary="Côte d'Ivoire, paid on delivery: the courier's phone and amount, before their link is given",
+)
+def assign_courier(
+    order_id: UUID,
+    body: CourierIn,
+    request: Request,
+    actor: Actor = Depends(require(Permission.ORDERS_MANAGE)),
+) -> Response:
+    od.AssignCourier(_uow(request))(actor, order_id, phone=body.phone, fee=body.fee.to_money().amount_minor)
+    out = OrderDetailOut.of_view(od.GetOrder(_uow(request))(actor, order_id))
+    return JSONResponse(jsonable_encoder(out), headers={"Cache-Control": NO_STORE})
+
+
+@router.post(
+    "/orders/{order_id}/courier/settled",
+    response_model=OrderDetailOut,
+    tags=["orders"],
+    summary="The shop paid the courier (once the customer has paid)",
+)
+def settle_courier(
+    order_id: UUID, request: Request, actor: Actor = Depends(require(Permission.ORDERS_MANAGE))
+) -> Response:
+    od.SettleCourier(_uow(request), _clock(request))(actor, order_id)
+    out = OrderDetailOut.of_view(od.GetOrder(_uow(request))(actor, order_id))
+    return JSONResponse(jsonable_encoder(out), headers={"Cache-Control": NO_STORE})
+
+
 # --- payments and sales ----------------------------------------------------------------------------------
 @router.get("/payments", response_model=Page[PaymentOut], tags=["payments"], summary="Payments, newest first")
 def list_payments(
@@ -369,6 +401,8 @@ def start_checkout(
             delivery=body.delivery.to_domain() if body.delivery else None,
             delivery_option=body.delivery_option,
             pay_on_delivery=body.pay_on_delivery,
+            courier_phone=body.courier_phone,
+            courier_fee=body.courier_fee.to_money().amount_minor if body.courier_fee else None,
         )
         return guard.remember(
             JSONResponse(

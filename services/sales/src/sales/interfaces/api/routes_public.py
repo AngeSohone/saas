@@ -298,7 +298,7 @@ def courier_qr(token: str, request: Request) -> Response:
         raise NotFound("this order is no longer waiting for payment")
     web = request.app.state.settings.web_app_url.rstrip("/")
     out = io.BytesIO()
-    segno.make(f"{web}/o/{view.order.token}", error="m", micro=False).save(
+    segno.make(f"{web}/o/{view.order.token}?pay=1", error="m", micro=False).save(
         out, kind="svg", scale=8, border=2, xmldecl=False, svgclass=None, lineclass=None
     )
     return Response(out.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})

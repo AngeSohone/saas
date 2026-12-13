@@ -25,6 +25,7 @@ from sales.domain.model import (
     OPEN_STATUSES,
     SOCIAL_CHANNELS,
     Buyer,
+    CategoryRef,
     Channel,
     ConsentSource,
     Customer,
@@ -45,6 +46,7 @@ from sales.domain.model import (
     order_number,
     receipt_number,
 )
+from sales.domain.phone import normalise_phone
 
 MAX_ONLINE_UNITS = 20  # per online order: a public page must not let anyone hold the whole stock
 
@@ -226,6 +228,7 @@ class CatalogItem:
     product: ProductRef
     price_from: Money | None
     available: bool
+    category: CategoryRef | None = None
 
 
 @dataclass(frozen=True)
@@ -233,6 +236,7 @@ class Catalog:
     shop: ShopProfile
     items: list[CatalogItem]
     methods: list[PaymentMethod]
+    categories: list[CategoryRef] = field(default_factory=list)  # the ones that hold an item, with parents
 
 
 @dataclass(frozen=True)
@@ -247,6 +251,7 @@ class GetCatalog:
         with self.uow(shop_id) as uow:
             shop = _shop(uow, shop_id)
             products = uow.products.on_sale(shop_id, CATALOG_MAX)
+            known = {c.category_id: c for c in uow.categories.for_shop(shop_id)}
             available = uow.availability.available([v for p in products for v in p.variants])
         items = []
         for p in products:
@@ -256,9 +261,17 @@ class GetCatalog:
                     p,
                     min(prices, key=lambda m: m.amount_minor) if prices else None,
                     any(available.get(v, 0) > 0 for v in p.variants),
+                    known.get(p.category_id) if p.category_id else None,
                 )
             )
-        return Catalog(shop, items, _methods(shop, self.gateway, self.clock.now()))
+        used: dict[UUID, CategoryRef] = {}
+        for item in items:
+            c = item.category
+            while c is not None and c.category_id not in used:  # the parent too, so the tree is whole
+                used[c.category_id] = c
+                c = known.get(c.parent_id) if c.parent_id else None
+        categories = sorted(used.values(), key=lambda c: (c.parent_id is not None, c.name.lower()))
+        return Catalog(shop, items, _methods(shop, self.gateway, self.clock.now()), categories)
 
 
 @dataclass(frozen=True)
@@ -350,7 +363,7 @@ class GetCourierDelivery:
     def __call__(self, courier_token: str) -> OrderView:
         with self.uow(system=True) as uow:
             found = uow.orders.by_courier_token(courier_token) if 10 <= len(courier_token) <= 64 else None
-        if found is None:
+        if found is None or not found.courier_link_ready():  # no link before the courier and amount are set
             raise NotFound("delivery not found")
         with self.uow(found.shop_id) as uow:
             order = uow.orders.get(found.id)
@@ -608,6 +621,8 @@ class StartShopCheckout:
         delivery: DeliveryAddress | None = None,
         delivery_option: DeliveryOption = DeliveryOption.STANDARD,
         pay_on_delivery: bool = False,
+        courier_phone: str | None = None,
+        courier_fee: int | None = None,
     ) -> Order:
         actor.require(Permission.SALE_CREATE)
         now = self.clock.now()
@@ -616,6 +631,10 @@ class StartShopCheckout:
             if not _methods(shop, self.gateway, now):
                 raise PaymentUnavailable("this shop does not take online payments yet")
             _check_pay_on_delivery(shop, self.gateway, now, pay_on_delivery)
+            if pay_on_delivery and (not courier_phone or courier_fee is None):
+                raise DomainError(
+                    "give the courier's phone and amount before the link", code="COURIER_REQUIRED"
+                )
             order_lines = [
                 _line(uow.products.by_variant(x.variant_id), x.variant_id, x.quantity, shop, x.unit_price)
                 for x in lines
@@ -641,6 +660,8 @@ class StartShopCheckout:
                 delivery_option=delivery_option,
                 delivery_tax_rate=shop.tax_rate,
                 pay_on_delivery=pay_on_delivery,
+                courier_phone=normalise_phone(courier_phone, shop.country) if courier_phone else None,
+                courier_fee=courier_fee if pay_on_delivery else None,
             )
             uow.orders.add(order)
             uow.commit()
@@ -679,6 +700,44 @@ class GetOrder:
             if order is None:
                 raise NotFound("order not found")
             return _view(uow, order)
+
+
+@dataclass(frozen=True)
+class AssignCourier:
+    """Côte d'Ivoire, pay on delivery: who delivers and what they are paid, before the courier's link."""
+
+    uow: UowFactory
+
+    def __call__(self, actor: Actor, order_id: UUID, *, phone: str, fee: int) -> Order:
+        actor.require(Permission.ORDERS_MANAGE)
+        with self.uow(actor.shop_id) as uow:
+            shop = _shop(uow, actor.shop_id)
+            order = uow.orders.get(order_id, for_update=True)
+            if order is None:
+                raise NotFound("order not found")
+            order.assign_courier(normalise_phone(phone, shop.country), fee)
+            uow.orders.save(order)
+            uow.commit()
+        return order
+
+
+@dataclass(frozen=True)
+class SettleCourier:
+    """The shop paid the courier (outside Gnango): the order no longer shows an amount to hand over."""
+
+    uow: UowFactory
+    clock: Clock
+
+    def __call__(self, actor: Actor, order_id: UUID) -> Order:
+        actor.require(Permission.ORDERS_MANAGE)
+        with self.uow(actor.shop_id) as uow:
+            order = uow.orders.get(order_id, for_update=True)
+            if order is None:
+                raise NotFound("order not found")
+            order.settle_courier(self.clock.now())
+            uow.orders.save(order)
+            uow.commit()
+        return order
 
 
 @dataclass(frozen=True)

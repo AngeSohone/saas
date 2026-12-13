@@ -8,6 +8,7 @@ from gnango_kernel.permissions import Role
 from gnango_testing import AUDIENCE, ISSUER, auth_headers
 from gnango_web.cache import InMemoryCache
 from sales.application.projections import (
+    OnCategoryChanged,
     OnProductChanged,
     OnReservation,
     OnShopChanged,
@@ -196,6 +197,23 @@ def test_vendors_record_shop_sales_and_keep_the_customer_book(client, vendor, ow
         headers=vendor | {"Idempotency-Key": "s2"},
     )  # fmt: skip
     assert refused.status_code == 422 and refused.json()["code"] == "SOCIAL_ACCOUNT_REQUIRED"
+
+
+def test_a_uemoa_shop_with_approved_card_payouts_offers_the_card_too(client, uow):
+    page = f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}"
+    assert client.get(page).json()["methods"] == ["spi"]  # card payouts not approved yet
+    OnSubscriptionChanged(uow)(
+        ev(
+            "account.subscription.changed.v1",
+            {
+                "status": "active",
+                "features": ["payments.spi", "payments.stripe"],
+                "spi_merchant_id": "SN-MERCH-1",
+                "stripe_account_id": "acct_1Awa",
+            },
+        )
+    )
+    assert client.get(page).json()["methods"] == ["spi", "card"]
 
 
 def test_the_sandbox_is_closed_outside_dev(tokens, uow):
@@ -608,13 +626,36 @@ def test_a_product_has_a_shareable_payment_page_with_its_own_qr_code(client):
     assert client.get(f"/api/v1/public/shops/{SHOP}/products/{new_id()}/qr.svg").status_code == 404
 
 
-def test_a_shop_has_a_shareable_catalogue_listing_its_products_on_sale(client):
+def test_a_shop_has_a_shareable_catalogue_listing_its_products_on_sale(client, uow):
     page = client.get(f"/api/v1/public/shops/{SHOP}/catalog")
     assert page.status_code == 200
     body = page.json()
     assert body["shop"]["id"] == str(SHOP)
     wax = next(i for i in body["items"] if i["product_id"] == str(PRODUCT))
     assert wax["name"] == "Wax" and wax["price_from"]["amount"] == 15000
+
+    assert body["categories"] == [] and wax["category_id"] is None  # no category known yet
+
+    hair, braids = new_id(), new_id()
+    OnCategoryChanged(uow)(ev("catalog.category.upserted.v1", {"name": "Cheveux"}, hair))
+    OnCategoryChanged(uow)(
+        ev("catalog.category.upserted.v1", {"name": "Mèches", "parent_id": str(hair)}, braids)
+    )
+    OnProductChanged(uow)(
+        ev(
+            "catalog.product.updated.v1",
+            {"name": "Wax", "category_id": str(braids), "images": ["https://img/w.jpg"], "active": True,
+             "variants": [{"variant_id": str(VARIANT), "prices": [{"amount": 15000, "currency": "XOF"}]}]},
+            PRODUCT,
+        )
+    )  # fmt: skip
+    body = client.get(f"/api/v1/public/shops/{SHOP}/catalog").json()
+    wax = next(i for i in body["items"] if i["product_id"] == str(PRODUCT))
+    assert wax["category_id"] == str(braids)
+    assert [(c["name"], c["parent_id"]) for c in body["categories"]] == [
+        ("Cheveux", None),
+        ("Mèches", str(hair)),
+    ]  # the parent comes with the category that holds the item
 
     qr = client.get(f"/api/v1/public/shops/{SHOP}/catalog/qr.svg")
     assert qr.status_code == 200 and b"<svg" in qr.content
@@ -651,8 +692,25 @@ def test_in_cote_d_ivoire_the_customer_may_pay_the_courier_by_spi_on_delivery(cl
 
     order_id = client.get("/api/v1/orders", headers=owner).json()["items"][0]["id"]
     detail = client.get(f"/api/v1/orders/{order_id}", headers=owner).json()
+    # no link until the courier's phone and amount are set
+    assert detail["courier_token"] is None and detail["courier_fee"] is None
+    assert client.get(f"/api/v1/public/deliveries/{'y' * 24}").status_code == 404
+    too_much = {"phone": "07 11 22 33 44", "fee": {"amount": 999999, "currency": "XOF"}}
+    assert client.put(f"/api/v1/orders/{order_id}/courier", json=too_much, headers=owner).status_code == 422
+    assigned = client.put(
+        f"/api/v1/orders/{order_id}/courier",
+        json={"phone": "07 11 22 33 44", "fee": {"amount": 1500, "currency": "XOF"}},
+        headers=owner,
+    )
+    assert assigned.status_code == 200, assigned.text
+    detail = assigned.json()
+    assert detail["courier_phone"] == "+2250711223344" and detail["courier_fee"]["amount"] == 1500
     courier = detail["courier_token"]
     assert courier and courier != order["token"]
+    # the courier's page does not show what the shop pays them, nor their phone
+    assert "courier_fee" not in client.get(f"/api/v1/public/deliveries/{courier}").json()
+    # not paid yet: nothing to hand over
+    assert client.post(f"/api/v1/orders/{order_id}/courier/settled", headers=owner).status_code == 422
     # held for a day (not 20 minutes): the courier needs time to arrive
     held_until = (NOW + timedelta(hours=24)).isoformat()
     OnReservation(uow)(ev("inventory.reservation.held.v1", {"reference": order_id, "expires_at": held_until}))
@@ -679,6 +737,17 @@ def test_in_cote_d_ivoire_the_customer_may_pay_the_courier_by_spi_on_delivery(cl
     assert (
         client.get(f"/api/v1/public/deliveries/{courier}/qr.svg").status_code == 404
     )  # nothing left to scan
+    settled = client.post(f"/api/v1/orders/{order_id}/courier/settled", headers=owner)
+    assert settled.status_code == 200 and settled.json()["courier_settled_at"]
+    assert client.post(f"/api/v1/orders/{order_id}/courier/settled", headers=owner).status_code == 422
+    assert (
+        client.put(  # paid: the courier can no longer change
+            f"/api/v1/orders/{order_id}/courier",
+            json={"phone": "07 11 22 33 44", "fee": {"amount": 1000, "currency": "XOF"}},
+            headers=owner,
+        ).status_code
+        == 422
+    )
     assert "order.paid" in " ".join(uow.event_types()) or any(
         "paid" in t for t in uow.event_types()
     )  # stock leaves

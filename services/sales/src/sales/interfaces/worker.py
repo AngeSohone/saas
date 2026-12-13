@@ -8,6 +8,7 @@ from gnango_messaging import Handler
 from gnango_web.runtime import sync_handler
 
 from sales.application.projections import (
+    OnCategoryChanged,
     OnProductChanged,
     OnReservation,
     OnShopChanged,
@@ -24,6 +25,7 @@ def handlers(uow_factory: Any) -> dict[str, Handler]:
         "account.shop.created.v1": on_shop,
         "account.shop.updated.v1": on_shop,
         "account.subscription.changed.v1": sync_handler(OnSubscriptionChanged(uow_factory)),
+        "catalog.category.upserted.v1": sync_handler(OnCategoryChanged(uow_factory)),
         "catalog.product.created.v1": on_product,
         "catalog.product.updated.v1": on_product,
         "catalog.product.archived.v1": on_product,

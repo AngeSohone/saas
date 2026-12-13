@@ -6,6 +6,7 @@ from typing import Protocol, Self
 from uuid import UUID
 
 from sales.domain.model import (
+    CategoryRef,
     Channel,
     Customer,
     Order,
@@ -35,6 +36,12 @@ class ProductRepository(Protocol):
     def on_sale(self, shop_id: UUID, limit: int) -> list[ProductRef]:
         """Active products with at least one variant, by name."""
         ...
+
+
+class CategoryRepository(Protocol):
+    def get(self, category_id: UUID) -> CategoryRef | None: ...
+    def upsert(self, category: CategoryRef) -> None: ...
+    def for_shop(self, shop_id: UUID) -> list[CategoryRef]: ...
 
 
 class AvailabilityRepository(Protocol):
@@ -105,6 +112,7 @@ class Counters(Protocol):
 class SalesUnitOfWork(Protocol):
     shops: ShopRepository
     products: ProductRepository
+    categories: CategoryRepository
     availability: AvailabilityRepository
     customers: CustomerRepository
     orders: OrderRepository

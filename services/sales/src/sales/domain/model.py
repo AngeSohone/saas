@@ -66,10 +66,11 @@ SHOP_METHODS = frozenset({PaymentMethod.CASH, PaymentMethod.MOBILE_MONEY})
 
 
 def online_methods(market: Market | None) -> list[PaymentMethod]:
-    """ADR-0010: SPI in the UEMOA, card (Stripe) elsewhere."""
+    """ADR-0010: SPI in the UEMOA, card (Stripe) elsewhere. A UEMOA shop whose card payouts are approved
+    offers the card as well (customers abroad, or who prefer it); the shop's features still decide."""
     if market is None:
         return []
-    return [PaymentMethod.SPI] if market is Market.UEMOA else [PaymentMethod.CARD]
+    return [PaymentMethod.SPI, PaymentMethod.CARD] if market is Market.UEMOA else [PaymentMethod.CARD]
 
 
 #: the account feature that says the shop's payouts for a method are approved
@@ -166,6 +167,17 @@ class VariantInfo:
 
 
 @dataclass
+class CategoryRef:
+    """A category of the shop's catalogue (from catalog.category.upserted.v1): a name and its parent."""
+
+    category_id: UUID
+    shop_id: UUID
+    name: str
+    parent_id: UUID | None = None
+    version: int = 0
+
+
+@dataclass
 class ProductRef:
     """What the payment page shows, from catalog events."""
 
@@ -179,6 +191,7 @@ class ProductRef:
     variants: dict[UUID, VariantInfo] = field(default_factory=dict)
     version: int = 0
     tax_rate: Decimal | None = None  # the product's own VAT (%); None: the shop's rate applies
+    category_id: UUID | None = None
 
     def title(self, variant_id: UUID) -> str:
         variant = self.variants.get(variant_id)
@@ -542,6 +555,9 @@ class Order(AggregateRoot):
     delivery_tax_rate: Decimal = Decimal(0)  # VAT (%) included in the delivery fee
     pay_on_delivery: bool = False  # the customer pays the courier (SPI) when the order arrives
     courier_token: str | None = None  # the courier's link: customer contact, address, amount to collect
+    courier_phone: str | None = None  # E.164: where the courier is paid (SPI), set before the link is given
+    courier_fee: int | None = None  # minor units: what the shop pays the courier once the customer has paid
+    courier_settled_at: datetime | None = None  # the shop paid the courier
     version: int = 1
 
     @property
@@ -587,6 +603,8 @@ class Order(AggregateRoot):
         delivery_option: DeliveryOption = DeliveryOption.STANDARD,
         delivery_tax_rate: Decimal = Decimal(0),
         pay_on_delivery: bool = False,
+        courier_phone: str | None = None,
+        courier_fee: int | None = None,
     ) -> Order:
         """An online order (payment page): inventory is asked to hold the units. Paid on delivery: the hold
         lasts a day and a courier link is made."""
@@ -602,6 +620,8 @@ class Order(AggregateRoot):
             delivery_fee=delivery_fee, delivery_option=delivery_option, delivery_tax_rate=delivery_tax_rate,
             pay_on_delivery=pay_on_delivery, courier_token=public_token() if pay_on_delivery else None,
         )  # fmt: skip
+        if courier_phone is not None and courier_fee is not None:
+            order.assign_courier(courier_phone, courier_fee)
         order.record(
             OrderPlaced(
                 shop_id=shop_id,
@@ -676,6 +696,31 @@ class Order(AggregateRoot):
                 lines=[line.as_event() for line in self.lines],
             )
         )
+
+    def assign_courier(self, phone: str, fee: int) -> None:
+        """Who delivers and what they are paid, before the courier's link exists."""
+        if not self.pay_on_delivery:
+            raise DomainError("only an order paid on delivery has a courier", code="COURIER_NOT_APPLICABLE")
+        if self.status not in OPEN_STATUSES:
+            raise InvalidOrderState(f"a {self.status} order has no courier to change")
+        if not 0 <= fee <= self.total.amount_minor:
+            raise DomainError(
+                "the courier's amount cannot exceed the order total", code="INVALID_COURIER_FEE"
+            )
+        self.courier_phone, self.courier_fee = phone, fee
+
+    def courier_link_ready(self) -> bool:
+        return bool(self.courier_token and self.courier_phone and self.courier_fee is not None)
+
+    def settle_courier(self, now: datetime) -> None:
+        """The shop paid the courier (the customer's payment must have arrived)."""
+        if self.status is not OrderStatus.PAID:
+            raise InvalidOrderState("the courier is paid once the customer has paid")
+        if self.courier_fee is None or self.courier_phone is None:
+            raise DomainError("this order has no courier amount", code="COURIER_NOT_APPLICABLE")
+        if self.courier_settled_at is not None:
+            raise InvalidOrderState("the courier was already paid")
+        self.courier_settled_at = now
 
     def cancel(self, reason: str = "cancelled") -> None:
         if self.status not in OPEN_STATUSES:

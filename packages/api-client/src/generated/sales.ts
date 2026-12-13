@@ -435,6 +435,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{order_id}/courier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Côte d'Ivoire, paid on delivery: the courier's phone and amount, before their link is given */
+        put: operations["assign_courier_api_v1_orders__order_id__courier_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{order_id}/courier/settled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The shop paid the courier (once the customer has paid) */
+        post: operations["settle_courier_api_v1_orders__order_id__courier_settled_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments": {
         parameters: {
             query?: never;
@@ -696,6 +730,18 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** CatalogCategoryOut */
+        CatalogCategoryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Parent Id */
+            parent_id?: string | null;
+        };
         /** CatalogItemOut */
         CatalogItemOut: {
             /**
@@ -719,12 +765,19 @@ export interface components {
             several_prices: boolean;
             /** Available */
             available: boolean;
+            /** Category Id */
+            category_id?: string | null;
         };
         /** CatalogOut */
         CatalogOut: {
             shop: components["schemas"]["ShopPublicOut"];
             /** Items */
             items: components["schemas"]["CatalogItemOut"][];
+            /**
+             * Categories
+             * @description Categories holding at least one item (and their parents)
+             */
+            categories?: components["schemas"]["CatalogCategoryOut"][];
             /**
              * Methods
              * @description Online payment methods of the shop's market
@@ -742,6 +795,16 @@ export interface components {
          * @enum {string}
          */
         ConsentSource: "shop" | "checkout" | "reply";
+        /** CourierIn */
+        CourierIn: {
+            /**
+             * Phone
+             * @description The courier's phone: SPI pays them there
+             */
+            phone: string;
+            /** @description What the courier is paid for this delivery (before the link) */
+            fee: components["schemas"]["MoneyModel"];
+        };
         /**
          * CourierOut
          * @description The courier's page: no account, the link is the key. Who to call, where to go, how much to collect.
@@ -1029,9 +1092,21 @@ export interface components {
             sale: components["schemas"]["SaleOut"] | null;
             /**
              * Courier Token
-             * @description The courier's link `/d/{token}` (payment on delivery)
+             * @description The courier's link `/d/{token}`: only once the courier's phone and amount are set
              */
             courier_token?: string | null;
+            /**
+             * Courier Phone
+             * @description Where the courier is paid (SPI)
+             */
+            courier_phone?: string | null;
+            /** @description What the shop pays the courier */
+            courier_fee?: components["schemas"]["MoneyModel"] | null;
+            /**
+             * Courier Settled At
+             * @description The shop paid the courier
+             */
+            courier_settled_at?: string | null;
         };
         /** OrderOut */
         OrderOut: {
@@ -1353,6 +1428,13 @@ export interface components {
              * @default false
              */
             pay_on_delivery: boolean;
+            /**
+             * Courier Phone
+             * @description Required when paid on delivery
+             */
+            courier_phone?: string | null;
+            /** @description Required when paid on delivery */
+            courier_fee?: components["schemas"]["MoneyModel"] | null;
         };
         /** ShopCheckoutOut */
         ShopCheckoutOut: {
@@ -2432,6 +2514,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_courier_api_v1_orders__order_id__courier_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourierIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    settle_courier_api_v1_orders__order_id__courier_settled_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDetailOut"];
                 };
             };
             /** @description Validation Error */

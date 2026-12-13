@@ -12,7 +12,7 @@ from gnango_kernel.markets import Market, market_for_country
 from gnango_kernel.money import Currency, Money
 
 from sales.application.ports import UowFactory
-from sales.domain.model import ProductRef, VariantInfo
+from sales.domain.model import CategoryRef, ProductRef, VariantInfo
 
 CONSUMER = "sales"
 #: account statuses in which the shop is closed to its customers
@@ -94,6 +94,28 @@ class OnSubscriptionChanged(_Consumer):
 
 
 @dataclass(frozen=True)
+class OnCategoryChanged(_Consumer):
+    """catalog.category.upserted.v1 -> the category names the shared catalogue groups products by."""
+
+    uow: UowFactory
+
+    def __call__(self, envelope: dict[str, Any]) -> None:
+        self.consume(envelope, self._apply)
+
+    @staticmethod
+    def _apply(uow: Any, shop_id: UUID, envelope: dict[str, Any]) -> None:
+        data, category_id = envelope["data"], UUID(envelope["subject"])
+        version = int(envelope.get("aggregateversion") or 0)
+        known = uow.categories.get(category_id)
+        if known and version and known.version > version:
+            return  # arrived late
+        parent = data.get("parent_id")
+        uow.categories.upsert(
+            CategoryRef(category_id, shop_id, data["name"], UUID(parent) if parent else None, version)
+        )
+
+
+@dataclass(frozen=True)
 class OnProductChanged(_Consumer):
     """catalog.product.created/updated/archived.v1 -> what the payment page sells, at which price."""
 
@@ -134,6 +156,7 @@ class OnProductChanged(_Consumer):
                 },
                 version=version,
                 tax_rate=Decimal(str(data["tax_rate"])) if data.get("tax_rate") is not None else None,
+                category_id=UUID(data["category_id"]) if data.get("category_id") else None,
             )
         )
 

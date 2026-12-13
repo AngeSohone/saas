@@ -53,6 +53,17 @@ class ProductRefRow(Timestamped, Table, table=True):
     variants: dict[str, Any] = Field(default_factory=dict, sa_type=JSON)
     version: int = 0
     tax_rate: Decimal | None = Field(default=None, sa_type=Numeric(5, 2))
+    category_id: UUID | None = Field(default=None, index=True)
+
+
+class CategoryRefRow(Timestamped, Table, table=True):
+    __tablename__ = "category_refs"
+
+    category_id: UUID = Field(primary_key=True)
+    shop_id: UUID = Field(index=True)
+    name: str = Field(max_length=80)
+    parent_id: UUID | None = None
+    version: int = 0
 
 
 class VariantRefRow(Timestamped, Table, table=True):
@@ -137,6 +148,9 @@ class OrderRow(Timestamped, Table, table=True):
     delivery_tax_rate: Decimal = Field(default=Decimal(0), sa_type=Numeric(5, 2))
     pay_on_delivery: bool = False
     courier_token: str | None = Field(default=None, max_length=64, unique=True)
+    courier_phone: str | None = Field(default=None, max_length=20)
+    courier_fee: int | None = None
+    courier_settled_at: datetime | None = _at(nullable=True)
     version: int = 1
 
 

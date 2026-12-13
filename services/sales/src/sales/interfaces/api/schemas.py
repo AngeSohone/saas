@@ -319,17 +319,31 @@ class OrderDetailOut(OrderOut):
     payments: list[PaymentOut]
     sale: SaleOut | None
     courier_token: str | None = Field(
-        None, description="The courier's link `/d/{token}` (payment on delivery)"
+        None, description="The courier's link `/d/{token}`: only once the courier's phone and amount are set"
     )
+    courier_phone: str | None = Field(None, description="Where the courier is paid (SPI)")
+    courier_fee: MoneyModel | None = Field(None, description="What the shop pays the courier")
+    courier_settled_at: datetime | None = Field(None, description="The shop paid the courier")
 
     @classmethod
     def of_view(cls, v: OrderView) -> OrderDetailOut:
+        o = v.order
         return cls(
-            **OrderOut.of(v.order).model_dump(),
+            **OrderOut.of(o).model_dump(),
             payments=[PaymentOut.of(p) for p in v.payments],
             sale=SaleOut.of(v.sale) if v.sale else None,
-            courier_token=v.order.courier_token,
+            courier_token=o.courier_token if o.courier_link_ready() else None,
+            courier_phone=o.courier_phone,
+            courier_fee=MoneyModel.of(Money(o.courier_fee, o.currency))
+            if o.courier_fee is not None
+            else None,
+            courier_settled_at=o.courier_settled_at,
         )
+
+
+class CourierIn(BaseModel):
+    phone: str = Field(min_length=4, max_length=30, description="The courier's phone: SPI pays them there")
+    fee: MoneyModel = Field(description="What the courier is paid for this delivery (before the link)")
 
 
 class CancelIn(BaseModel):
@@ -367,6 +381,8 @@ class ShopCheckoutIn(BaseModel):
         False,
         description="The customer pays the courier on delivery (needs `delivery`; where the shop offers it)",
     )
+    courier_phone: str | None = Field(None, max_length=30, description="Required when paid on delivery")
+    courier_fee: MoneyModel | None = Field(None, description="Required when paid on delivery")
 
 
 class ShopCheckoutOut(OrderOut):
@@ -377,7 +393,11 @@ class ShopCheckoutOut(OrderOut):
 
     @classmethod
     def of(cls, o: Order) -> ShopCheckoutOut:  # type: ignore[override]
-        return cls(**OrderOut.of(o).model_dump(), token=o.token, courier_token=o.courier_token)
+        return cls(
+            **OrderOut.of(o).model_dump(),
+            token=o.token,
+            courier_token=o.courier_token if o.courier_link_ready() else None,
+        )
 
 
 # --- public pages ----------------------------------------------------------------------------------------
@@ -403,11 +423,21 @@ class CatalogItemOut(BaseModel):
     price_from: MoneyModel | None = Field(None, description="Lowest variant price")
     several_prices: bool = Field(False, description="The variants do not all cost the same")
     available: bool
+    category_id: UUID | None = None
+
+
+class CatalogCategoryOut(BaseModel):
+    id: UUID
+    name: str
+    parent_id: UUID | None = None
 
 
 class CatalogOut(BaseModel):
     shop: ShopPublicOut
     items: list[CatalogItemOut]
+    categories: list[CatalogCategoryOut] = Field(
+        default_factory=list, description="Categories holding at least one item (and their parents)"
+    )
     methods: list[PaymentMethod] = Field(description="Online payment methods of the shop's market")
 
     @classmethod
@@ -428,6 +458,7 @@ class CatalogOut(BaseModel):
                     price_from=MoneyModel.of(i.price_from) if i.price_from else None,
                     several_prices=len(prices) > 1,
                     available=i.available,
+                    category_id=i.category.category_id if i.category else None,
                 )
             )
         return cls(
@@ -438,6 +469,9 @@ class CatalogOut(BaseModel):
                 country=c.shop.country,
             ),
             items=items,
+            categories=[
+                CatalogCategoryOut(id=x.category_id, name=x.name, parent_id=x.parent_id) for x in c.categories
+            ],
             methods=c.methods,
         )
 
