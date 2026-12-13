@@ -31,6 +31,8 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/auth/auth";
 import { GuardedOutlet } from "@/components/guard";
 import { PlanBanner } from "@/components/plan";
+import { WalkthroughPlayer } from "@/components/walkthrough";
+import { useWalkthrough } from "@/lib/walkthrough";
 import { SaleNotifications } from "@/components/sale-notifications";
 import { LANGUAGES } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -240,8 +242,18 @@ export function AppShell() {
       ? !!shop.me?.isAdmin
       : !!shop.current && (!i.permission || shop.can(i.permission));
 
+  // the video lights up the menu: on a phone it has to be open for that chapter, and closed after
+  const tourTarget = useWalkthrough();
+  useEffect(() => {
+    setOpen(tourTarget.open && tourTarget.target === "nav");
+  }, [tourTarget.open, tourTarget.target]);
+
   const nav = (
-    <nav className="flex flex-1 flex-col gap-1" aria-label="Navigation">
+    <nav
+      data-tour="nav"
+      className="flex flex-1 flex-col gap-1"
+      aria-label="Navigation"
+    >
       {items.map((entry) => {
         if (isGroup(entry)) {
           const children = entry.children.filter(visible);
@@ -342,7 +354,9 @@ export function AppShell() {
           {shop.current?.name}
         </span>
         <div className="flex items-center">
-          <SaleNotifications />
+          <span data-tour="bell">
+            <SaleNotifications />
+          </span>
           <button
             type="button"
             onClick={() => setOpen(!open)}
@@ -363,7 +377,9 @@ export function AppShell() {
         <div className="flex flex-col items-start gap-2 px-2 pt-2">
           <div className="flex w-full items-center justify-between">
             <img src="/logo.png" alt={t("app.name")} className="h-10 w-auto" />
-            <SaleNotifications announce />
+            <span data-tour="bell">
+              <SaleNotifications announce />
+            </span>
           </div>
           <div className="min-w-0 max-w-full">
             <div className="truncate text-sm text-muted">
@@ -382,10 +398,14 @@ export function AppShell() {
           aria-hidden
         />
       )}
-      <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-8 lg:py-10">
+      <main
+        data-tour="page"
+        className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-8 lg:py-10"
+      >
         {shop.current && <PlanBanner />}
         <GuardedOutlet />
       </main>
+      <WalkthroughPlayer />
     </div>
   );
 }

@@ -121,10 +121,12 @@ export function SalesPage() {
         subtitle={t("sales.subtitle")}
         actions={
           shop.can("sales.sale.create") && (
-            <Button onClick={() => setSelling(true)}>
-              <Plus className="size-4" aria-hidden />
-              {t("newSale.title")}
-            </Button>
+            <span data-tour="sales-new">
+              <Button onClick={() => setSelling(true)}>
+                <Plus className="size-4" aria-hidden />
+                {t("newSale.title")}
+              </Button>
+            </span>
           )
         }
       />
