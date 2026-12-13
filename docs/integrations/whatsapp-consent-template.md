@@ -4,15 +4,32 @@ Gnango sends a shop's news on WhatsApp only to customers who said yes. Each shop
 record, so consent is per shop (`whatsapp_consent` on the customer: `unknown`, `requested`, `granted`,
 `declined`, `withdrawn`, with when and how: `shop`, `checkout`, `reply`).
 
-## How a customer says yes
+## When the customer gives consent
 
-1. **On the payment page**: an unticked box, "I agree to receive this shop's news on WhatsApp". Source `checkout`.
-2. **In the shop** (in person, by phone): the owner or a seller records it on the customer's page. Source `shop`.
-3. **By answering a WhatsApp message**: the shop sends the opt-in message below; the customer taps *Yes* or
-   *No*. Source `reply`. Only an answer to a request that was sent counts.
+There are three moments. Each one is stored with its source, so it is always known when and how a customer said yes.
 
-A customer who answers *No*, or sends **STOP** at any time (any shop's record of that number), is never asked
-or messaged again; a shop cannot switch that back, only the customer's own act can.
+| # | When | How | Source |
+|---|---|---|---|
+| 1 | **At payment** (payment page, link or QR code) | An unticked box: "I agree that *shop* may contact me on WhatsApp, at this number, to send me its news and offers. This is optional: I can reply STOP at any time." The customer ticks it themselves. | `checkout` |
+| 2 | **In the shop or by phone** | The customer says yes; the owner or a seller records it on the customer's page ("He agreed"). | `shop` |
+| 3 | **By answering a WhatsApp message** | The shop sends the opt-in message below from the customer's page ("Ask for consent"). The customer taps *Yes* or *No*. Only an answer to a request that was really sent counts: an unsolicited "yes" is not consent. | `reply` |
+
+Consent is per shop. Each shop has its own customer record, even when the same person buys from several shops.
+
+### What takes consent away
+
+- **No** to the opt-in message: the customer is never asked again.
+- **STOP**, as free text, at any time: it applies to the customer record of that phone number in **every** shop, and nothing more is sent.
+- In both cases a shop cannot switch the customer back to *agreed*. Only the customer's own act can.
+
+Only customers whose consent is `granted` receive the shop's announcements ("Send to customers" on a product's
+WhatsApp publication). Everyone else (`unknown`, `requested`, `declined`, `withdrawn`) is left out.
+
+### Which moment to prefer
+
+Sending the opt-in message to a customer who has not ticked the box is the part Meta's policies are strictest
+about. Prefer moments 1 and 2, and use moment 3 for customers who gave their number and agreed to be contacted on
+WhatsApp.
 
 ## The message to submit to Meta (template `gnango_optin`)
 
@@ -22,7 +39,7 @@ setting `WHATSAPP_OPTIN_TEMPLATE` and sending anything.
 
 | | Français (`fr`) | English (`en`) |
 |---|---|---|
-| Body | Bonjour, {{1}} aimerait vous envoyer ses nouveautés et ses offres par WhatsApp. Acceptez-vous de les recevoir ? | Hello, {{1}} would like to send you its news and offers on WhatsApp. Do you agree to receive them? |
+| Body | Bonjour, {{1}} souhaite vous contacter sur WhatsApp, à ce numéro, pour vous envoyer ses nouveautés et ses offres. C'est facultatif. Acceptez-vous ? | Hello, {{1}} would like to contact you on WhatsApp, at this number, to send you its news and offers. This is optional. Do you agree? |
 | Footer | Répondez STOP à tout moment pour ne plus recevoir de messages. | Reply STOP at any time to stop receiving messages. |
 | Button 1 (quick reply) | Oui, j'accepte | Yes, I agree |
 | Button 2 (quick reply) | Non merci | No thanks |
@@ -61,9 +78,6 @@ failed and does not stop the others. A shop that has not set WhatsApp up gets `W
 
 ## What to check with Meta
 
-- Sending the opt-in request to a customer who has not ticked the box is the part Meta's policies are
-  strictest about: prefer the payment-page box and in-shop consent, and use the message for customers who gave
-  their number and agreed to be contacted on WhatsApp.
 - Messages sent outside the 24-hour window are paid per message; the price depends on the category and country.
 - The adapter (`sales/infrastructure/whatsapp.py`) follows Meta's documented Cloud API but has not been tested
   against Meta: confirm the API version and field names on the account.
