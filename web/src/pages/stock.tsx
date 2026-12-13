@@ -15,6 +15,7 @@ import {
   Pagination,
   serverPagination,
   useCursorPager,
+  usePaged,
 } from "@/components/pagination";
 import {
   Badge,
@@ -371,7 +372,7 @@ function Locations() {
   const create = useCreateLocation();
   const [name, setName] = useState("");
   return (
-    <Card>
+    <Card className="flex h-full flex-col">
       <CardTitle>{t("stock.locations")}</CardTitle>
       <ul className="mb-4 flex flex-col gap-1 text-sm">
         {locations.data?.map((l) => (
@@ -385,7 +386,7 @@ function Locations() {
       </ul>
       {shop.can("inventory.locations.manage") && (
         <form
-          className="flex gap-2"
+          className="mt-auto flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             create.mutate(name, { onSuccess: () => setName("") });
@@ -416,14 +417,15 @@ function Locations() {
 function RecentMovements({ names }: { names: Map<string, string> }) {
   const { t } = useTranslation();
   const movements = useMovements();
+  const paged = usePaged(movements.data?.items);
   return (
-    <Card>
+    <Card className="flex h-full flex-col">
       <CardTitle>{t("stock.movements")}</CardTitle>
       {movements.isLoading ? (
         <Spinner />
       ) : (
         <ul className="flex flex-col divide-y divide-line text-sm">
-          {movements.data?.items.slice(0, 12).map((m) => (
+          {paged.items.map((m) => (
             <li key={m.id} className="flex justify-between gap-3 py-2">
               <span>
                 {t(`stock.movementReasons.${m.reason}`)} ·{" "}
@@ -445,6 +447,9 @@ function RecentMovements({ names }: { names: Map<string, string> }) {
           ))}
         </ul>
       )}
+      <div className="mt-auto">
+        <Pagination {...paged.pagination} />
+      </div>
     </Card>
   );
 }
