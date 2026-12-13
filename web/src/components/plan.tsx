@@ -104,7 +104,7 @@ function PayoutForm({ subscription: sub }: { subscription: NonNullable<ReturnTyp
     <Card className="mb-6">
       <CardTitle action={<Badge tone={tone[state]}>{t(`payout.state.${state}`)}</Badge>}>
         <span className="inline-flex items-center gap-2">
-          <Icon className="size-5 text-brand" aria-hidden />
+          <Icon className="size-5 text-brand-text" aria-hidden />
           {t("payout.title")}
         </span>
       </CardTitle>

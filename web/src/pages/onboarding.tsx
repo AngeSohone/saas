@@ -17,7 +17,7 @@ export function OnboardingPage() {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-brand-soft px-4 py-10">
       <Card className="w-full max-w-lg p-8 text-center">
-        <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+        <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-brand-soft text-brand-text">
           <MailOpen className="size-7" aria-hidden />
         </div>
         <h1 className="font-display text-2xl font-semibold">{t("onboarding.waitingTitle")}</h1>

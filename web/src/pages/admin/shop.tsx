@@ -98,7 +98,7 @@ export function AdminShopPage({ shopId }: { shopId: string }) {
     <>
       <Link
         to="/admin/shops"
-        className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand"
+        className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-text"
       >
         <ArrowLeft className="size-4" aria-hidden />
         {t("admin.shops.title")}
@@ -196,7 +196,7 @@ function PlanCard({ shop }: { shop: AdminShop }) {
               >
                 {selected && (
                   <Check
-                    className="absolute right-3 top-3 size-4 text-brand"
+                    className="absolute right-3 top-3 size-4 text-brand-text"
                     aria-hidden
                   />
                 )}
@@ -327,7 +327,7 @@ function FeaturesCard({ shop }: { shop: AdminShop }) {
     <Card>
       <CardTitle>
         <span className="inline-flex items-center gap-2">
-          <Megaphone className="size-5 text-brand" aria-hidden />
+          <Megaphone className="size-5 text-brand-text" aria-hidden />
           {t("admin.features.title")}
         </span>
       </CardTitle>
@@ -384,7 +384,7 @@ function FeaturesCard({ shop }: { shop: AdminShop }) {
                       current === c
                         ? c === "off"
                           ? "bg-danger-soft font-medium text-danger"
-                          : "bg-brand text-white font-medium"
+                          : "bg-brand text-ink font-medium"
                         : "text-muted hover:bg-canvas",
                     )}
                   >
@@ -446,7 +446,7 @@ function PaymentsCard({ shop }: { shop: AdminShop }) {
         }
       >
         <span className="inline-flex items-center gap-2">
-          <CreditCard className="size-5 text-brand" aria-hidden />
+          <CreditCard className="size-5 text-brand-text" aria-hidden />
           {t(`admin.providers.${spi ? "spi" : "stripe"}.name`)}
         </span>
       </CardTitle>
@@ -555,7 +555,7 @@ function SuspensionCard({ shop }: { shop: AdminShop }) {
         }
       >
         <span className="inline-flex items-center gap-2">
-          <ShieldAlert className="size-5 text-brand" aria-hidden />
+          <ShieldAlert className="size-5 text-brand-text" aria-hidden />
           {t("admin.suspension.title")}
         </span>
       </CardTitle>
@@ -734,7 +734,7 @@ function ShopPaymentsCard({ shop }: { shop: AdminShop }) {
         }
       >
         <span className="inline-flex items-center gap-2">
-          <Receipt className="size-5 text-brand" aria-hidden />
+          <Receipt className="size-5 text-brand-text" aria-hidden />
           {t("admin.billing.title")}
         </span>
       </CardTitle>

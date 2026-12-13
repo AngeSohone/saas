@@ -30,7 +30,7 @@ export function SocialChannelsCard({ shopId }: { shopId: string }) {
     <Card>
       <CardTitle>
         <span className="flex items-center gap-2">
-          <Share2 className="size-5 text-brand" aria-hidden />
+          <Share2 className="size-5 text-brand-text" aria-hidden />
           {t("admin.social.title")}
         </span>
       </CardTitle>

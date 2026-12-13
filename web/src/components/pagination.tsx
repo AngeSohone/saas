@@ -139,7 +139,7 @@ function PageButton({
       onClick={onClick}
       className={cn(
         "inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-md border px-2.5 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-        current ? "border-brand bg-brand text-white" : "border-line bg-surface hover:bg-canvas",
+        current ? "border-brand bg-brand text-ink" : "border-line bg-surface hover:bg-canvas",
       )}
     >
       {children}

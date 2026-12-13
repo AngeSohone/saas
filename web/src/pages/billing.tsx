@@ -53,7 +53,7 @@ export function BillingPage() {
                     selected ? "border-brand bg-brand-soft ring-2 ring-brand/30" : "border-line hover:border-brand/50",
                   )}
                 >
-                  {selected && <Check className="absolute right-3 top-3 size-4 text-brand" aria-hidden />}
+                  {selected && <Check className="absolute right-3 top-3 size-4 text-brand-text" aria-hidden />}
                   <div className="font-display text-lg font-semibold">{t(`admin.plans.${p}`)}</div>
                   <div className="mt-1 text-2xl font-semibold tabular-nums">
                     {formatMoney(price ?? null, locale())}
@@ -180,7 +180,7 @@ export function SandboxCheckoutPage({ paymentId }: { paymentId: string }) {
       <ErrorBanner error={outcome.error} />
       {result ? (
         <>
-          <p className={cn("mt-6 font-semibold", result === "paid" ? "text-brand" : "text-danger")}>
+          <p className={cn("mt-6 font-semibold", result === "paid" ? "text-brand-text" : "text-danger")}>
             {t(result === "paid" ? "sandbox.done" : "sandbox.failed")}
           </p>
           <Button className="mt-4" onClick={() => void navigate({ to: "/billing" })}>

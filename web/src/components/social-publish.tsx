@@ -91,7 +91,7 @@ function SocialCard({ source }: { source: CampaignSource }) {
   return (
     <Card className={forProduct ? undefined : "mt-6"}>
       <div className="mb-4 flex items-start gap-3">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-text">
           <Megaphone className="size-5" aria-hidden />
         </div>
         <div>

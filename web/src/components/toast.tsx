@@ -19,7 +19,7 @@ type Push = (title: string, tone?: Tone, message?: string) => void;
 const ToastContext = createContext<Push>(() => {});
 
 const STYLE: Record<Tone, { icon: typeof Info; accent: string; iconColor: string }> = {
-  success: { icon: CheckCircle2, accent: "before:bg-brand", iconColor: "text-brand" },
+  success: { icon: CheckCircle2, accent: "before:bg-brand", iconColor: "text-brand-text" },
   error: { icon: AlertCircle, accent: "before:bg-danger", iconColor: "text-danger" },
   info: { icon: Info, accent: "before:bg-accent", iconColor: "text-accent" },
 };

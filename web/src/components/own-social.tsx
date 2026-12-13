@@ -43,7 +43,7 @@ export function OwnSocialAccountsCard() {
     <Card className="mb-6 max-w-xl">
       <CardTitle>
         <span className="flex items-center gap-2">
-          <Share2 className="size-5 text-brand" aria-hidden />
+          <Share2 className="size-5 text-brand-text" aria-hidden />
           {t("socialAccounts.title")}
         </span>
       </CardTitle>

@@ -59,7 +59,7 @@ function IntegrationForm({ integration }: { integration: Integration }) {
 
   return (
     <form onSubmit={(e) => void submit(e).catch(() => window.scrollTo({ top: 0 }))}>
-      <Link to="/admin/integrations" className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-brand">
+      <Link to="/admin/integrations" className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-brand-text">
         <ArrowLeft className="size-4" aria-hidden />
         {t("admin.integrations.title")}
       </Link>
@@ -182,7 +182,7 @@ function IntegrationForm({ integration }: { integration: Integration }) {
           </Card>
           <Card>
             <p className="flex gap-2 text-sm text-muted">
-              <ShieldCheck className="size-5 shrink-0 text-brand" aria-hidden />
+              <ShieldCheck className="size-5 shrink-0 text-brand-text" aria-hidden />
               {t("admin.integrations.security")}
             </p>
           </Card>

@@ -316,7 +316,7 @@ export function AppShell() {
             className={cn(
               "h-8 rounded-md px-2 uppercase",
               i18n.language === lng
-                ? "bg-brand text-white"
+                ? "bg-brand text-ink"
                 : "text-muted hover:bg-canvas",
             )}
           >

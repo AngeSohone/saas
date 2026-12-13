@@ -6,20 +6,20 @@ import { locale } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 /**
- * Categorical slots (validated: CVD, lightness, normal-vision floors on the white surface; four sit
- * below 3:1, so the legend table always carries names and figures). Fixed order, never cycled:
+ * Categorical slots, softer hues that sit with the light-green theme (picked by eye, not run through the
+ * palette validator; several sit below 3:1 on white, so the legend table always carries names and figures). Fixed order, never cycled:
  * an 8th category and beyond fold into "Autres" (neutral gray).
  */
 export const SLOTS = [
-  "#257de0",
-  "#f47230",
-  "#00b894",
-  "#f2a600",
-  "#ee7fac",
-  "#008a17",
-  "#6a4ce2",
+  "#2f9e75", // green
+  "#f2a541", // amber
+  "#4f7cac", // steel blue
+  "#e0715b", // coral
+  "#8e6fc7", // violet
+  "#4fb3c9", // sky
+  "#c2a02e", // mustard
 ] as const;
-export const OTHER_COLOR = "#a3a3a3";
+export const OTHER_COLOR = "#b4bcb7";
 export const UNCATEGORIZED = "none";
 export const OTHERS = "others";
 

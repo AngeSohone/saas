@@ -32,7 +32,7 @@ export function IntegrationsPage() {
       {groups.map(({ kind, icon: Icon, items }) => (
         <section key={kind} className="mb-8">
           <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
-            <Icon className="size-5 text-brand" aria-hidden />
+            <Icon className="size-5 text-brand-text" aria-hidden />
             {t(`admin.integrations.kinds.${kind}`)}
           </h2>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -46,7 +46,7 @@ export function IntegrationsPage() {
                         <div className="font-semibold">{t(`admin.providers.${i.provider}.name`)}</div>
                         <p className="mt-1 text-sm text-muted">{t(`admin.providers.${i.provider}.description`)}</p>
                       </div>
-                      <ChevronRight className="size-5 shrink-0 text-muted group-hover:text-brand" aria-hidden />
+                      <ChevronRight className="size-5 shrink-0 text-muted group-hover:text-brand-text" aria-hidden />
                     </div>
                     <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
                       <Badge tone={status.tone}>{t(`admin.integrations.status.${status.key}`)}</Badge>

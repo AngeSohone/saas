@@ -4,9 +4,9 @@
 @font-face { font-family: "Inter"; font-weight: 100 900; font-display: swap; src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2"); }
 
 :root {
-  --gn-brand: #1f6f5c;
-  --gn-brand-dark: #164f42;
-  --gn-brand-soft: #e3f1ec;
+  --gn-brand: #74c69d;
+  --gn-brand-dark: #4fae82;
+  --gn-brand-soft: #e3f6ea;
   --gn-accent: #e9a23b;
   --gn-ink: #1b1f1d;
   --gn-muted: #5d6762;

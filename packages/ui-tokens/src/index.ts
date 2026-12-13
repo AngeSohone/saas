@@ -1,8 +1,8 @@
 /** Design tokens shared by web (Tailwind theme) and mobile (StyleSheet). Keep theme.css in sync. */
 export const colors = {
-  brand: "#1F6F5C", // deep green: primary actions
-  brandDark: "#164F42",
-  brandSoft: "#E3F1EC",
+  brand: "#74c69d", // light green: primary actions
+  brandDark: "#4fae82",
+  brandSoft: "#e3f6ea",
   accent: "#E9A23B", // ochre: highlights, campaigns
   danger: "#B5462B",
   dangerSoft: "#F8E3DD",

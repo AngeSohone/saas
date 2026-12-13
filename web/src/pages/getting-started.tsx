@@ -152,7 +152,7 @@ function StepCard({
           <span
             className={cn(
               "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
-              done ? "bg-brand text-white" : "bg-canvas text-muted",
+              done ? "bg-brand text-ink" : "bg-canvas text-muted",
             )}
             aria-label={done ? t("tour.done") : undefined}
           >
@@ -220,7 +220,7 @@ export function GettingStartedCard(): ReactNode {
   return (
     <Card className="mb-6 border-brand/40 bg-brand-soft">
       <div className="flex items-start gap-3">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-brand">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-brand-text">
           <Rocket className="size-5" aria-hidden />
         </div>
         <div className="min-w-0 flex-1">

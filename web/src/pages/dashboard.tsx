@@ -105,7 +105,7 @@ function ShopDashboard() {
                     to="/supplies/new"
                     aria-label={t("dashboard.newSupply")}
                   >
-                    <Plus className="size-5 text-brand" aria-hidden />
+                    <Plus className="size-5 text-brand-text" aria-hidden />
                   </Link>
                 )
               }

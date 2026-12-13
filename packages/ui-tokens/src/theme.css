@@ -1,8 +1,10 @@
 /* Tailwind v4 theme generated from src/index.ts: keep both in sync. */
 @theme {
-  --color-brand: #1f6f5c;
-  --color-brand-dark: #164f42;
-  --color-brand-soft: #e3f1ec;
+  --color-brand: #74c69d;
+  --color-brand-dark: #4fae82;
+  --color-brand-soft: #e3f6ea;
+  /* readable green for text and links on white (the light brand green is for fills) */
+  --color-brand-text: #1d7a4d;
   --color-accent: #e9a23b;
   --color-danger: #b5462b;
   --color-danger-soft: #f8e3dd;
@@ -11,10 +13,13 @@
   --color-success: #2f855a;
   --color-ink: #1b1f1d;
   --color-muted: #5d6762;
-  --color-line: #dde3e0;
+  --color-line: #d5e0d9;
   --color-surface: #ffffff;
-  --color-canvas: #f6f8f7;
-  --radius-sm: 6px;
-  --radius-md: 10px;
+  --color-canvas: #f4faf6;
+  --radius-sm: 8px;
+  --radius-md: 12px;
   --radius-lg: 16px;
+  /* Material elevation 1 and 2 */
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+  --shadow-lg: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 6px 2px rgb(0 0 0 / 0.15);
 }

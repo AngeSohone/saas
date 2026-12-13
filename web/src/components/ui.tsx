@@ -18,10 +18,11 @@ import { cn } from "@/lib/utils";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-brand text-white hover:bg-brand-dark",
-  secondary: "bg-surface text-ink border border-line hover:bg-canvas",
+  // Material 3: filled, tonal, text and error buttons, pill-shaped, raised only on hover
+  primary: "bg-brand text-ink hover:bg-brand-dark hover:shadow-md",
+  secondary: "bg-brand-soft text-ink hover:shadow-md hover:bg-[#d3efdc]",
   ghost: "text-ink hover:bg-brand-soft",
-  danger: "bg-danger text-white hover:opacity-90",
+  danger: "bg-danger text-white hover:shadow-md hover:opacity-90",
 };
 
 export const Button = forwardRef<
@@ -33,8 +34,8 @@ export const Button = forwardRef<
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
-        size === "md" ? "h-11 px-4 text-base" : "h-9 px-3 text-sm",
+        "inline-flex items-center justify-center gap-2 rounded-full font-medium tracking-wide transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none",
+        size === "md" ? "h-10 px-6 text-sm" : "h-8 px-4 text-xs",
         VARIANTS[variant],
         className,
       )}
@@ -47,7 +48,7 @@ export const Button = forwardRef<
 });
 
 const field =
-  "w-full rounded-md border border-line bg-surface px-3 h-11 text-base text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none aria-[invalid=true]:border-danger";
+  "w-full min-w-0 rounded-sm border border-[#8fa397] bg-surface px-3 h-11 text-sm text-ink placeholder:text-muted/70 hover:border-ink focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none aria-[invalid=true]:border-danger";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },
@@ -109,7 +110,7 @@ export function Field({
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cn("rounded-lg border border-line bg-surface p-5", className)}>{children}</section>;
+  return <section className={cn("rounded-2xl bg-surface p-5 shadow-md", className)}>{children}</section>;
 }
 
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
