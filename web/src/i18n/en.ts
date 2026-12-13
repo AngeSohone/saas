@@ -171,7 +171,7 @@ const en: Messages = {
       ask: "Ask for their consent",
       asked: "Request message sent on WhatsApp",
       stop: "They no longer want it",
-      hint: "No promotional message is sent without their consent.",
+      hint: "No promotional message is sent without their consent. Ask in person, with the box ticked at payment, or with the opt-in message.",
     },
     edit: "Edit customer",
     search: "Name, phone or account…",
@@ -265,7 +265,7 @@ const en: Messages = {
     optional: "Delivery address (if the customer is delivered)",
   },
   storefront: {
-    news: "I agree to receive {{shop}}'s news on WhatsApp (I can reply STOP at any time).",
+    news: "I agree that {{shop}} may contact me on WhatsApp, at this number, to send me its news and offers. This is optional: I can reply STOP at any time.",
     variant: "Option",
     quantity: "Quantity",
     less: "Less",

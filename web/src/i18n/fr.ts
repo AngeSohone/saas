@@ -166,7 +166,7 @@ const fr = {
       ask: "Demander son accord",
       asked: "Message de demande envoyé sur WhatsApp",
       stop: "Il ne veut plus",
-      hint: "Aucun message promotionnel n'est envoyé sans son accord.",
+      hint: "Aucun message promotionnel n'est envoyé sans son accord. Demandez-le de vive voix, avec la case cochée au paiement, ou par le message d'accord.",
     },
     edit: "Modifier le client",
     search: "Nom, téléphone ou compte…",
@@ -265,7 +265,7 @@ const fr = {
     optional: "Adresse de livraison (si le client est livré)",
   },
   storefront: {
-    news: "J'accepte de recevoir les nouveautés de {{shop}} sur WhatsApp (je peux répondre STOP à tout moment).",
+    news: "J'accepte que {{shop}} me contacte sur WhatsApp, à ce numéro, pour m'envoyer ses nouveautés et ses offres. C'est facultatif : je peux répondre STOP à tout moment.",
     variant: "Modèle",
     quantity: "Quantité",
     less: "Moins",
