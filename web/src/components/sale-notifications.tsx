@@ -4,18 +4,14 @@ import { Bell } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { buildFeed, FeedItem, summarise } from "@/components/notification-feed";
 import { useToast } from "@/components/toast";
 import { Button, Dialog } from "@/components/ui";
 import { locale } from "@/i18n";
 import { useRecentOrders, useRecentSales } from "@/lib/sales-queries";
 import { useShop } from "@/shop";
 
-/** "2 × Wax, 1 × Casquette": what was sold, briefly. */
-export function summarise(sale: {
-  lines: { quantity: number; label: string }[];
-}): string {
-  return sale.lines.map((l) => `${l.quantity} × ${l.label}`).join(", ");
-}
+export { summarise };
 
 /** Sales paid since the owner last looked, kept per shop and user on this device. */
 function useSeen(shopId: string, userId: string, kind = "sales") {
@@ -55,6 +51,11 @@ export function SaleNotifications({
   const ordersSeen = useSeen(shopId, userId, "orders");
   const [open, setOpen] = useState(false);
   const items = sales.data?.items ?? [];
+  // only the 10 most recent: the page "all notifications" has the rest
+  const feed = buildFeed(orders.data?.items ?? [], owner ? items : []).slice(
+    0,
+    10,
+  );
   // an order rung up in the shop by a seller is not news to them: only the customers' own orders
   const placed = (orders.data?.items ?? []).filter(
     (o) => o.channel !== "store",
@@ -132,74 +133,28 @@ export function SaleNotifications({
           </Button>
         }
       >
-        <h3 className="mb-1 text-sm font-semibold">
-          {t("notifications.ordersTitle")}
-        </h3>
-        {placed.length === 0 ? (
-          <p className="mb-4 text-sm text-muted">
-            {t("notifications.noOrders")}
-          </p>
+        {feed.length === 0 ? (
+          <p className="text-sm text-muted">{t("notifications.noOrders")}</p>
         ) : (
-          <ul className="mb-4 flex flex-col divide-y divide-line">
-            {placed.map((o) => (
-              <li key={o.id} className="py-3 text-sm">
-                <Link
-                  to="/orders/$orderId"
-                  params={{ orderId: o.id }}
-                  onClick={() => setOpen(false)}
-                  className="block"
-                >
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-medium">
-                      {o.number} · {o.buyer.name}
-                    </span>
-                    {owner && (
-                      <span className="font-medium">
-                        {formatMoney(o.total, locale())}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-muted">{summarise(o)}</div>
-                  <div className="text-xs text-muted">
-                    {new Date(o.created_at).toLocaleString(locale())} ·{" "}
-                    {t(`salesChannels.${o.channel}`)} ·{" "}
-                    {t(`orders.status.${o.status}`)}
-                    {o.pay_on_delivery && ` · ${t("notifications.onDelivery")}`}
-                  </div>
-                </Link>
+          <ul className="flex flex-col divide-y divide-line">
+            {feed.map((e) => (
+              <li key={e.id} className="py-3 text-sm">
+                <FeedItem
+                  entry={e}
+                  owner={owner}
+                  onNavigate={() => setOpen(false)}
+                />
               </li>
             ))}
           </ul>
         )}
-        {owner && (
-          <>
-            <h3 className="mb-1 text-sm font-semibold">
-              {t("notifications.salesTitle")}
-            </h3>
-            {items.length === 0 ? (
-              <p className="text-sm text-muted">{t("notifications.empty")}</p>
-            ) : (
-              <ul className="flex flex-col divide-y divide-line">
-                {items.map((s) => (
-                  <li key={s.id} className="py-3 text-sm">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="font-medium">{s.buyer.name}</span>
-                      <span className="font-medium">
-                        {formatMoney(s.total, locale())}
-                      </span>
-                    </div>
-                    <div className="text-muted">{summarise(s)}</div>
-                    <div className="text-xs text-muted">
-                      {new Date(s.paid_at).toLocaleString(locale())} ·{" "}
-                      {t(`salesChannels.${s.channel}`)} ·{" "}
-                      {t(`salePaymentMethods.${s.payment_method}`)}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
+        <Link
+          to="/notifications"
+          onClick={() => setOpen(false)}
+          className="mt-4 block text-center text-sm font-medium text-brand-text"
+        >
+          {t("notifications.all")}
+        </Link>
       </Dialog>
     </>
   );

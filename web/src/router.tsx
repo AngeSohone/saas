@@ -46,6 +46,7 @@ import {
   PaymentsPage,
   SalesPage,
 } from "@/pages/sales";
+import { NotificationsPage } from "@/pages/notifications";
 import { SuppliesPage } from "@/pages/supplies";
 import { SupplyDetailPage } from "@/pages/supply-detail";
 import { SupplyNewPage } from "@/pages/supply-new";
@@ -313,6 +314,7 @@ const routeTree = root.addChildren([
   route("/transfers", TransfersPage),
   route("/sales", SalesPage),
   route("/orders", OrdersPage),
+  route("/notifications", NotificationsPage),
   orderRoute,
   connectRoute,
   route("/customers", CustomersPage),
