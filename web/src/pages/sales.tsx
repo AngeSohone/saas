@@ -692,6 +692,13 @@ function CourierCard({ order, open }: { order: OrderDetail; open: boolean }) {
         <p className="text-sm">
           {t("courier.payoutBody", { amount: owed, phone: order.courier_phone })}
         </p>
+        {order.delivered_at && (
+          <p className="mt-2 text-sm font-medium text-success">
+            {t("courier.deliveredOn", {
+              date: formatDateTime(order.delivered_at, locale()),
+            })}
+          </p>
+        )}
         {order.courier_settled_at ? (
           <p className="mt-2 text-sm text-muted">
             {t("courier.payoutDone", {

@@ -235,6 +235,22 @@ export function useShipOrder(orderId: string) {
   });
 }
 
+/** The courier hands the order over: `cash` when they took the money from the customer. */
+export function useConfirmDelivery(token: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (cash: boolean) =>
+      unwrap(
+        api.sales.POST("/api/v1/public/deliveries/{token}/delivered", {
+          params: { path: { token } },
+          body: { cash },
+        }),
+      ),
+    onSuccess: (data) =>
+      client.setQueryData(["public", "courier", token], data),
+  });
+}
+
 export function useSettleCourier(orderId: string) {
   const invalidate = useInvalidate();
   return useMutation({
@@ -308,6 +324,29 @@ export function useRecentOrders() {
         api.sales.GET("/api/v1/orders", { params: { query: { limit: 10 } } }),
       ),
   });
+}
+
+/** What the notifications page lists: the 100 latest orders and (owners) the 100 latest paid sales. */
+export function useAllNotifications(owner: boolean) {
+  const key = useKey();
+  const orders = useQuery({
+    queryKey: key("orders", "notifications"),
+    refetchInterval: 30_000,
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/orders", { params: { query: { limit: 100 } } }),
+      ),
+  });
+  const sales = useQuery({
+    queryKey: key("sales", "notifications"),
+    enabled: owner,
+    refetchInterval: 30_000,
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/sales", { params: { query: { limit: 100 } } }),
+      ),
+  });
+  return { orders, sales };
 }
 
 export interface ShopSaleInput {

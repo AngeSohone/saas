@@ -4,16 +4,18 @@ import {
   CheckCircle2,
   MapPin,
   MessageCircle,
+  Banknote,
+  PackageCheck,
   Phone,
   XCircle,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button, Card, PageLoader } from "@/components/ui";
+import { Button, Card, ErrorBanner, PageLoader } from "@/components/ui";
 import { config } from "@/config";
 import { locale } from "@/i18n";
-import { useCourierDelivery } from "@/lib/sales-queries";
+import { useConfirmDelivery, useCourierDelivery } from "@/lib/sales-queries";
 
 import { PublicNotFound } from "./layout";
 
@@ -41,6 +43,7 @@ function beep(ctx: AudioContext | null) {
 export function CourierPage({ token }: { token: string }) {
   const { t } = useTranslation();
   const query = useCourierDelivery(token);
+  const deliver = useConfirmDelivery(token);
   const d = query.data;
   const audio = useRef<AudioContext | null>(null);
   const [alerts, setAlerts] = useState(
@@ -108,9 +111,17 @@ export function CourierPage({ token }: { token: string }) {
           <Card className="border-brand bg-brand-soft">
             <p className="flex items-center gap-2 text-lg font-semibold text-brand-dark">
               <CheckCircle2 className="size-6" aria-hidden />
-              {t("courier.paidTitle")}
+              {d.delivered_at
+                ? t("courier.deliveredTitle")
+                : t("courier.paidTitle")}
             </p>
-            <p className="mt-1 text-sm">{t("courier.paidBody")}</p>
+            <p className="mt-1 text-sm">
+              {d.delivered_at
+                ? t("courier.deliveredBody", {
+                    method: t(`salePaymentMethods.${d.payment_method ?? "spi"}`),
+                  })
+                : t("courier.paidBody")}
+            </p>
           </Card>
         </div>
       )}
@@ -222,6 +233,33 @@ export function CourierPage({ token }: { token: string }) {
         </Card>
       )}
 
+      {waiting && (
+        <Card className="flex flex-col gap-2">
+          <p className="font-medium">{t("courier.cashTitle")}</p>
+          <p className="text-sm text-muted">
+            {t("courier.cashHint", { total: formatMoney(d.total, locale()) })}
+          </p>
+          <Button
+            className="w-full justify-center gap-2"
+            loading={deliver.isPending}
+            onClick={() => deliver.mutate(true)}
+          >
+            <Banknote className="size-4" aria-hidden />
+            {t("courier.cashDone")}
+          </Button>
+          <ErrorBanner error={deliver.error} />
+        </Card>
+      )}
+      {d.status === "paid" && !d.delivered_at && (
+        <Button
+          className="w-full justify-center gap-2"
+          loading={deliver.isPending}
+          onClick={() => deliver.mutate(false)}
+        >
+          <PackageCheck className="size-4" aria-hidden />
+          {t("courier.markDelivered")}
+        </Button>
+      )}
       {waiting && (
         <Button
           variant={alerts ? "ghost" : "secondary"}
