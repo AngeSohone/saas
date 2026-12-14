@@ -403,6 +403,7 @@ def _order(r: OrderRow) -> Order:
         tracking_code=r.tracking_code,
         tracking_url=r.tracking_url,
         shipped_at=r.shipped_at,
+        delivered_at=r.delivered_at,
         delivery_tax_rate=r.delivery_tax_rate,
         version=r.version,
     )
@@ -461,6 +462,7 @@ class SqlOrders(TrackingRepository):
         row.courier_settled_at = o.courier_settled_at
         row.language, row.carrier = o.language, o.carrier
         row.tracking_code, row.tracking_url, row.shipped_at = o.tracking_code, o.tracking_url, o.shipped_at
+        row.delivered_at = o.delivered_at
         row.version = o.version
         self._s.add(row)
 

@@ -398,6 +398,47 @@ class GetCourierDelivery:
 
 
 @dataclass(frozen=True)
+class ConfirmDelivery:
+    """The courier hands the order over, with no account (the link is the key). Cash: they took the money, so
+    the order is paid in cash (sale, receipt and stock out, like any payment) and delivered. Already paid
+    by SPI: it is only marked delivered. A payment still pending at the provider is cancelled so the
+    customer cannot pay twice. Idempotent."""
+
+    uow: UowFactory
+    clock: Clock
+
+    def __call__(self, courier_token: str, *, cash: bool) -> OrderView:
+        with self.uow(system=True) as uow:
+            found = uow.orders.by_courier_token(courier_token) if 10 <= len(courier_token) <= 64 else None
+        if found is None or not found.courier_link_ready():
+            raise NotFound("delivery not found")
+        now = self.clock.now()
+        with self.uow(found.shop_id) as uow:
+            order = uow.orders.get(found.id, for_update=True)
+            assert order is not None
+            if order.status is not OrderStatus.PAID:
+                if not cash:
+                    raise InvalidOrderState(
+                        "the order is not paid yet: confirm the cash received", status=order.status.value
+                    )
+                if not order.can_pay(now):
+                    raise InvalidOrderState(
+                        f"this order cannot be paid ({order.status})", status=order.status.value
+                    )
+                for pending in uow.payments.for_order(order.id):
+                    if pending.status is PaymentStatus.PENDING:
+                        pending.fail("paid in cash to the courier")
+                        uow.payments.save(pending)
+                payment = Payment.in_shop(order=order, method=PaymentMethod.CASH, now=now)
+                _complete(uow, order, payment, now)
+                uow.payments.add(payment)
+            order.deliver(now)
+            uow.orders.save(order)
+            uow.commit()
+            return _view(uow, order)
+
+
+@dataclass(frozen=True)
 class StartPayment:
     """The customer chose to pay online: a pending payment and where to pay it."""
 

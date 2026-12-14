@@ -883,3 +883,41 @@ def test_a_cart_of_several_lines_makes_one_order_and_respects_the_unit_limit(cli
     )
     assert many.status_code == 422
     assert client.get(f"/api/v1/public/shops/{SHOP}/catalog").json()["max_units"] == 20
+
+
+def test_the_courier_takes_cash_and_marks_the_order_delivered_and_paid(client, uow, owner):
+    OnShopChanged(uow)(
+        ev("account.shop.updated.v1", {"country": "CI", "market": "uemoa", "delivery_fee": 1500})
+    )
+    address = {"line": "Rue des Jardins, Cocody", "city": "Abidjan"}
+    body = {"variant_id": str(VARIANT), "quantity": 1, "phone": "07 07 16 24 44", "name": "Kouassi",
+            "channel": "whatsapp", "delivery": address, "pay_on_delivery": True}  # fmt: skip
+    placed = client.post(f"/api/v1/public/shops/{SHOP}/orders", json=body, headers={"Idempotency-Key": "c1"})
+    assert placed.status_code == 201, placed.text
+    order_id = client.get("/api/v1/orders", headers=owner).json()["items"][0]["id"]
+    courier = client.put(
+        f"/api/v1/orders/{order_id}/courier",
+        json={"phone": "07 11 22 33 44", "fee": {"amount": 1500, "currency": "XOF"}},
+        headers=owner,
+    ).json()["courier_token"]
+    held_until = (NOW + timedelta(hours=24)).isoformat()
+    OnReservation(uow)(ev("inventory.reservation.held.v1", {"reference": order_id, "expires_at": held_until}))
+    url = f"/api/v1/public/deliveries/{courier}/delivered"
+
+    # nothing was paid: marking it delivered without the cash is refused
+    assert client.post(url, json={"cash": False}).status_code == 422
+    assert (
+        client.post(f"/api/v1/public/deliveries/{'z' * 24}/delivered", json={"cash": True}).status_code == 404
+    )
+
+    done = client.post(url, json={"cash": True})
+    assert done.status_code == 200, done.text
+    page = done.json()
+    assert page["status"] == "paid" and page["paid_at"] and page["delivered_at"] and page["can_pay"] is False
+    assert page["payment_method"] == "cash"
+    # a second tap changes nothing
+    again = client.post(url, json={"cash": True}).json()
+    assert again["delivered_at"] == page["delivered_at"]
+    detail = client.get(f"/api/v1/orders/{order_id}", headers=owner).json()
+    assert detail["status"] == "paid" and detail["delivered_at"]
+    assert client.get("/api/v1/sales", headers=owner).json()["items"][0]["payment_method"] == "cash"

@@ -195,6 +195,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/deliveries/{token}/delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The courier hands the order over: `cash: true` when they took the money (paid in cash), otherwise only an order already paid by SPI is marked delivered */
+        post: operations["courier_delivered_api_v1_public_deliveries__token__delivered_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/deliveries/{token}/qr.svg": {
         parameters: {
             query?: never;
@@ -899,6 +916,13 @@ export interface components {
             can_pay: boolean;
             /** Paid At */
             paid_at: string | null;
+            /**
+             * Delivered At
+             * @description The courier handed the order over
+             */
+            delivered_at?: string | null;
+            /** @description How it was paid, once paid */
+            payment_method?: components["schemas"]["PaymentMethod"] | null;
         };
         /**
          * Currency
@@ -978,6 +1002,15 @@ export interface components {
             socials?: components["schemas"]["Socials"];
             /** Notes */
             notes?: string | null;
+        };
+        /** DeliveredIn */
+        DeliveredIn: {
+            /**
+             * Cash
+             * @description The courier received the amount in cash from the customer
+             * @default false
+             */
+            cash: boolean;
         };
         /** DeliveryIn */
         DeliveryIn: {
@@ -1157,6 +1190,8 @@ export interface components {
             tracking_url?: string | null;
             /** Shipped At */
             shipped_at?: string | null;
+            /** Delivered At */
+            delivered_at?: string | null;
             /** Version */
             version: number;
             /** Payments */
@@ -1247,6 +1282,8 @@ export interface components {
             tracking_url?: string | null;
             /** Shipped At */
             shipped_at?: string | null;
+            /** Delivered At */
+            delivered_at?: string | null;
             /** Version */
             version: number;
         };
@@ -1436,6 +1473,8 @@ export interface components {
             tracking_url?: string | null;
             /** Shipped At */
             shipped_at?: string | null;
+            /** Delivered At */
+            delivered_at?: string | null;
             total: components["schemas"]["MoneyModel"];
             /** Expires At */
             expires_at: string | null;
@@ -1642,6 +1681,8 @@ export interface components {
             tracking_url?: string | null;
             /** Shipped At */
             shipped_at?: string | null;
+            /** Delivered At */
+            delivered_at?: string | null;
             /** Version */
             version: number;
             /**
@@ -2150,6 +2191,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    courier_delivered_api_v1_public_deliveries__token__delivered_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveredIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

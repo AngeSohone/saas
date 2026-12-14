@@ -156,6 +156,7 @@ class OrderRow(Timestamped, Table, table=True):
     tracking_code: str | None = Field(default=None, max_length=80)
     tracking_url: str | None = Field(default=None, max_length=300)
     shipped_at: datetime | None = _at(nullable=True)
+    delivered_at: datetime | None = _at(nullable=True)
     version: int = 1
 
 

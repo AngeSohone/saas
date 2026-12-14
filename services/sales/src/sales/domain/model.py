@@ -583,6 +583,7 @@ class Order(AggregateRoot):
     tracking_code: str | None = None
     tracking_url: str | None = None
     shipped_at: datetime | None = None
+    delivered_at: datetime | None = None  # the courier handed the order over (and, for cash, took the money)
     version: int = 1
 
     @property
@@ -764,6 +765,18 @@ class Order(AggregateRoot):
                 tracking_url=url,
             )
         )
+        return True
+
+    def deliver(self, now: datetime) -> bool:
+        """The courier handed the order over. Only a paid order is delivered (cash is recorded as a payment
+        first). Returns False when it was already marked, so a second tap changes nothing."""
+        if not self.pay_on_delivery:
+            raise DomainError("only an order paid on delivery has a courier", code="COURIER_NOT_APPLICABLE")
+        if self.status is not OrderStatus.PAID:
+            raise InvalidOrderState("the order must be paid before it is delivered")
+        if self.delivered_at is not None:
+            return False
+        self.delivered_at = now
         return True
 
     def courier_link_ready(self) -> bool:

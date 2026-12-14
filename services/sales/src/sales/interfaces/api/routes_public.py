@@ -34,6 +34,7 @@ from sales.infrastructure.stripe import verify_signature
 from sales.interfaces.api.schemas import (
     CatalogOut,
     CourierOut,
+    DeliveredIn,
     PayIn,
     PaymentOut,
     PlaceOrderIn,
@@ -286,6 +287,17 @@ def catalog_share_page(
 )
 def courier_page(token: str, request: Request) -> Response:
     view = od.GetCourierDelivery(_uow(request), _clock(request))(token)
+    return _json(CourierOut.of(view, _clock(request).now()), cache=NO_STORE)
+
+
+@router.post(
+    "/public/deliveries/{token}/delivered",
+    response_model=CourierOut,
+    summary="The courier hands the order over: `cash: true` when they took the money (paid in cash), "
+    "otherwise only an order already paid by SPI is marked delivered",
+)
+def courier_delivered(token: str, body: DeliveredIn, request: Request) -> Response:
+    view = od.ConfirmDelivery(_uow(request), _clock(request))(token, cash=body.cash)
     return _json(CourierOut.of(view, _clock(request).now()), cache=NO_STORE)
 
 

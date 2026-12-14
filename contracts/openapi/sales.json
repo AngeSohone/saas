@@ -610,6 +610,58 @@
         }
       }
     },
+    "/api/v1/public/deliveries/{token}/delivered": {
+      "post": {
+        "tags": [
+          "public"
+        ],
+        "summary": "The courier hands the order over: `cash: true` when they took the money (paid in cash), otherwise only an order already paid by SPI is marked delivered",
+        "operationId": "courier_delivered_api_v1_public_deliveries__token__delivered_post",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveredIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/deliveries/{token}/qr.svg": {
       "get": {
         "tags": [
@@ -2979,6 +3031,30 @@
               }
             ],
             "title": "Paid At"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At",
+            "description": "The courier handed the order over"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it was paid, once paid"
           }
         },
         "type": "object",
@@ -3254,6 +3330,18 @@
           "name"
         ],
         "title": "CustomerUpdateIn"
+      },
+      "DeliveredIn": {
+        "properties": {
+          "cash": {
+            "type": "boolean",
+            "title": "Cash",
+            "description": "The courier received the amount in cash from the customer",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "DeliveredIn"
       },
       "DeliveryIn": {
         "properties": {
@@ -3707,6 +3795,18 @@
             ],
             "title": "Shipped At"
           },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -4011,6 +4111,18 @@
               }
             ],
             "title": "Shipped At"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
           },
           "version": {
             "type": "integer",
@@ -4531,6 +4643,18 @@
               }
             ],
             "title": "Shipped At"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
           },
           "total": {
             "$ref": "#/components/schemas/MoneyModel"
@@ -5153,6 +5277,18 @@
               }
             ],
             "title": "Shipped At"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
           },
           "version": {
             "type": "integer",

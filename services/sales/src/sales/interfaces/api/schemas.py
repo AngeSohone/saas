@@ -290,6 +290,7 @@ class OrderOut(BaseModel):
     tracking_code: str | None = None
     tracking_url: str | None = None
     shipped_at: datetime | None = None
+    delivered_at: datetime | None = None
     version: int
 
     @classmethod
@@ -321,6 +322,7 @@ class OrderOut(BaseModel):
             tracking_code=o.tracking_code,
             tracking_url=o.tracking_url,
             shipped_at=o.shipped_at,
+            delivered_at=o.delivered_at,
             version=o.version,
         )
 
@@ -630,6 +632,7 @@ class PublicOrderOut(BaseModel):
     tracking_code: str | None = None
     tracking_url: str | None = None
     shipped_at: datetime | None = None
+    delivered_at: datetime | None = None
     total: MoneyModel
     expires_at: datetime | None
     seconds_left: int | None = Field(
@@ -666,6 +669,7 @@ class PublicOrderOut(BaseModel):
             tracking_code=o.tracking_code,
             tracking_url=o.tracking_url,
             shipped_at=o.shipped_at,
+            delivered_at=o.delivered_at,
             total=MoneyModel.of(o.total),  # type: ignore[arg-type]
             expires_at=o.expires_at,
             seconds_left=(
@@ -696,6 +700,8 @@ class CourierOut(BaseModel):
     note: str | None
     can_pay: bool = Field(description="Waiting for the customer's payment: show the SPI QR code")
     paid_at: datetime | None
+    delivered_at: datetime | None = Field(None, description="The courier handed the order over")
+    payment_method: PaymentMethod | None = Field(None, description="How it was paid, once paid")
 
     @classmethod
     def of(cls, v: OrderView, now: datetime) -> CourierOut:
@@ -715,7 +721,13 @@ class CourierOut(BaseModel):
             note=o.note,
             can_pay=o.can_pay(now),
             paid_at=o.paid_at,
+            delivered_at=o.delivered_at,
+            payment_method=next((p.method for p in v.payments if p.status.value == "confirmed"), None),
         )
+
+
+class DeliveredIn(BaseModel):
+    cash: bool = Field(False, description="The courier received the amount in cash from the customer")
 
 
 class PayIn(BaseModel):
