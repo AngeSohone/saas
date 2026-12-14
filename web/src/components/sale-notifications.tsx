@@ -4,7 +4,12 @@ import { Bell } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { buildFeed, FeedItem, summarise } from "@/components/notification-feed";
+import {
+  buildFeed,
+  deliveredOrders,
+  FeedItem,
+  summarise,
+} from "@/components/notification-feed";
 import { useToast } from "@/components/toast";
 import { Button, Dialog } from "@/components/ui";
 import { locale } from "@/i18n";
@@ -49,17 +54,21 @@ export function SaleNotifications({
   const orders = useRecentOrders();
   const salesSeen = useSeen(shopId, userId);
   const ordersSeen = useSeen(shopId, userId, "orders");
+  const deliveriesSeen = useSeen(shopId, userId, "deliveries");
   const [open, setOpen] = useState(false);
   const items = sales.data?.items ?? [];
   // only the 10 most recent: the page "all notifications" has the rest
-  const feed = buildFeed(orders.data?.items ?? [], owner ? items : []).slice(
-    0,
-    10,
-  );
+  const feed = buildFeed(
+    orders.data?.items ?? [],
+    owner ? items : [],
+    owner,
+  ).slice(0, 10);
   // an order rung up in the shop by a seller is not news to them: only the customers' own orders
   const placed = (orders.data?.items ?? []).filter(
     (o) => o.channel !== "store",
   );
+  const delivered = owner ? deliveredOrders(orders.data?.items ?? []) : [];
+  const latestDelivery = delivered[0]?.delivered_at ?? undefined;
   const latest = items[0]?.paid_at;
   const latestOrder = placed[0]?.created_at;
   // the first time on this device nothing is "new": only what happens from now on
@@ -71,20 +80,38 @@ export function SaleNotifications({
     if (ordersSeen.seen === null && orders.data)
       ordersSeen.markSeen(latestOrder ?? new Date().toISOString());
   }, [ordersSeen.seen, orders.data, latestOrder]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (owner && deliveriesSeen.seen === null && orders.data)
+      deliveriesSeen.markSeen(latestDelivery ?? new Date().toISOString());
+  }, [owner, deliveriesSeen.seen, orders.data, latestDelivery]); // eslint-disable-line react-hooks/exhaustive-deps
+  const freshDeliveries = delivered.filter(
+    (o) =>
+      deliveriesSeen.seen !== null &&
+      (o.delivered_at ?? "") > deliveriesSeen.seen,
+  );
   const fresh = items.filter(
     (s) => salesSeen.seen !== null && s.paid_at > salesSeen.seen,
   );
   const freshOrders = placed.filter(
     (o) => ordersSeen.seen !== null && o.created_at > ordersSeen.seen,
   );
-  const count = fresh.length + freshOrders.length;
+  const count = fresh.length + freshOrders.length + freshDeliveries.length;
 
   const announced = useRef<string | null>(null);
   useEffect(() => {
     if (!announce) return;
     const order = freshOrders[0];
     const sale = fresh[0];
-    if (order && announced.current !== order.id) {
+    const delivery = freshDeliveries[0];
+    if (delivery && announced.current !== `d-${delivery.id}`) {
+      announced.current = `d-${delivery.id}`;
+      toast(
+        t("notifications.deliveryToast", {
+          number: delivery.number,
+          customer: delivery.buyer.name,
+        }),
+      );
+    } else if (order && announced.current !== order.id) {
       announced.current = order.id;
       toast(
         t("notifications.orderToast", {
@@ -101,12 +128,13 @@ export function SaleNotifications({
         }),
       );
     }
-  }, [announce, fresh, freshOrders, toast, t]);
+  }, [announce, fresh, freshOrders, freshDeliveries, toast, t]);
 
   const show = () => {
     setOpen(true);
     if (latest) salesSeen.markSeen(latest);
     if (latestOrder) ordersSeen.markSeen(latestOrder);
+    if (latestDelivery) deliveriesSeen.markSeen(latestDelivery);
   };
   return (
     <>

@@ -14,7 +14,15 @@ type SaleItem = NonNullable<
 
 export type FeedEntry =
   | { kind: "order"; at: string; id: string; order: OrderItem }
-  | { kind: "sale"; at: string; id: string; sale: SaleItem };
+  | { kind: "sale"; at: string; id: string; sale: SaleItem }
+  | { kind: "delivery"; at: string; id: string; order: OrderItem };
+
+/** Orders the courier has handed over, for the owner: `delivered_at` is the moment that happened. */
+export function deliveredOrders(orders: readonly OrderItem[]): OrderItem[] {
+  return orders
+    .filter((o) => !!o.delivered_at)
+    .sort((a, b) => ((a.delivered_at ?? "") < (b.delivered_at ?? "") ? 1 : -1));
+}
 
 /** "2 × Wax, 1 × Casquette": what was sold, briefly. */
 export function summarise(sale: {
@@ -30,8 +38,15 @@ export function summarise(sale: {
 export function buildFeed(
   orders: readonly OrderItem[],
   sales: readonly SaleItem[],
+  owner = false,
 ): FeedEntry[] {
   return [
+    ...(owner ? deliveredOrders(orders) : []).map((order): FeedEntry => ({
+      kind: "delivery",
+      at: order.delivered_at ?? order.created_at,
+      id: `d-${order.id}`,
+      order,
+    })),
     ...orders
       .filter((o) => o.channel !== "store")
       .map((order): FeedEntry => ({
@@ -60,6 +75,28 @@ export function FeedItem({
   onNavigate?: () => void;
 }) {
   const { t } = useTranslation();
+  if (entry.kind === "delivery") {
+    const o = entry.order;
+    return (
+      <Link
+        to="/orders/$orderId"
+        params={{ orderId: o.id }}
+        onClick={onNavigate}
+        className="block"
+      >
+        <div className="font-medium">
+          <span className="mr-2 rounded-full bg-brand-soft px-2 py-0.5 text-xs">
+            {t("notifications.kindDelivery")}
+          </span>
+          {o.number} · {o.buyer.name}
+        </div>
+        <div className="text-muted">{summarise(o)}</div>
+        <div className="text-xs text-muted">
+          {new Date(entry.at).toLocaleString(locale())}
+        </div>
+      </Link>
+    );
+  }
   if (entry.kind === "order") {
     const o = entry.order;
     return (

@@ -207,6 +207,8 @@ const en: Messages = {
   notifications: {
     all: "See all notifications",
     kindOrder: "Order",
+    kindDelivery: "Delivery",
+    deliveryToast: "Delivery confirmed: order {{number}} handed to {{customer}}.",
     kindSale: "Sale",
     pageTitle: "Notifications",
     pageSubtitle: "Your customers' orders and paid sales, newest first.",

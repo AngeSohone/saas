@@ -12,7 +12,11 @@ export function NotificationsPage() {
   const shop = useShop();
   const owner = shop.can("account.members.manage");
   const { orders, sales } = useAllNotifications(owner);
-  const feed = buildFeed(orders.data?.items ?? [], sales.data?.items ?? []);
+  const feed = buildFeed(
+    orders.data?.items ?? [],
+    sales.data?.items ?? [],
+    owner,
+  );
   const paged = usePaged(feed);
   return (
     <>

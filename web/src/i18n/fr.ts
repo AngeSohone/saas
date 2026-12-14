@@ -203,6 +203,8 @@ const fr = {
   notifications: {
     all: "Voir toutes les notifications",
     kindOrder: "Commande",
+    kindDelivery: "Livraison",
+    deliveryToast: "Livraison confirmée : commande {{number}} remise à {{customer}}.",
     kindSale: "Vente",
     pageTitle: "Notifications",
     pageSubtitle: "Les commandes de vos clients et les ventes payées, de la plus récente à la plus ancienne.",
