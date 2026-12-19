@@ -59,6 +59,7 @@ class ProductCreateIn(BaseModel):
     tax_rate: Decimal | None = Field(default=None, ge=0, le=100)
     images: list[str] = Field(default_factory=list, max_length=MAX_IMAGES)
     provider_id: UUID | None = Field(default=None, description="Main (usual) provider of this product")
+    published: bool = Field(default=True, description="Shown in the public catalogue")
 
 
 class ProductPatchIn(BaseModel):
@@ -73,6 +74,7 @@ class ProductPatchIn(BaseModel):
         default=None, max_length=512, description="URL from POST /products/videos; null removes it"
     )
     active: bool | None = None
+    published: bool | None = Field(default=None, description="Shown in the public catalogue")
     provider_id: UUID | None = Field(default=None, description="Main (usual) provider of this product")
 
 
@@ -113,6 +115,7 @@ class ProductOut(BaseModel):
     images: list[str]
     video: str | None = None
     active: bool
+    published: bool = True
     provider_id: UUID | None
     version: int
     variants: list[VariantOut]
@@ -131,6 +134,7 @@ class ProductOut(BaseModel):
             images=p.images,
             video=p.video,
             active=p.active,
+            published=p.published,
             provider_id=p.provider_id,
             version=p.version,
             variants=[VariantOut.of(v, show_cost) for v in p.variants],

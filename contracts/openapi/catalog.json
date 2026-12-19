@@ -1748,6 +1748,12 @@
             ],
             "title": "Provider Id",
             "description": "Main (usual) provider of this product"
+          },
+          "published": {
+            "type": "boolean",
+            "title": "Published",
+            "description": "Shown in the public catalogue",
+            "default": true
           }
         },
         "type": "object",
@@ -1853,6 +1859,11 @@
           "active": {
             "type": "boolean",
             "title": "Active"
+          },
+          "published": {
+            "type": "boolean",
+            "title": "Published",
+            "default": true
           },
           "provider_id": {
             "anyOf": [
@@ -2010,6 +2021,18 @@
               }
             ],
             "title": "Active"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published",
+            "description": "Shown in the public catalogue"
           },
           "provider_id": {
             "anyOf": [

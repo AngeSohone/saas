@@ -87,6 +87,7 @@ def _product(row: ProductRow, variants: list[VariantRow]) -> Product:
         images=list(row.images),
         video=row.video,
         active=row.active,
+        published=row.published,
         provider_id=row.provider_id,
         version=row.version,
     )
@@ -209,6 +210,7 @@ class SqlProductRepository(TrackingRepository):
         row.description, row.unit, row.tax_rate = product.description, product.unit.value, product.tax_rate
         row.images, row.active, row.version = list(product.images), product.active, product.version
         row.video = product.video
+        row.published = product.published
         row.provider_id = product.provider_id
         self._s.add(row)
         self._s.flush()

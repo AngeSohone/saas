@@ -62,6 +62,7 @@ def product_to_dict(p: Product) -> dict[str, Any]:
         "images": p.images,
         "video": p.video,
         "active": p.active,
+        "published": p.published,
         "provider_id": str(p.provider_id) if p.provider_id else None,
         "version": p.version,
         "variants": [variant_to_dict(v) for v in p.variants],
@@ -82,6 +83,7 @@ def product_from_dict(d: dict[str, Any]) -> Product:
         images=list(d.get("images") or []),
         video=d.get("video"),
         active=bool(d["active"]),
+        published=bool(d.get("published", True)),
         provider_id=UUID(d["provider_id"]) if d.get("provider_id") else None,
         version=int(d["version"]),
     )

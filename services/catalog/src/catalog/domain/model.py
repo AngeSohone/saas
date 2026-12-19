@@ -247,6 +247,7 @@ class Product(AggregateRoot):
     images: list[str] = field(default_factory=list)
     video: str | None = None  # one short clip (15 s at most), uploaded with POST /products/videos
     active: bool = True
+    published: bool = True  # shown in the public catalogue (the payment link works either way)
     provider_id: UUID | None = None  # main (usual) provider; supply history lives in inventory
     version: int = 1
 
@@ -265,6 +266,7 @@ class Product(AggregateRoot):
         tax_rate: Decimal | None = None,
         images: list[str] | None = None,
         provider_id: UUID | None = None,
+        published: bool = True,
     ) -> Product:
         clean_name = _text(name, "name", 160, required=True) or ""
         if not variants:
@@ -276,6 +278,7 @@ class Product(AggregateRoot):
             shop_id=shop_id,
             name=clean_name,
             variants=[_build_variant(v, clean_name) for v in variants],
+            published=published,
         )
         product._set_details(
             category_id=category_id,
@@ -299,6 +302,7 @@ class Product(AggregateRoot):
                 variants=[v.snapshot() for v in product.variants],
                 provider_id=product.provider_id,
                 tax_rate=product.tax_rate,
+                published=product.published,
             )
         )
         return product
@@ -396,6 +400,8 @@ class Product(AggregateRoot):
                 self.video = value
             elif key == "active":
                 self.active = bool(value)
+            elif key == "published":
+                self.published = bool(value)
             else:
                 raise DomainError(f"unknown product field {key}", code="UNKNOWN_FIELD")
 
@@ -431,6 +437,7 @@ class Product(AggregateRoot):
                 images=self.images,
                 video=self.video,
                 active=self.active,
+                published=self.published,
                 variants=[v.snapshot() for v in self.variants],
                 provider_id=self.provider_id,
                 tax_rate=self.tax_rate,

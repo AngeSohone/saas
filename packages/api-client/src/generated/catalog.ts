@@ -458,6 +458,12 @@ export interface components {
              * @description Main (usual) provider of this product
              */
             provider_id?: string | null;
+            /**
+             * Published
+             * @description Shown in the public catalogue
+             * @default true
+             */
+            published: boolean;
         };
         /** ProductOut */
         ProductOut: {
@@ -483,6 +489,11 @@ export interface components {
             video?: string | null;
             /** Active */
             active: boolean;
+            /**
+             * Published
+             * @default true
+             */
+            published: boolean;
             /** Provider Id */
             provider_id: string | null;
             /** Version */
@@ -512,6 +523,11 @@ export interface components {
             video?: string | null;
             /** Active */
             active?: boolean | null;
+            /**
+             * Published
+             * @description Shown in the public catalogue
+             */
+            published?: boolean | null;
             /**
              * Provider Id
              * @description Main (usual) provider of this product

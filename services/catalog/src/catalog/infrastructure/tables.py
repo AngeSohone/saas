@@ -65,6 +65,7 @@ class ProductRow(Timestamped, Table, table=True):
     images: list[str] = Field(default_factory=list, sa_type=JSON)
     video: str | None = Field(default=None, max_length=512)
     active: bool = True
+    published: bool = Field(default=True, sa_column_kwargs={"server_default": "true"})
     provider_id: UUID | None = Field(default=None, foreign_key="providers.id", index=True)
     version: int = 1
 

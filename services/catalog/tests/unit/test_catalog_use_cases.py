@@ -168,3 +168,16 @@ def test_the_cache_keeps_the_product_video(uow):
     get = uc.GetProduct(uow, cache)
     get(OWNER, product.id)  # now cached
     assert get(OWNER, product.id).video == url  # served from the cache
+
+
+def test_a_product_can_be_unpublished_and_republished(uow):
+    product = create(uow)
+    assert product.published  # visible by default (existing callers, imports)
+    changed = uc.UpdateProduct(uow, KeyValueProductCache(InMemoryCache()))(
+        OWNER, product.id, expected_version=1, published=False
+    )
+    assert changed.published is False
+    draft = uc.CreateProduct(uow)(
+        OWNER, name="Brouillon", variants=[VariantSpec(prices=[xof(500)])], published=False
+    )
+    assert draft.published is False

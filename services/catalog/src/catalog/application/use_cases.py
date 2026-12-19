@@ -190,6 +190,7 @@ class CreateProduct:
         tax_rate: Decimal | None = None,
         images: list[str] | None = None,
         provider_id: UUID | None = None,
+        published: bool = True,
     ) -> Product:
         actor.require(Permission.CATALOG_WRITE)
         with self.uow(actor.shop_id) as uow:
@@ -208,6 +209,7 @@ class CreateProduct:
                 tax_rate=tax_rate,
                 images=images,
                 provider_id=provider_id,
+                published=published,
             )
             _ensure_unique_skus(uow, product)
             uow.products.add(product)

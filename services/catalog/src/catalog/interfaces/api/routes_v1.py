@@ -258,6 +258,7 @@ def create_product(body: ProductCreateIn, request: Request, actor: Actor = Depen
         tax_rate=body.tax_rate,
         images=body.images,
         provider_id=body.provider_id,
+        published=body.published,
     )
     return _resource(
         request,
