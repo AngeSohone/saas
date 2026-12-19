@@ -105,7 +105,7 @@ A `uv` workspace (Python 3.13): shared libraries in `libs/python`, one service p
 | Package | What it holds |
 |---|---|
 | `gnango-kernel` | Money in minor units (XOF/EUR/USD), markets (UEMOA / Europe / rest of world) and per-country rules (currency, standard VAT, payout provider), ids (UUIDv7), domain events, roles and permissions |
-| `gnango-messaging` | CloudEvents envelope, transactional outbox and relay, inbox dedupe, RabbitMQ publisher and consumer (retry queue, DLQ, trace propagation) |
+| `gnango-messaging` | CloudEvents envelope, transactional outbox and relay, inbox dedupe, RabbitMQ or PostgreSQL publisher and consumer (retry, dead letters, trace propagation). `BROKER=rabbitmq` (default) or `BROKER=postgres` with `EVENTS_DATABASE_URL`: a shared `events` database, no RabbitMQ to run |
 | `gnango-db` | SQLModel engine, tenant sessions (PostgreSQL row-level security), unit of work, Alembic helpers |
 | `gnango-web` | FastAPI app factory: Keycloak JWT, problem+json, `/api/v1` versioning, ETag / If-Match, Redis cache, Idempotency-Key, cursor pagination, OpenTelemetry (traces, metrics, logs over OTLP) |
 | `gnango-testing` | pytest plugin: fake Keycloak tokens, Postgres and RabbitMQ testcontainers on Podman, `dev-token` |

@@ -10,3 +10,8 @@ CREATE DATABASE catalog   OWNER catalog;
 CREATE DATABASE inventory OWNER inventory;
 CREATE DATABASE marketing OWNER marketing;
 CREATE DATABASE sales     OWNER sales;
+
+-- Shared by every service when BROKER=postgres (events travel through broker_* tables instead of RabbitMQ).
+-- Holds nothing else. Not used with the default BROKER=rabbitmq.
+CREATE ROLE events LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'events';
+CREATE DATABASE events OWNER events;

@@ -9,6 +9,7 @@ import signal
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 
 from gnango_messaging import Envelope, Handler, OutboxRelay
+from gnango_messaging.postgres import PostgresConsumer, PostgresPublisher
 from gnango_messaging.rabbitmq import RabbitMqConsumer, RabbitMqPublisher
 from sqlalchemy import Engine
 
@@ -42,6 +43,19 @@ async def _every(interval: float, job: Callable[[], object], stop: asyncio.Event
             await asyncio.wait_for(stop.wait(), timeout=interval)
 
 
+def make_broker(
+    settings: ServiceSettings, handlers: Mapping[str, Handler]
+) -> tuple[RabbitMqPublisher | PostgresPublisher, RabbitMqConsumer | PostgresConsumer]:
+    """The publisher and the consumer of the configured broker (BROKER=rabbitmq | postgres)."""
+    if settings.broker == "postgres":
+        url = settings.events_database_url or ""
+        return PostgresPublisher(url), PostgresConsumer(url, settings.service_name, handlers)
+    return (
+        RabbitMqPublisher(settings.rabbitmq_url),
+        RabbitMqConsumer(settings.rabbitmq_url, settings.service_name, handlers),
+    )
+
+
 async def run_worker(
     settings: ServiceSettings,
     engine: Engine,
@@ -61,9 +75,8 @@ async def run_worker(
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop.set)
 
-    publisher = RabbitMqPublisher(settings.rabbitmq_url)
+    publisher, consumer = make_broker(settings, handlers)
     relay = OutboxRelay(engine, publisher)
-    consumer = RabbitMqConsumer(settings.rabbitmq_url, settings.service_name, handlers)
     if handlers:
         await consumer.start()
     log.info("worker started", extra={"handlers": sorted(handlers)})

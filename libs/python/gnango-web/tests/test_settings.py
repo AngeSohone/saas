@@ -38,3 +38,16 @@ def test_dev_key_provider_routes_by_kid():
     with_kid = pyjwt.encode({"sub": "x"}, key, algorithm="RS256", headers={"kid": "k1"})
     without = pyjwt.encode({"sub": "x"}, key, algorithm="RS256")
     assert (provider(with_kid), provider(without), provider("garbage")) == ("jwks", "dev", "dev")
+
+
+def test_the_postgres_broker_needs_its_shared_database():
+    assert ServiceSettings(service_name="x", _env_file=None).broker == "rabbitmq"
+    with pytest.raises(ValidationError, match="EVENTS_DATABASE_URL"):
+        ServiceSettings(service_name="x", broker="postgres", _env_file=None)
+    ok = ServiceSettings(
+        service_name="x",
+        broker="postgres",
+        events_database_url="postgresql+psycopg://e:e@h/events",
+        _env_file=None,
+    )
+    assert ok.broker == "postgres"

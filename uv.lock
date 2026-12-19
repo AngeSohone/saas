@@ -800,6 +800,7 @@ dependencies = [
     { name = "aio-pika" },
     { name = "gnango-kernel" },
     { name = "opentelemetry-api" },
+    { name = "psycopg", extra = ["binary"] },
     { name = "sqlmodel" },
 ]
 
@@ -808,6 +809,7 @@ requires-dist = [
     { name = "aio-pika", specifier = ">=9.5" },
     { name = "gnango-kernel", editable = "libs/python/gnango-kernel" },
     { name = "opentelemetry-api", specifier = ">=1.29" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "sqlmodel", specifier = ">=0.0.22" },
 ]
 

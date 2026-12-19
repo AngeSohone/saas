@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -15,7 +17,11 @@ class ServiceSettings(BaseSettings):
 
     # PostgreSQL only (psycopg 3). Default: the service's local database from compose.yaml.
     database_url: str = ""
+    # how events travel between services: RabbitMQ (default) or PostgreSQL (no broker to run)
+    broker: Literal["rabbitmq", "postgres"] = "rabbitmq"
     rabbitmq_url: str = "amqp://guest:guest@localhost:5672/"
+    # BROKER=postgres: one database shared by every service, only for the broker tables
+    events_database_url: str | None = None
     redis_url: str | None = None
 
     jwt_issuer: str = "http://localhost:8080/realms/gnango"
@@ -35,6 +41,14 @@ class ServiceSettings(BaseSettings):
             self.database_url = f"postgresql+psycopg://{name}:{name}@localhost:5432/{name}"
         if not self.database_url.startswith(("postgresql+psycopg://", "postgresql://")):
             raise ValueError("DATABASE_URL must be a PostgreSQL URL (postgresql+psycopg://...)")
+        return self
+
+    @model_validator(mode="after")
+    def _broker(self) -> ServiceSettings:
+        if self.broker == "postgres" and not (self.events_database_url or "").startswith(
+            ("postgresql+psycopg://", "postgresql://")
+        ):
+            raise ValueError("BROKER=postgres needs EVENTS_DATABASE_URL (postgresql+psycopg://...)")
         return self
 
     @property
