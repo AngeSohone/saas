@@ -10,7 +10,7 @@ realm lives in the `keycloak` database; later changes to the file do not touch a
 |---|---|
 | `WEB_ORIGIN` | public address of the web app (`https://app.example.com`): redirect and web origin of `gnango-web` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USERNAME`, `SMTP_PASSWORD` | password reset and e-mail checks |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional Google sign-in (the provider ships disabled) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `YAHOO_CLIENT_ID`, `YAHOO_CLIENT_SECRET` | optional Google / Yahoo sign-in (the providers ship disabled). On an existing realm use `scripts/keycloak_sso.py` instead: it also installs the flow that links the provider to the account with the same e-mail |
 
 Keycloak settings: `KC_HOSTNAME` (public URL), `KC_DB_URL` (`jdbc:postgresql://<internal-host>:5432/keycloak`),
 `KC_DB_USERNAME`, `KC_DB_PASSWORD`, `KC_BOOTSTRAP_ADMIN_USERNAME` / `_PASSWORD`, `PORT=8080`.

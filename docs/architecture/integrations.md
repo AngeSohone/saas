@@ -20,7 +20,7 @@ Every integration sits behind a **port** in the owning service's `application/po
 
 ## Google sign-in (brokered by Keycloak)
 
-- Google is configured as an **identity provider in Keycloak** (`kc_idp_hint=google` so users go straight to Google). Redirect URI = Keycloak's broker endpoint; only Keycloak holds the Google client secret (from Vault).
+- Google and Yahoo (generic OpenID Connect) are configured as **identity providers in Keycloak** by `scripts/keycloak_sso.py`; the login flow `gnango first broker login` links them to the account with the same e-mail and never creates one. Google: (`kc_idp_hint=google` so users go straight to Google). Redirect URI = Keycloak's broker endpoint; only Keycloak holds the Google client secret (from Vault).
 - Web and mobile run OIDC code + PKCE **against Keycloak** (`oidc-client-ts` on web, `expo-auth-session` on mobile). Services only validate Keycloak tokens.
 - Mappers import `email`, `email_verified`, name and picture; unverified emails are refused by the first-broker-login flow.
 - The existing gnango repo verifies Google tokens itself (`authlib`, `google-auth`, `python-jose`); that code is retired, replaced by Keycloak + JWT validation in `gnango-web`.

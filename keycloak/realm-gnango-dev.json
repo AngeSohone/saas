@@ -229,7 +229,32 @@
         "defaultScope": "openid email profile",
         "syncMode": "IMPORT"
       },
-      "hideOnLogin": true
+      "hideOnLogin": false
+    },
+    {
+      "alias": "yahoo",
+      "providerId": "oidc",
+      "displayName": "Yahoo",
+      "enabled": false,
+      "trustEmail": true,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "${YAHOO_CLIENT_ID:set-me}",
+        "clientSecret": "${YAHOO_CLIENT_SECRET:set-me}",
+        "issuer": "https://api.login.yahoo.com",
+        "authorizationUrl": "https://api.login.yahoo.com/oauth2/request_auth",
+        "tokenUrl": "https://api.login.yahoo.com/oauth2/get_token",
+        "userInfoUrl": "https://api.login.yahoo.com/openid/v1/userinfo",
+        "jwksUrl": "https://api.login.yahoo.com/openid/v1/certs",
+        "useJwksUrl": "true",
+        "validateSignature": "true",
+        "clientAuthMethod": "client_secret_post",
+        "pkceEnabled": "true",
+        "pkceMethod": "S256",
+        "defaultScope": "openid email profile",
+        "syncMode": "IMPORT"
+      },
+      "hideOnLogin": false
     }
   ],
   "loginTheme": "gnango"

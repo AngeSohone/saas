@@ -24,7 +24,7 @@ All three add the `gnango-api` audience that the services require.
 2. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for the keycloak service (they are substituted at import).
 3. Enable the provider in the admin console.
 
-Google is **offered only from an invitation link**: the provider is hidden on Keycloak's sign-in form (`hideOnLogin`), and the web app shows "Continuer avec Google" (`kc_idp_hint=google`) only on `/invitations/<token>`. Everyone else signs in with their e-mail.
+Google and Yahoo are **extra ways to sign in, beside the e-mail and password form, which always works**. The providers are shown on Keycloak's sign-in form, and the web app shows "Continuer avec Google / Yahoo" (`kc_idp_hint`) for the ones listed in `VITE_SSO_PROVIDERS`. Sign-in with a provider never creates an account: the flow `gnango first broker login` links it to the existing account with the same e-mail (the one an administrator created) and refuses any other. Set it up on a running Keycloak with `scripts/keycloak_sso.py` (Google and Yahoo ids and secrets in the environment; see its docstring).
 
 Tokens are issued for `http://localhost:8080/realms/gnango`. Services fetch the signing keys from inside the network (`JWKS_URL=http://keycloak:8080/...`), and Keycloak keeps the public issuer through `KC_HOSTNAME`.
 
