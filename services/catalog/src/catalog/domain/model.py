@@ -180,6 +180,7 @@ class Variant:
     min_stock: int = 0
     active: bool = True
     cost_price: Money | None = None  # projection maintained from inventory events
+    title: str | None = None  # what the customer reads when choosing (else the attributes are shown)
 
     def snapshot(self) -> dict[str, Any]:
         return {
@@ -188,6 +189,7 @@ class Variant:
             "barcode": self.barcode.value if self.barcode else None,
             "qr_code": self.qr_code.value if self.qr_code else None,
             "attributes": dict(self.attributes),
+            "title": self.title,
             "prices": [p.as_dict() for p in self.prices.values()],
             "min_stock": self.min_stock,
             "active": self.active,
@@ -203,6 +205,7 @@ class VariantSpec:
     min_stock: int = 0
     active: bool = True
     qr_code: str | None = None
+    title: str | None = None
 
 
 def _build_variant(spec: VariantSpec, product_name: str, variant_id: UUID | None = None) -> Variant:
@@ -230,6 +233,7 @@ def _build_variant(spec: VariantSpec, product_name: str, variant_id: UUID | None
         qr_code=QrCode(spec.qr_code) if spec.qr_code else None,
         min_stock=spec.min_stock,
         active=spec.active,
+        title=_text(spec.title, "title", 80),
     )
 
 
@@ -267,6 +271,7 @@ class Product(AggregateRoot):
         images: list[str] | None = None,
         provider_id: UUID | None = None,
         published: bool = True,
+        video: str | None = None,
     ) -> Product:
         clean_name = _text(name, "name", 160, required=True) or ""
         if not variants:
@@ -288,6 +293,7 @@ class Product(AggregateRoot):
             tax_rate=tax_rate,
             images=images or [],
             provider_id=provider_id,
+            video=video,
         )
         product._check_variants(base_currency)
         product.record(
@@ -299,6 +305,7 @@ class Product(AggregateRoot):
                 brand=product.brand,
                 unit=product.unit.value,
                 images=product.images,
+                video=product.video,
                 variants=[v.snapshot() for v in product.variants],
                 provider_id=product.provider_id,
                 tax_rate=product.tax_rate,

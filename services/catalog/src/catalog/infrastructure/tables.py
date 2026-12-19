@@ -82,6 +82,7 @@ class VariantRow(Timestamped, Table, table=True):
     barcode: str | None = Field(default=None, max_length=128, index=True)
     qr_code: str | None = Field(default=None, max_length=512)
     attributes: dict[str, Any] = Field(default_factory=dict, sa_type=JSON)
+    title: str | None = Field(default=None, max_length=80)
     prices: list[dict[str, Any]] = Field(default_factory=list, sa_type=JSON)
     min_stock: int = 0
     active: bool = True

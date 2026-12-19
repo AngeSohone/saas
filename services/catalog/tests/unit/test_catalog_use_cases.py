@@ -181,3 +181,24 @@ def test_a_product_can_be_unpublished_and_republished(uow):
         OWNER, name="Brouillon", variants=[VariantSpec(prices=[xof(500)])], published=False
     )
     assert draft.published is False
+
+
+def test_a_variant_title_is_kept_cached_and_announced(uow):
+    product = uc.CreateProduct(uow)(
+        OWNER,
+        name="Mèches",
+        variants=[VariantSpec(prices=[xof(5000)], title="  Pack de 4 mèches ")],
+    )
+    assert product.variants[0].title == "Pack de 4 mèches"
+    cache = KeyValueProductCache(InMemoryCache())
+    uc.GetProduct(uow, cache)(OWNER, product.id)
+    assert uc.GetProduct(uow, cache)(OWNER, product.id).variants[0].title == "Pack de 4 mèches"
+    assert product.variants[0].snapshot()["title"] == "Pack de 4 mèches"
+
+
+def test_a_product_can_be_created_with_its_clip(uow):
+    url = "https://api.example.com/media/products/a/b.mp4"
+    product = uc.CreateProduct(uow)(OWNER, name="Clip", variants=[VariantSpec(prices=[xof(500)])], video=url)
+    assert product.video == url
+    created = [e for e in uow.published if e.TYPE == "catalog.product.created.v1"][-1]
+    assert created.video == url

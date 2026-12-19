@@ -259,6 +259,7 @@ def create_product(body: ProductCreateIn, request: Request, actor: Actor = Depen
         images=body.images,
         provider_id=body.provider_id,
         published=body.published,
+        video=body.video,
     )
     return _resource(
         request,

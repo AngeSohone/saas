@@ -464,6 +464,11 @@ export interface components {
              * @default true
              */
             published: boolean;
+            /**
+             * Video
+             * @description URL from POST /products/videos
+             */
+            video?: string | null;
         };
         /** ProductOut */
         ProductOut: {
@@ -672,6 +677,11 @@ export interface components {
             attributes?: {
                 [key: string]: string;
             };
+            /**
+             * Title
+             * @description Shown to the customer when ordering
+             */
+            title?: string | null;
             /** Prices */
             prices: components["schemas"]["MoneyModel"][];
             /**
@@ -702,6 +712,8 @@ export interface components {
             attributes: {
                 [key: string]: string;
             };
+            /** Title */
+            title?: string | null;
             /** Prices */
             prices: components["schemas"]["MoneyModel"][];
             /** Min Stock */

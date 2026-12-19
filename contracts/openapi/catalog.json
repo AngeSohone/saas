@@ -1754,6 +1754,19 @@
             "title": "Published",
             "description": "Shown in the public catalogue",
             "default": true
+          },
+          "video": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video",
+            "description": "URL from POST /products/videos"
           }
         },
         "type": "object",
@@ -2493,6 +2506,19 @@
               }
             ]
           },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Shown to the customer when ordering"
+          },
           "prices": {
             "items": {
               "$ref": "#/components/schemas/MoneyModel"
@@ -2558,6 +2584,17 @@
             },
             "type": "object",
             "title": "Attributes"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           },
           "prices": {
             "items": {

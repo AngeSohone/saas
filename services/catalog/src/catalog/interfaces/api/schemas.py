@@ -20,6 +20,7 @@ class VariantIn(BaseModel):
         description="QR code content on the item (supplier code, URL...). Labels encode the SKU if empty",
     )
     attributes: dict[str, str] = Field(default_factory=dict, examples=[{"taille": "M", "couleur": "bleu"}])
+    title: str | None = Field(default=None, max_length=80, description="Shown to the customer when ordering")
     prices: list[MoneyModel] = Field(min_length=1)
     min_stock: int = Field(default=0, ge=0)
     active: bool = True
@@ -31,6 +32,7 @@ class VariantIn(BaseModel):
             barcode=self.barcode,
             qr_code=self.qr_code,
             attributes=self.attributes,
+            title=self.title,
             min_stock=self.min_stock,
             active=self.active,
         )
@@ -60,6 +62,7 @@ class ProductCreateIn(BaseModel):
     images: list[str] = Field(default_factory=list, max_length=MAX_IMAGES)
     provider_id: UUID | None = Field(default=None, description="Main (usual) provider of this product")
     published: bool = Field(default=True, description="Shown in the public catalogue")
+    video: str | None = Field(default=None, max_length=512, description="URL from POST /products/videos")
 
 
 class ProductPatchIn(BaseModel):
@@ -84,6 +87,7 @@ class VariantOut(BaseModel):
     barcode: str | None
     qr_code: str | None
     attributes: dict[str, str]
+    title: str | None = None
     prices: list[MoneyModel]
     min_stock: int
     active: bool
@@ -97,6 +101,7 @@ class VariantOut(BaseModel):
             barcode=v.barcode.value if v.barcode else None,
             qr_code=v.qr_code.value if v.qr_code else None,
             attributes=v.attributes,
+            title=v.title,
             prices=[MoneyModel.of(p) for p in v.prices.values()],  # type: ignore[misc]
             min_stock=v.min_stock,
             active=v.active,

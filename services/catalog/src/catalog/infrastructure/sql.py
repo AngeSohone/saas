@@ -65,6 +65,7 @@ def _variant(row: VariantRow) -> Variant:
         sku=Sku(row.sku),
         prices={p.currency: p for p in prices},
         attributes=dict(row.attributes),
+        title=row.title,
         barcode=Barcode(row.barcode) if row.barcode else None,
         qr_code=QrCode(row.qr_code) if row.qr_code else None,
         min_stock=row.min_stock,
@@ -222,6 +223,7 @@ class SqlProductRepository(TrackingRepository):
             vr.position, vr.sku, vr.barcode = position, v.sku.value, v.barcode.value if v.barcode else None
             vr.qr_code = v.qr_code.value if v.qr_code else None
             vr.attributes, vr.min_stock, vr.active = dict(v.attributes), v.min_stock, v.active
+            vr.title = v.title
             vr.prices = [{"amount": p.amount_minor, "currency": p.currency.value} for p in v.prices.values()]
             vr.cost_amount = v.cost_price.amount_minor if v.cost_price else None
             vr.cost_currency = v.cost_price.currency.value if v.cost_price else None

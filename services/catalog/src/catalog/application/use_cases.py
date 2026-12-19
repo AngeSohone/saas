@@ -191,6 +191,7 @@ class CreateProduct:
         images: list[str] | None = None,
         provider_id: UUID | None = None,
         published: bool = True,
+        video: str | None = None,
     ) -> Product:
         actor.require(Permission.CATALOG_WRITE)
         with self.uow(actor.shop_id) as uow:
@@ -210,6 +211,7 @@ class CreateProduct:
                 images=images,
                 provider_id=provider_id,
                 published=published,
+                video=video,
             )
             _ensure_unique_skus(uow, product)
             uow.products.add(product)
