@@ -82,6 +82,7 @@ services:
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @gnango/web build
     staticPublishPath: ./web/dist
     envVars:
+      - { key: NODE_VERSION, value: "22" }   # the repo requires Node 22 or later
       - { key: VITE_OIDC_AUTHORITY, value: https://auth.gnango.com/realms/gnango }
       - { key: VITE_OIDC_CLIENT_ID, value: gnango-web }
       - { key: VITE_API_BASE_URL, value: https://api.gnango.com }
