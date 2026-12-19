@@ -51,3 +51,24 @@ def test_the_postgres_broker_needs_its_shared_database():
         _env_file=None,
     )
     assert ok.broker == "postgres"
+
+
+def test_shop_subdomains_get_their_own_cors_rule_but_never_every_origin():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from gnango_web.app import create_app
+
+    pattern = r"https://[a-z0-9-]+\.gnango\.test"
+    settings = ServiceSettings(service_name="x", cors_origin_regex=pattern, _env_file=None)
+    app: FastAPI = create_app(settings=settings, routers=[], token_verifier=None, cache=None)
+    with TestClient(app) as c:
+        for origin, allowed in (
+            ("https://awa.gnango.test", True),
+            ("https://evil.example", False),
+            ("https://awa.gnango.test.evil.example", False),
+        ):
+            r = c.options("/health", headers={"Origin": origin, "Access-Control-Request-Method": "GET"})
+            assert (r.headers.get("access-control-allow-origin") == origin) is allowed, origin
+    for bad in (".*", "(", "*"):
+        with pytest.raises(ValidationError):
+            ServiceSettings(service_name="x", cors_origin_regex=bad, _env_file=None)

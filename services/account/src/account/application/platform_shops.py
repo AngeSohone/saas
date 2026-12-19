@@ -14,6 +14,7 @@ from gnango_kernel.permissions import Role
 
 from account.application.integrations import Operator
 from account.application.ports import UowFactory
+from account.application.slugs import unique_slug
 from account.domain.model import Invitation, Shop
 from account.domain.subscriptions import TRIAL_DAYS, Feature, Plan, Subscription
 
@@ -83,7 +84,9 @@ class CreateShopForOwner:
     ) -> tuple[ShopOverview, Invitation]:
         operator.require_admin()
         now = self.clock.now()
-        shop = Shop.open_for_owner(name=name, country=country, currency=currency)
+        shop = Shop.open_for_owner(
+            name=name, country=country, currency=currency, slug=unique_slug(self.uow, name)
+        )
         subscription = Subscription.start_trial(shop.id, shop.market, now, days=trial_days)
         invitation = Invitation.create(
             shop=shop,

@@ -123,6 +123,7 @@ class ShopProfile:
     free_delivery_from: int | None = None  # order amount from which delivery is free
     express_fee: int | None = None  # None: express delivery is not offered
     tax_rate: Decimal = Decimal(0)  # standard VAT (%) of the shop, from account.shop.*.v1; prices include it
+    slug: str | None = None  # the shop's subdomain (`<slug>.example.com`), from account.shop.*.v1
 
     def collects_email(self) -> bool:
         """Europe: the customer gives an email, and gets the order's emails (received, shipped)."""

@@ -86,10 +86,11 @@ def create_app(
             response.headers["X-Trace-Id"] = trace_id
         return response
 
-    if settings.cors_origins:
+    if settings.cors_origins or settings.cors_origin_regex:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=settings.cors_origins,
+            allow_origin_regex=settings.cors_origin_regex,
             allow_methods=["*"],
             allow_headers=["*"],
             expose_headers=["ETag", "Location", "X-Request-Id", "X-Trace-Id", "Deprecation", "Sunset"],

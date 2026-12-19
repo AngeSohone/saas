@@ -29,6 +29,14 @@ class ShopCreateIn(BaseModel):
 
 class ShopPatchIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
+    slug: str | None = Field(
+        default=None,
+        min_length=3,
+        max_length=40,
+        description="The shop's subdomain (`<slug>.example.com`): 3 to 40 lowercase letters, digits, "
+        "hyphens. "
+        "Changing it breaks links already shared",
+    )
     currency: Currency | None = None
     tax_rate: Decimal | None = Field(default=None, ge=0, le=100)
     languages: list[str] | None = None
@@ -56,6 +64,7 @@ class MemberOut(BaseModel):
 class ShopOut(BaseModel):
     id: UUID
     name: str
+    slug: str = Field(description="The shop's subdomain: `<slug>.<shop domain>` opens its catalogue")
     country: str
     market: Market
     currency: Currency
@@ -72,6 +81,7 @@ class ShopOut(BaseModel):
         return cls(
             id=shop.id,
             name=shop.name,
+            slug=shop.slug,
             country=shop.country,
             market=shop.market,
             currency=shop.currency,
@@ -342,6 +352,7 @@ class AdminShopOut(BaseModel):
     id: UUID
     name: str
     country: str
+    slug: str
     market: Market
     currency: Currency
     tax_rate: Decimal = Field(description="Shop default VAT (%)")

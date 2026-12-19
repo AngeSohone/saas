@@ -921,3 +921,51 @@ def test_the_courier_takes_cash_and_marks_the_order_delivered_and_paid(client, u
     detail = client.get(f"/api/v1/orders/{order_id}", headers=owner).json()
     assert detail["status"] == "paid" and detail["delivered_at"]
     assert client.get("/api/v1/sales", headers=owner).json()["items"][0]["payment_method"] == "cash"
+
+
+def test_a_shops_subdomain_opens_its_catalogue_and_is_the_link_that_is_shared(tokens, uow):
+    OnShopChanged(uow)(ev("account.shop.updated.v1", {"name": "Boutique Awa", "slug": "boutique-awa"}))
+    app = build_app(
+        SalesSettings(
+            jwt_issuer=ISSUER,
+            jwt_audience=AUDIENCE,
+            payments_sandbox=True,
+            shop_url_template="https://{slug}.gnango.test",
+            shop_domain="gnango.test",
+        ),
+        uow_factory=uow,
+        token_verifier=tokens.verifier(),
+        cache=InMemoryCache(),
+        clock=FixedClock(NOW),
+        gateway=SandboxGateway("https://app.gnango.test"),
+    )
+    with TestClient(app) as c:
+        found = c.get("/api/v1/public/shops/by-slug/Boutique-Awa")  # case does not matter
+        assert found.status_code == 200
+        assert found.json() == {"shop_id": str(SHOP), "name": "Boutique Awa", "slug": "boutique-awa"}
+        assert c.get("/api/v1/public/shops/by-slug/nobody").status_code == 404
+        # the gateway's TLS gate: only <slug>.<SHOP_DOMAIN> of a real shop
+        ask = "/api/v1/public/shop-domains/ask"
+        assert c.get(ask, params={"domain": "boutique-awa.gnango.test"}).status_code == 200
+        for refused in (
+            "nobody.gnango.test",
+            "boutique-awa.evil.test",
+            "a.boutique-awa.gnango.test",
+            "gnango.test",
+        ):
+            assert c.get(ask, params={"domain": refused}).status_code == 404, refused
+        # the preview card sends visitors to the subdomain, not to <web>/c/<id>
+        card = c.get(f"/api/v1/public/share/{SHOP}?ch=whatsapp")
+        assert "https://boutique-awa.gnango.test?ch=whatsapp" in card.text.replace("&amp;", "&")
+    # without the template the old link stays
+    plain = TestClient(
+        build_app(
+            SalesSettings(jwt_issuer=ISSUER, jwt_audience=AUDIENCE, payments_sandbox=True),
+            uow_factory=uow,
+            token_verifier=tokens.verifier(),
+            cache=InMemoryCache(),
+            clock=FixedClock(NOW),
+            gateway=SandboxGateway("https://app.gnango.test"),
+        )
+    )
+    assert f"/c/{SHOP}" in plain.get(f"/api/v1/public/share/{SHOP}").text

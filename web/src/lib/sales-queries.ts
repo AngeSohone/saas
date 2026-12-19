@@ -438,6 +438,21 @@ export function useCatalog(shopId: string) {
   });
 }
 
+/** The shop that has this subdomain (public: the web app asks it when opened on `<slug>.example.com`). */
+export function useShopBySlug(slug: string) {
+  return useQuery({
+    queryKey: ["public", "shop-by-slug", slug],
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/public/shops/by-slug/{slug}", {
+          params: { path: { slug } },
+        }),
+      ),
+    enabled: Boolean(slug),
+    retry: false,
+  });
+}
+
 export function usePlaceOrder(shopId: string) {
   return useMutation({
     mutationFn: ({

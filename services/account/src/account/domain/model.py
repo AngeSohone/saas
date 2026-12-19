@@ -24,6 +24,7 @@ from gnango_kernel.money import Currency
 from gnango_kernel.permissions import Role
 
 from account.domain.events import MemberAdded, MemberInvited, MemberUpdated, ShopCreated, ShopUpdated
+from account.domain.slug import check_slug, slugify
 
 SUPPORTED_LANGUAGES = ("fr", "en")
 SHOP_ROLES = (Role.OWNER, Role.VENDOR)
@@ -79,6 +80,7 @@ class Shop(AggregateRoot):
     country: str
     currency: Currency
     tax_rate: Decimal
+    slug: str = ""  # the shop's subdomain (`<slug>.example.com`), unique across the platform
     languages: list[str] = field(default_factory=lambda: ["fr", "en"])
     return_window_days: int = 7
     # delivery of online orders, in minor units of the shop currency: the fee, and the order amount from
@@ -96,7 +98,14 @@ class Shop(AggregateRoot):
     # -- creation -------------------------------------------------------------
     @classmethod
     def create(
-        cls, *, name: str, country: str, owner_id: UUID, owner_email: str, currency: Currency | None = None
+        cls,
+        *,
+        name: str,
+        country: str,
+        owner_id: UUID,
+        owner_email: str,
+        currency: Currency | None = None,
+        slug: str | None = None,
     ) -> Shop:
         country = normalise_country(country)
         market = market_for_country(country)
@@ -108,6 +117,7 @@ class Shop(AggregateRoot):
             country=country,
             currency=currency,
             tax_rate=default_tax_rate(country),
+            slug=check_slug(slug or slugify(name)),
             languages=["fr", "en"] if market is Market.UEMOA else ["en", "fr"],
             members=[Member(owner_id, _clean_email(owner_email), Role.OWNER)],
         )
@@ -116,6 +126,7 @@ class Shop(AggregateRoot):
                 shop_id=shop.id,
                 aggregate_id=shop.id,
                 name=shop.name,
+                slug=shop.slug,
                 country=country,
                 market=market,
                 currency=currency,
@@ -135,7 +146,9 @@ class Shop(AggregateRoot):
         return shop
 
     @classmethod
-    def open_for_owner(cls, *, name: str, country: str, currency: Currency | None = None) -> Shop:
+    def open_for_owner(
+        cls, *, name: str, country: str, currency: Currency | None = None, slug: str | None = None
+    ) -> Shop:
         """A shop created by a platform admin: no member yet, its owner joins through an invitation."""
         country = normalise_country(country)
         market = market_for_country(country)
@@ -147,6 +160,7 @@ class Shop(AggregateRoot):
             country=country,
             currency=currency,
             tax_rate=default_tax_rate(country),
+            slug=check_slug(slug or slugify(name)),
             languages=["fr", "en"] if market is Market.UEMOA else ["en", "fr"],
         )
         shop.record(
@@ -154,6 +168,7 @@ class Shop(AggregateRoot):
                 shop_id=shop.id,
                 aggregate_id=shop.id,
                 name=shop.name,
+                slug=shop.slug,
                 country=country,
                 market=market,
                 currency=currency,
@@ -179,6 +194,7 @@ class Shop(AggregateRoot):
         self,
         *,
         name: str | None = None,
+        slug: str | None = None,
         currency: Currency | None = None,
         tax_rate: Decimal | None = None,
         languages: list[str] | None = None,
@@ -191,6 +207,8 @@ class Shop(AggregateRoot):
     ) -> None:
         if name is not None:
             self.name = _clean_name(name)
+        if slug is not None:
+            self.slug = check_slug(slug)
         if currency is not None:
             self._check_currency(self.market, currency)
             self.currency = currency
@@ -230,6 +248,7 @@ class Shop(AggregateRoot):
                 aggregate_id=self.id,
                 aggregate_version=self.version + 1,
                 name=self.name,
+                slug=self.slug,
                 currency=self.currency,
                 tax_rate=self.tax_rate,
                 languages=self.languages,

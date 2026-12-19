@@ -244,6 +244,20 @@ class Catalog:
 
 
 @dataclass(frozen=True)
+class ResolveShopSlug:
+    """A subdomain to its shop (404 when no shop has it, or it is not a shop with a catalogue yet)."""
+
+    uow: UowFactory
+
+    def __call__(self, slug: str) -> ShopProfile:
+        with self.uow(system=True) as uow:
+            shop = uow.shops.by_slug(slug.strip().lower())
+        if shop is None or shop.currency is None or not shop.name:
+            raise NotFound("shop not found")
+        return shop
+
+
+@dataclass(frozen=True)
 class GetCatalog:
     """The shop's products on sale, each with the lowest price: the page shared on social networks."""
 

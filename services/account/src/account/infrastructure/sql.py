@@ -5,10 +5,11 @@ from __future__ import annotations
 from uuid import UUID
 
 from gnango_db.uow import SqlUnitOfWork, TrackingRepository
-from gnango_kernel.errors import VersionConflict
+from gnango_kernel.errors import AlreadyExists, VersionConflict
 from gnango_kernel.money import Currency, Money
 from gnango_kernel.permissions import Role
 from sqlalchemy import Engine
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from account.domain.billing import PaymentMethod, PaymentStatus, SubscriptionPayment
@@ -36,6 +37,7 @@ def _to_shop(row: ShopRow, members: list[MemberRow]) -> Shop:
     return Shop(
         id=row.id,
         name=row.name,
+        slug=row.slug or "",
         country=row.country,
         currency=Currency(row.currency),
         tax_rate=row.tax_rate,
@@ -81,6 +83,7 @@ class SqlShopRepository(TrackingRepository):
             ShopRow(
                 id=shop.id,
                 name=shop.name,
+                slug=shop.slug,
                 country=shop.country,
                 currency=shop.currency.value,
                 tax_rate=shop.tax_rate,
@@ -101,11 +104,16 @@ class SqlShopRepository(TrackingRepository):
         if row is None or row.version != shop.version:
             raise VersionConflict("shop was modified by someone else")
         row.name, row.currency, row.tax_rate = shop.name, shop.currency.value, shop.tax_rate
+        row.slug = shop.slug or None
         row.languages, row.return_window_days = list(shop.languages), shop.return_window_days
         row.delivery_fee, row.free_delivery_from = shop.delivery_fee, shop.free_delivery_from
         row.express_fee = shop.express_fee
         row.version = shop.version = shop.version + 1
         self._s.add(row)
+        try:
+            self._s.flush()
+        except IntegrityError as e:  # two shops asked for the same address at once
+            raise AlreadyExists("this address is already taken", code="SLUG_TAKEN") from e
         self._write_members(shop)
         self._track(shop)
 
@@ -117,6 +125,11 @@ class SqlShopRepository(TrackingRepository):
             )
             row.email, row.role, row.active = member.email, member.role.value, member.active
             self._s.add(row)
+
+    def slug_taken(self, slug: str, *, excluding: UUID | None = None) -> bool:
+        """Needs a system unit of work: shops are tenant-scoped, the address is unique across all of them."""
+        found = self._s.exec(select(ShopRow.id).where(ShopRow.slug == slug)).first()
+        return found is not None and found != excluding
 
     def all(self) -> list[Shop]:
         rows = self._s.exec(select(ShopRow).order_by(col(ShopRow.dt_created).desc())).all()

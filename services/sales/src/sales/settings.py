@@ -7,6 +7,10 @@ from pydantic import SecretStr, model_validator
 class SalesSettings(ServiceSettings):
     service_name: str = "sales"
     web_app_url: str = "http://localhost:5173"  # sandbox checkout pages: <web>/pay/sandbox/<payment>
+    # Per-shop subdomains: "https://{slug}.example.com" (dev: "http://{slug}.localhost:5173"). Unset: a shop's
+    # catalogue link stays <web>/c/<shop id>. SHOP_DOMAIN (example.com) is what the TLS "ask" check accepts.
+    shop_url_template: str | None = None
+    shop_domain: str | None = None
     payments_sandbox: bool | None = None  # None: on in dev only
     # Stripe Connect (cards, Apple Pay): the platform's secret key and the signing secret of its webhook
     # endpoint "events on connected accounts"; from the secret store in k8s. Unset: card payment is off.

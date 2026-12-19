@@ -142,3 +142,23 @@ def test_countries_tell_the_currency_vat_and_payout_each_implies(client):
         ["EUR", "USD"],
         "20.00",
     )
+
+
+def test_a_shop_gets_its_subdomain_from_its_name_and_the_owner_can_change_it(client, tokens):
+    shop = create_shop(client, tokens)
+    assert shop["slug"] == "boutique-awa"
+    # a second shop with the same name takes the next free address
+    other = client.post(
+        "/api/v1/shops",
+        json={"name": "Boutique Awa", "country": "SN"},
+        headers=auth_headers(tokens, MOUSSA),
+    ).json()
+    assert other["slug"] == "boutique-awa-2"
+    h = auth_headers(tokens, AWA, shop_id=shop["id"], role=Role.OWNER)
+    changed = client.patch("/api/v1/shop", json={"slug": " Awa-Wax "}, headers=h | {"If-Match": '"1"'})
+    assert changed.status_code == 200 and changed.json()["slug"] == "awa-wax"
+    taken = client.patch("/api/v1/shop", json={"slug": "boutique-awa-2"}, headers=h | {"If-Match": '"2"'})
+    assert taken.status_code == 409 and taken.json()["code"] == "SLUG_TAKEN"
+    for bad in ("api", "www", "ab", "-awa", "awa-", "a--b", "has space", "xn--abc", "é" * 5):
+        r = client.patch("/api/v1/shop", json={"slug": bad}, headers=h | {"If-Match": '"2"'})
+        assert r.status_code in (400, 422), (bad, r.status_code)

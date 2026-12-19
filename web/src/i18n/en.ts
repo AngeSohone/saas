@@ -915,6 +915,11 @@ const en: Messages = {
     brand: "Brand",
     description: "Description",
     unit: "Unit",
+    slug: "Shop address",
+    slugHint:
+      "Your catalogue opens at {{url}}. Changing the address breaks links already shared.",
+    slugOff:
+      "Subdomains are not turned on for this platform yet: the address is used once they are.",
     taxRate: "VAT (%)",
     taxRateHint: "Empty: shop rate",
     variants: "Variants",

@@ -580,6 +580,12 @@ class StorefrontOut(BaseModel):
         )
 
 
+class ShopRefOut(BaseModel):
+    shop_id: UUID
+    name: str
+    slug: str
+
+
 class CartLineIn(BaseModel):
     variant_id: UUID
     quantity: int = Field(ge=1, le=999)

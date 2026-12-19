@@ -21,6 +21,7 @@ import {
   Spinner,
 } from "@/components/ui";
 import { fieldError } from "@/lib/errors";
+import { shopUrl } from "@/lib/shop-host";
 import { useShopProfile, useUpdateShop } from "@/lib/queries";
 import type { Shop } from "@gnango/api-client";
 
@@ -48,6 +49,7 @@ function ShopForm({ shop }: { shop: Shop }) {
   const toast = useToast();
   const update = useUpdateShop();
   const [name, setName] = useState(shop.name);
+  const [slug, setSlug] = useState(shop.slug);
   const [currency, setCurrency] = useState<Currency>(shop.currency);
   const [taxRate, setTaxRate] = useState(shop.tax_rate);
   const [returnWindow, setReturnWindow] = useState(
@@ -79,6 +81,10 @@ function ShopForm({ shop }: { shop: Shop }) {
       version: shop.version,
       body: {
         name: name.trim(),
+        slug:
+          slug.trim().toLowerCase() !== shop.slug
+            ? slug.trim().toLowerCase()
+            : undefined,
         currency,
         tax_rate: taxRate,
         return_window_days: Number(returnWindow),
@@ -111,6 +117,30 @@ function ShopForm({ shop }: { shop: Shop }) {
               maxLength={120}
               value={name}
               onChange={(e) => setName(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field
+          label={t("settings.slug")}
+          hint={
+            shopUrl(slug.trim().toLowerCase())
+              ? t("settings.slugHint", {
+                  url: shopUrl(slug.trim().toLowerCase()),
+                })
+              : t("settings.slugOff")
+          }
+          error={fieldError(update.error, "slug")}
+        >
+          {(p) => (
+            <Input
+              {...p}
+              required
+              minLength={3}
+              maxLength={40}
+              pattern="[a-z0-9]([a-z0-9]|-(?!-))*[a-z0-9]"
+              autoComplete="off"
+              value={slug}
+              onChange={(e) => setSlug(e.target.value.toLowerCase())}
             />
           )}
         </Field>

@@ -929,6 +929,11 @@ const fr = {
     brand: "Marque",
     description: "Description",
     unit: "Unité",
+    slug: "Adresse de la boutique",
+    slugHint:
+      "Votre catalogue s'ouvre sur {{url}}. Changer l'adresse casse les liens déjà partagés.",
+    slugOff:
+      "Les sous-domaines ne sont pas activés sur cette plateforme : l'adresse sert quand ils le seront.",
     taxRate: "TVA (%)",
     taxRateHint: "Vide : taux de la boutique",
     variants: "Variantes",

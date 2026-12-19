@@ -473,6 +473,8 @@ export interface components {
             market: components["schemas"]["Market"];
             currency: components["schemas"]["Currency"];
             /**
+            /** Slug */
+            slug: string;
              * Tax Rate
              * @description Shop default VAT (%)
              */
@@ -986,6 +988,11 @@ export interface components {
             /** Return Window Days */
             return_window_days: number;
             /**
+             * Slug
+             * @description The shop's subdomain: `<slug>.<shop domain>` opens its catalogue
+             */
+            slug: string;
+            /**
              * Delivery Fee
              * @description Minor units of the shop currency
              */
@@ -1017,6 +1024,11 @@ export interface components {
             /**
              * Delivery Fee
              * @description Minor units of the shop currency (XOF: francs)
+            /**
+             * Slug
+             * @description The shop's subdomain (`<slug>.example.com`): 3 to 40 lowercase letters, digits, hyphens. Changing it breaks links already shared
+             */
+            slug?: string | null;
              */
             delivery_fee?: number | null;
             /**

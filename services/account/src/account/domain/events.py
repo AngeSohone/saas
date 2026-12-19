@@ -20,6 +20,7 @@ class ShopCreated(DomainEvent):
     currency: Currency
     tax_rate: Decimal
     owner_user_id: UUID | None = None  # None: created by an admin, owner invited
+    slug: str = ""  # additive field (still v1): the shop's subdomain
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -35,6 +36,7 @@ class ShopUpdated(DomainEvent):
     express_fee: int | None = None  # None: express delivery not offered
     country: str | None = None  # additive fields (still v1): consumers that start late learn them here
     market: Market | None = None
+    slug: str = ""  # additive field (still v1): the shop's subdomain
 
 
 @dataclass(frozen=True, kw_only=True)

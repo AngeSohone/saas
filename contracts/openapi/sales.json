@@ -426,6 +426,48 @@
         }
       }
     },
+    "/api/v1/public/shops/by-slug/{slug}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "The shop that has this subdomain (the web app asks it on `<slug>.example.com`)",
+        "operationId": "shop_by_slug_api_v1_public_shops_by_slug__slug__get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopRefOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/shops/{shop_id}/catalog": {
       "get": {
         "tags": [
@@ -5378,6 +5420,30 @@
           "country"
         ],
         "title": "ShopPublicOut"
+      },
+      "ShopRefOut": {
+        "properties": {
+          "shop_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Shop Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shop_id",
+          "name",
+          "slug"
+        ],
+        "title": "ShopRefOut"
       },
       "ShopSaleIn": {
         "properties": {

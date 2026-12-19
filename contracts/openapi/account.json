@@ -1467,6 +1467,10 @@
             "title": "Country"
           },
           "market": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
             "$ref": "#/components/schemas/Market"
           },
           "currency": {
@@ -1521,6 +1525,7 @@
           "currency",
           "tax_rate",
           "owners",
+          "slug",
           "members",
           "subscription"
         ],
@@ -2644,6 +2649,11 @@
           "currency": {
             "$ref": "#/components/schemas/Currency"
           },
+          "slug": {
+            "type": "string",
+            "title": "Slug",
+            "description": "The shop's subdomain: `<slug>.<shop domain>` opens its catalogue"
+          },
           "tax_rate": {
             "type": "string",
             "title": "Tax Rate"
@@ -2707,6 +2717,7 @@
           "free_delivery_from",
           "express_fee",
           "version"
+          "slug",
         ],
         "title": "ShopOut"
       },
@@ -2734,6 +2745,20 @@
                 "type": "null"
               }
             ]
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug",
+            "description": "The shop's subdomain (`<slug>.example.com`): 3 to 40 lowercase letters, digits, hyphens. Changing it breaks links already shared"
           },
           "tax_rate": {
             "anyOf": [

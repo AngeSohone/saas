@@ -43,6 +43,7 @@ from sales.interfaces.api.schemas import (
     SaleOut,
     SandboxIn,
     ShopPublicOut,
+    ShopRefOut,
     StorefrontOut,
 )
 
@@ -215,6 +216,42 @@ def product_qr(shop_id: UUID, product_id: UUID, request: Request, v: UUID | None
     )
 
 
+def catalogue_url(request: Request, shop: Any) -> str:
+    """The catalogue's address: the shop's subdomain when subdomains are set up, else <web>/c/<shop id>."""
+    settings = request.app.state.settings
+    if settings.shop_url_template and shop.slug:
+        return str(settings.shop_url_template).replace("{slug}", shop.slug).rstrip("/")
+    return f"{settings.web_app_url.rstrip('/')}/c/{shop.shop_id}"
+
+
+@router.get(
+    "/public/shops/by-slug/{slug}",
+    response_model=ShopRefOut,
+    summary="The shop that has this subdomain (the web app asks it on `<slug>.example.com`)",
+)
+def shop_by_slug(slug: str, request: Request) -> Response:
+    shop = od.ResolveShopSlug(_uow(request))(slug)
+    return _json(ShopRefOut(shop_id=shop.shop_id, name=shop.name, slug=shop.slug or slug), cache=PUBLIC_SHORT)
+
+
+@router.get(
+    "/public/shop-domains/ask",
+    summary="TLS gate for the gateway: 200 when `domain` is `<slug>.<SHOP_DOMAIN>` of an existing shop",
+    include_in_schema=False,
+)
+def shop_domain_ask(request: Request, domain: str = Query(max_length=253)) -> Response:
+    base = (request.app.state.settings.shop_domain or "").strip(".").lower()
+    host = domain.strip().lower()
+    suffix = f".{base}"
+    if not base or not host.endswith(suffix) or "." in host[: -len(suffix)]:
+        return Response(status_code=404)
+    try:
+        od.ResolveShopSlug(_uow(request))(host[: -len(suffix)])
+    except NotFound:
+        return Response(status_code=404)
+    return Response(status_code=200, headers={"Cache-Control": "no-store"})
+
+
 @router.get(
     "/public/shops/{shop_id}/catalog",
     response_model=CatalogOut,
@@ -232,10 +269,9 @@ def catalog(shop_id: UUID, request: Request) -> Response:
     responses={200: {"content": {"image/svg+xml": {}}}},
 )
 def catalog_qr(shop_id: UUID, request: Request) -> Response:
-    od.GetCatalog(_uow(request), _gateway(request), _clock(request))(shop_id)  # 404 if unknown
-    web = request.app.state.settings.web_app_url.rstrip("/")
+    page = od.GetCatalog(_uow(request), _gateway(request), _clock(request))(shop_id)  # 404 if unknown
     out = io.BytesIO()
-    segno.make(f"{web}/c/{shop_id}", error="m", micro=False).save(
+    segno.make(catalogue_url(request, page.shop), error="m", micro=False).save(
         out, kind="svg", scale=8, border=2, xmldecl=False, svgclass=None, lineclass=None
     )
     return Response(
@@ -255,8 +291,7 @@ def catalog_share_page(
     ch: str | None = Query(default=None, pattern="^(facebook|instagram|whatsapp|tiktok|web|other)$"),
 ) -> Response:
     page = od.GetCatalog(_uow(request), _gateway(request), _clock(request))(shop_id)
-    web = request.app.state.settings.web_app_url.rstrip("/")
-    target = f"{web}/c/{shop_id}" + (f"?{urlencode({'ch': ch})}" if ch else "")
+    target = catalogue_url(request, page.shop) + (f"?{urlencode({'ch': ch})}" if ch else "")
     names = ", ".join(i.product.name for i in page.items[:4])
     about = f"{len(page.items)} · {names}" if names else page.shop.name
     e = html.escape

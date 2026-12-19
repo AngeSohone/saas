@@ -30,7 +30,9 @@ import {
   type ConnectSearch,
 } from "@/pages/connect-callback";
 import { CustomerDetailPage, CustomersPage } from "@/pages/customers";
-import { PublicLayout } from "@/pages/public/layout";
+import { PublicLayout, PublicNotFound } from "@/pages/public/layout";
+import { useShopBySlug } from "@/lib/sales-queries";
+import { hostShopSlug } from "@/lib/shop-host";
 import { CartPage } from "@/pages/public/cart";
 import { CatalogPage } from "@/pages/public/catalog";
 import { CourierPage } from "@/pages/public/courier";
@@ -63,9 +65,30 @@ import { useShop } from "@/shop";
 /** Customer-facing pages (payment link, order, receipt): no sign-in, no shop chrome. */
 const PUBLIC_PREFIXES = ["/p/", "/c/", "/o/", "/r/", "/d/", "/pay/sandbox/"];
 
+/** `awa.example.com/`: the catalogue of the shop that has this subdomain, with no redirect. */
+function ShopHome({ slug }: { slug: string }) {
+  const shop = useShopBySlug(slug);
+  if (shop.isLoading) return <PageLoader />;
+  if (!shop.data) return <PublicNotFound />;
+  return (
+    <CatalogPage
+      shopId={shop.data.shop_id}
+      channel={
+        new URLSearchParams(window.location.search).get("ch") ?? undefined
+      }
+    />
+  );
+}
+
 /** Public pages first; signed out → login; signed in without a shop → onboarding (unless accepting an invitation); else the app. */
 function Gate() {
   const { pathname } = useLocation();
+  if (hostShopSlug && pathname === "/")
+    return (
+      <PublicLayout>
+        <ShopHome slug={hostShopSlug} />
+      </PublicLayout>
+    );
   if (PUBLIC_PREFIXES.some((p) => pathname.startsWith(p)))
     return (
       <PublicLayout>

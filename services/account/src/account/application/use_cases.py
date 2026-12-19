@@ -7,12 +7,14 @@ from decimal import Decimal
 from uuid import UUID
 
 from gnango_kernel.clock import Clock, SystemClock
-from gnango_kernel.errors import NotFound, PermissionDenied, VersionConflict
+from gnango_kernel.errors import AlreadyExists, NotFound, PermissionDenied, VersionConflict
 from gnango_kernel.money import Currency
 from gnango_kernel.permissions import ROLE_PERMISSIONS, Actor, Permission, Role
 
 from account.application.ports import UowFactory
+from account.application.slugs import unique_slug
 from account.domain.model import Invitation, InvitationStatus, Shop
+from account.domain.slug import check_slug
 from account.domain.subscriptions import Subscription
 
 
@@ -31,7 +33,14 @@ class CreateShop:
     def __call__(
         self, *, user_id: UUID, email: str, name: str, country: str, currency: Currency | None = None
     ) -> Shop:
-        shop = Shop.create(name=name, country=country, owner_id=user_id, owner_email=email, currency=currency)
+        shop = Shop.create(
+            name=name,
+            country=country,
+            owner_id=user_id,
+            owner_email=email,
+            currency=currency,
+            slug=unique_slug(self.uow, name),
+        )
         with self.uow(shop.id) as uow:
             uow.shops.add(shop)
             uow.subscriptions.add(Subscription.start_trial(shop.id, shop.market, self.clock.now()))
@@ -72,6 +81,7 @@ class UpdateShop:
         *,
         expected_version: int,
         name: str | None = None,
+        slug: str | None = None,
         currency: Currency | None = None,
         tax_rate: Decimal | None = None,
         languages: list[str] | None = None,
@@ -83,6 +93,11 @@ class UpdateShop:
         clear_express: bool = False,
     ) -> Shop:
         actor.require(Permission.SHOP_SETTINGS_WRITE)
+        if slug is not None:
+            slug = check_slug(slug)
+            with self.uow(system=True) as everyone:
+                if everyone.shops.slug_taken(slug, excluding=actor.shop_id):
+                    raise AlreadyExists("this address is already taken", code="SLUG_TAKEN")
         with self.uow(actor.shop_id) as uow:
             shop = uow.shops.get(actor.shop_id)
             if shop is None:
@@ -90,6 +105,7 @@ class UpdateShop:
             _check_version(shop, expected_version)
             shop.update_profile(
                 name=name,
+                slug=slug,
                 currency=currency,
                 tax_rate=tax_rate,
                 languages=languages,

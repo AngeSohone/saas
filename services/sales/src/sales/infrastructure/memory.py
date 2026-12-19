@@ -81,6 +81,10 @@ class MemShops:
     def get(self, shop_id: UUID) -> ShopProfile | None:
         return copy.deepcopy(self._st.shops.get(shop_id))
 
+    def by_slug(self, slug: str) -> ShopProfile | None:
+        found = next((s for s in self._st.shops.values() if s.slug == slug), None)
+        return copy.deepcopy(found)
+
     def save(self, shop: ShopProfile) -> None:
         self._st.shops[shop.shop_id] = copy.deepcopy(shop)
 

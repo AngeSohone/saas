@@ -136,10 +136,15 @@ class SqlShops:
             free_delivery_from=r.free_delivery_from,
             express_fee=r.express_fee,
             tax_rate=r.tax_rate,
+            slug=r.slug,
         )
 
     def get(self, shop_id: UUID) -> ShopProfile | None:
         row = self._s.get(ShopProfileRow, shop_id)
+        return self._of(row) if row else None
+
+    def by_slug(self, slug: str) -> ShopProfile | None:
+        row = self._s.exec(select(ShopProfileRow).where(ShopProfileRow.slug == slug)).first()
         return self._of(row) if row else None
 
     def save(self, shop: ShopProfile) -> None:
@@ -155,6 +160,7 @@ class SqlShops:
         row.delivery_fee, row.free_delivery_from = shop.delivery_fee, shop.free_delivery_from
         row.express_fee = shop.express_fee
         row.tax_rate = shop.tax_rate
+        row.slug = shop.slug
         self._s.add(row)
 
 

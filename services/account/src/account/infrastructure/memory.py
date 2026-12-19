@@ -48,6 +48,9 @@ class InMemoryShopRepository(TrackingRepository):
         _save(self._s.shops, shop)
         self._track(shop)
 
+    def slug_taken(self, slug: str, *, excluding: UUID | None = None) -> bool:
+        return any(s.slug == slug and s.id != excluding for s in self._s.shops.values())
+
     def all(self) -> list[Shop]:
         return [copy.deepcopy(s) for s in self._s.shops.values()]
 

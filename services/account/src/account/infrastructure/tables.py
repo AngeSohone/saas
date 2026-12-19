@@ -20,6 +20,7 @@ class ShopRow(Timestamped, Table, table=True):
 
     id: UUID = Field(primary_key=True)
     name: str = Field(max_length=120)
+    slug: str | None = Field(default=None, max_length=40, unique=True)
     country: str = Field(max_length=2)
     currency: str = Field(max_length=3)
     tax_rate: Decimal = Field(sa_type=Numeric(5, 2))

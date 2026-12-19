@@ -97,6 +97,7 @@ def _shop_out(request: Request, o: shops_uc.ShopOverview) -> AdminShopOut:
     return AdminShopOut(
         id=o.shop.id,
         name=o.shop.name,
+        slug=o.shop.slug,
         country=o.shop.country,
         market=o.shop.market,
         currency=o.shop.currency,

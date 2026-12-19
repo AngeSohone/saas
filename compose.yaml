@@ -178,7 +178,12 @@ services:
     image: localhost/gnango-sales:dev
     ports: ["8005:8000"]
     healthcheck: *api-health
-    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://sales:sales@postgres:5432/sales" }
+    environment:
+      <<: *env
+      DATABASE_URL: "postgresql+psycopg://sales:sales@postgres:5432/sales"
+      # <slug>.localhost:5173 opens a shop's catalogue (browsers resolve *.localhost to 127.0.0.1)
+      SHOP_DOMAIN: localhost
+      SHOP_URL_TEMPLATE: "http://{slug}.localhost:5173"
     depends_on: { <<: *deps, sales-migrate: { condition: service_completed_successfully } }
   sales-worker:
     <<: *service
