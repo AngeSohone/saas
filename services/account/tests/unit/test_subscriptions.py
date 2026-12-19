@@ -21,10 +21,13 @@ def trial(market=Market.UEMOA, days=30):
     return Subscription.start_trial(new_id(), market, NOW, days=days)
 
 
+SOCIAL = {Feature.SOCIAL_SHARE, Feature.SOCIAL_FACEBOOK, Feature.SOCIAL_WHATSAPP, Feature.SOCIAL_TIKTOK}
+
+
 def test_starter_demo_lasts_its_trial_then_the_shop_is_blocked():
     sub = trial()
     assert sub.status(NOW) is Status.TRIAL and sub.ends_at() == NOW + timedelta(days=30)
-    assert sub.features(NOW) == {Feature.SOCIAL_SHARE} and not sub.blocked(NOW)
+    assert sub.features(NOW) == SOCIAL and not sub.blocked(NOW)  # the demo offers every social network
     later = NOW + timedelta(days=31)
     assert sub.status(later) is Status.EXPIRED and sub.blocked(later) and sub.features(later) == set()
     assert sub.pull_events()[0].payload()["status"] == "trial"
@@ -46,10 +49,10 @@ def test_paid_plans_need_a_period_and_grant_their_features():
 
 def test_admin_overrides_switch_one_feature_for_one_shop():
     sub = trial()
-    sub.change(now=NOW, features={Feature.SOCIAL_TIKTOK: True, Feature.SOCIAL_SHARE: False})
-    assert sub.features(NOW) == {Feature.SOCIAL_TIKTOK}
+    sub.change(now=NOW, features={Feature.SOCIAL_TIKTOK: False, Feature.SOCIAL_SHARE: False})
+    assert sub.features(NOW) == SOCIAL - {Feature.SOCIAL_TIKTOK, Feature.SOCIAL_SHARE}
     sub.change(now=NOW, features={Feature.SOCIAL_TIKTOK: None, Feature.SOCIAL_SHARE: None})
-    assert sub.features(NOW) == {Feature.SOCIAL_SHARE}
+    assert sub.features(NOW) == SOCIAL
 
 
 def test_payments_follow_the_market_and_need_the_shop_account():

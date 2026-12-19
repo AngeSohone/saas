@@ -375,6 +375,7 @@ class AdminShopCreateIn(BaseModel):
     owner_email: EmailStr
     currency: Currency | None = None
     trial_days: int = Field(default=30, ge=1, le=365)
+    plan: Plan = Plan.BUSINESS  # the plan during the trial: every feature by default
 
 
 class AdminShopCreatedOut(BaseModel):

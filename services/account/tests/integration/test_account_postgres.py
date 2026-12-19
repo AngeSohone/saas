@@ -121,12 +121,13 @@ def test_platform_integrations_store_only_ciphertext(engine):
 def test_subscriptions_are_tenant_rows_listed_by_admins(engine):
     from account.application.integrations import Operator
     from account.application.platform_shops import CreateShopForOwner, ListShops
+    from account.domain.subscriptions import Plan
     from gnango_kernel.clock import SystemClock
 
     uow = sql_uow_factory(engine)
     admin = Operator(new_id(), is_admin=True)
     overview, _ = CreateShopForOwner(uow, SystemClock())(
-        admin, name="Chez Fatou", country="TG", owner_email="f@x.tg"
+        admin, name="Chez Fatou", country="TG", owner_email="f@x.tg", plan=Plan.STARTER
     )
     listed = {o.shop.id: o for o in ListShops(uow)(admin)}
     assert listed[overview.shop.id].subscription.plan.value == "starter"

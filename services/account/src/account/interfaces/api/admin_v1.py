@@ -188,6 +188,7 @@ def create_shop(
         owner_email=str(body.owner_email),
         currency=body.currency,
         trial_days=body.trial_days,
+        plan=body.plan,
     )
     link = f"{state.settings.web_app_url}/invitations/{invitation.token}"
     if state.mailer.enabled:

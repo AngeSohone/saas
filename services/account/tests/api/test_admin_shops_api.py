@@ -38,11 +38,11 @@ def user(tokens, who, email):
     return {"Authorization": f"Bearer {tokens.issue(who, email=email)}"}
 
 
-def open_shop(client, admin, country="SN", email="user-test@example.com"):
+def open_shop(client, admin, country="SN", email="user-test@example.com", plan="starter"):
     r = client.post(
         "/api/v1/admin/shops",
         headers=admin,
-        json={"name": "Boutique Awa", "country": country, "owner_email": email},
+        json={"name": "Boutique Awa", "country": country, "owner_email": email, "plan": plan},
     )
     assert r.status_code == 201, r.text
     return r.json()
@@ -125,7 +125,7 @@ def test_admin_changes_plan_features_and_payments_and_the_shop_sees_them(client,
         client.post(
             "/api/v1/admin/shops",
             headers=admin,
-            json={"name": "B", "country": "SN", "owner_email": "kofi@example.com"},
+            json={"name": "B", "country": "SN", "owner_email": "kofi@example.com", "plan": "starter"},
         )
         .json()["invitation_url"]
         .rsplit("/", 1)[1]
@@ -135,7 +135,8 @@ def test_admin_changes_plan_features_and_payments_and_the_shop_sees_them(client,
     authz = client.get(
         "/api/v1/authz", headers=user(tokens, KOFI, "kofi@example.com") | {"X-Shop-Id": kofi_shop["id"]}
     ).json()
-    assert authz["plan"] == "starter" and authz["features"] == ["social.share"]
+    assert authz["plan"] == "starter"
+    assert set(authz["features"]) == {"social.share", "social.facebook", "social.whatsapp", "social.tiktok"}
     h = auth_headers(tokens, KOFI, shop_id=kofi_shop["id"], role=Role.OWNER)
     mine = client.get("/api/v1/shop/subscription", headers=h).json()
     assert mine["plan"] == "starter" and mine["max_users"] == 2
@@ -281,3 +282,26 @@ def test_admin_records_a_payment_received_and_the_shop_reopens(client, tokens, a
     )
     owner_billing = auth_headers(tokens, AWA, shop_id=shop_id, role=Role.OWNER)
     assert client.get("/api/v1/shop/billing", headers=owner_billing).json()["method"] == "stripe"
+
+
+def test_a_shop_opened_by_an_admin_gives_its_owner_every_feature_by_default(client, tokens, admin):
+    created = client.post(
+        "/api/v1/admin/shops",
+        headers=admin,
+        json={"name": "Boutique Awa", "country": "SN", "owner_email": "kofi@example.com"},
+    ).json()
+    assert created["shop"]["subscription"]["plan"] == "business"
+    assert created["shop"]["subscription"]["status"] == "active"
+    assert created["shop"]["subscription"]["ends_at"].startswith("2027-01-03")
+    token = created["invitation_url"].rsplit("/", 1)[1]
+    client.post(f"/api/v1/invitations/{token}/accept", headers=user(tokens, KOFI, "kofi@example.com"))
+    shop_id = created["shop"]["id"]
+    authz = client.get(
+        "/api/v1/authz", headers=user(tokens, KOFI, "kofi@example.com") | {"X-Shop-Id": shop_id}
+    ).json()
+    assert authz["plan"] == "business" and authz["role"] == "owner"
+    assert set(authz["features"]) >= {"social.share", "social.facebook", "social.whatsapp", "social.tiktok"}
+    mine = client.get(
+        "/api/v1/shop/subscription", headers=auth_headers(tokens, KOFI, shop_id=shop_id, role=Role.OWNER)
+    ).json()
+    assert mine["max_users"] is None

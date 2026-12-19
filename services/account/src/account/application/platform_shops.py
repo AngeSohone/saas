@@ -4,7 +4,7 @@ feature switches and the shop's payment accounts."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from gnango_kernel.clock import Clock
@@ -66,7 +66,7 @@ class GetShopOverview:
 
 @dataclass(frozen=True)
 class CreateShopForOwner:
-    """Open a shop on the Starter demo and invite its owner (the invitation link offers Google sign-in)."""
+    """Open a shop and invite its owner: Business plan (every feature, no limit) for the trial length."""
 
     uow: UowFactory
     clock: Clock
@@ -81,6 +81,7 @@ class CreateShopForOwner:
         owner_email: str,
         currency: Currency | None = None,
         trial_days: int = TRIAL_DAYS,
+        plan: Plan = Plan.BUSINESS,
     ) -> tuple[ShopOverview, Invitation]:
         operator.require_admin()
         now = self.clock.now()
@@ -88,6 +89,11 @@ class CreateShopForOwner:
             name=name, country=country, currency=currency, slug=unique_slug(self.uow, name)
         )
         subscription = Subscription.start_trial(shop.id, shop.market, now, days=trial_days)
+        if plan is not Plan.STARTER:
+            # a paid plan has a period, not a trial: the admin grants it for the length of the trial
+            subscription.change(
+                now=now, plan=plan, period_start=now, period_end=now + timedelta(days=trial_days)
+            )
         invitation = Invitation.create(
             shop=shop,
             email=owner_email,

@@ -84,7 +84,17 @@ PLANS: dict[Plan, PlanSpec] = {
     # once an admin has checked the shop's payout account
     Plan.STARTER: PlanSpec(
         Plan.STARTER,
-        frozenset({Feature.SOCIAL_SHARE, Feature.PAYMENTS_SPI, Feature.PAYMENTS_STRIPE}),
+        # the demo offers every social network, so the owner can try them all
+        frozenset(
+            {
+                Feature.SOCIAL_SHARE,
+                Feature.SOCIAL_FACEBOOK,
+                Feature.SOCIAL_WHATSAPP,
+                Feature.SOCIAL_TIKTOK,
+                Feature.PAYMENTS_SPI,
+                Feature.PAYMENTS_STRIPE,
+            }
+        ),
         max_users=2,
         max_products=200,
     ),
