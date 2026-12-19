@@ -201,6 +201,7 @@ class SqlProducts:
             description=r.description,
             brand=r.brand,
             images=list(r.images),
+            video=r.video,
             active=r.active,
             variants={
                 UUID(k): VariantInfo(
@@ -238,6 +239,7 @@ class SqlProducts:
         row.name, row.description, row.brand = p.name[:200], p.description, p.brand
         row.category_id = p.category_id
         row.images, row.active, row.version = list(p.images), p.active, p.version
+        row.video = p.video
         row.tax_rate = p.tax_rate
         row.variants = {
             str(k): {"sku": v.sku, "attributes": v.attributes, "prices": [m.as_dict() for m in v.prices]}

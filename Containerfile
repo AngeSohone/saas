@@ -20,6 +20,10 @@ LABEL org.opencontainers.image.title="gnango-${SERVICE}" \
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 SERVICE=${SERVICE}
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app \
  && mkdir -p /data/media && chown 10001 /data/media  # catalog's dev photo store (a volume)
+# the catalog re-encodes product videos to H.264 720p (catalog/application/video.py)
+RUN if [ "$SERVICE" = "catalog" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*; \
+    fi
 COPY --from=build /app/.venv /app/.venv
 USER 10001
 EXPOSE 8000

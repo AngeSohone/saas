@@ -69,6 +69,9 @@ class ProductPatchIn(BaseModel):
     unit: Unit | None = None
     tax_rate: Decimal | None = Field(default=None, ge=0, le=100)
     images: list[str] | None = Field(default=None, max_length=MAX_IMAGES)
+    video: str | None = Field(
+        default=None, max_length=512, description="URL from POST /products/videos; null removes it"
+    )
     active: bool | None = None
     provider_id: UUID | None = Field(default=None, description="Main (usual) provider of this product")
 
@@ -108,6 +111,7 @@ class ProductOut(BaseModel):
     unit: Unit
     tax_rate: Decimal | None
     images: list[str]
+    video: str | None = None
     active: bool
     provider_id: UUID | None
     version: int
@@ -125,6 +129,7 @@ class ProductOut(BaseModel):
             unit=p.unit,
             tax_rate=p.tax_rate,
             images=p.images,
+            video=p.video,
             active=p.active,
             provider_id=p.provider_id,
             version=p.version,
@@ -135,21 +140,22 @@ class ProductOut(BaseModel):
 class CategoryIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     parent_id: UUID | None = None
-
-
-class CategoryPatchIn(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
-
     product_type: str | None = Field(
         default=None,
         description="clothing, shoes, food, beauty, electronics, home or other: sets the variant options",
     )
 
+
+class CategoryPatchIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    product_type: str | None = Field(default=None, description="Unchanged when omitted")
+
+
 class CategoryOut(BaseModel):
     id: UUID
     name: str
-    product_type: str | None = Field(default=None, description="Unchanged when omitted")
     parent_id: UUID | None
+    product_type: str | None = None
     version: int
 
     @classmethod
@@ -157,7 +163,6 @@ class CategoryOut(BaseModel):
         return cls(
             id=c.id, name=c.name, parent_id=c.parent_id, product_type=c.product_type, version=c.version
         )
-    product_type: str | None = None
 
 
 class ProviderIn(BaseModel):
@@ -213,6 +218,11 @@ class ProviderOut(ProviderIn):
 
 class PhotoOut(BaseModel):
     url: str
+
+
+class VideoOut(BaseModel):
+    url: str
+    duration_seconds: float
 
 
 class ImportRowOut(BaseModel):

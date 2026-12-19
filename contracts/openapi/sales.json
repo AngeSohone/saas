@@ -5641,6 +5641,18 @@
             "type": "array",
             "title": "Images"
           },
+          "video": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video",
+            "description": "Clip of the product (15 seconds at most)"
+          },
           "variants": {
             "items": {
               "$ref": "#/components/schemas/VariantPublicOut"

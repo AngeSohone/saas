@@ -533,6 +533,7 @@ class StorefrontOut(BaseModel):
     description: str | None
     brand: str | None
     images: list[str]
+    video: str | None = Field(None, description="Clip of the product (15 seconds at most)")
     variants: list[VariantPublicOut]
     methods: list[PaymentMethod] = Field(description="Online payment methods of the shop's market")
     max_quantity: int
@@ -561,6 +562,7 @@ class StorefrontOut(BaseModel):
             description=p.description,
             brand=p.brand,
             images=p.images[:4],
+            video=p.video,
             variants=[
                 VariantPublicOut(
                     variant_id=v.variant_id,

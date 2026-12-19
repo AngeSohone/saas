@@ -63,6 +63,7 @@ class ProductRow(Timestamped, Table, table=True):
     unit: str = Field(max_length=10)
     tax_rate: Decimal | None = Field(default=None, sa_type=Numeric(5, 2))
     images: list[str] = Field(default_factory=list, sa_type=JSON)
+    video: str | None = Field(default=None, max_length=512)
     active: bool = True
     provider_id: UUID | None = Field(default=None, foreign_key="providers.id", index=True)
     version: int = 1

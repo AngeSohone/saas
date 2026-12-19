@@ -7,6 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
 from gnango_kernel.errors import DomainError, NotFound
 from gnango_kernel.permissions import Actor, Permission
 from gnango_web.auth import require
@@ -26,6 +27,7 @@ from gnango_web.versioning import api_router
 from catalog.application import importing as imp
 from catalog.application import use_cases as uc
 from catalog.application.media import MAX_UPLOAD_BYTES, ImageTooLarge, UploadProductPhoto
+from catalog.application.video import MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, UploadProductVideo, VideoTooLarge
 from catalog.interfaces.api.qrcode import MEDIA_TYPES, QrFormat, qr_content, render
 from catalog.interfaces.api.schemas import (
     CategoryIn,
@@ -41,11 +43,13 @@ from catalog.interfaces.api.schemas import (
     ProviderOut,
     ProviderPatchIn,
     VariantIn,
+    VideoOut,
 )
 
 router = api_router("v1")
 media_router = APIRouter(tags=["media"])
 PHOTO_TYPES = ("image/jpeg", "image/png", "image/webp")
+VIDEO_TYPES = ("video/mp4", "video/quicktime")
 READ = require(Permission.CATALOG_READ)
 WRITE = require(Permission.CATALOG_WRITE)
 
@@ -133,6 +137,43 @@ async def upload_photo(request: Request, actor: Actor = Depends(WRITE)) -> Respo
         UploadProductPhoto(state.media_store, state.normalize_photo), actor, bytes(data)
     )
     return Response(PhotoOut(url=url).model_dump_json(), status_code=201, media_type="application/json")
+
+
+@router.post(
+    "/products/videos",
+    status_code=201,
+    response_model=VideoOut,
+    tags=["products"],
+    summary=(
+        f"Upload a product video (raw body: video/mp4 or video/quicktime, at most {MAX_VIDEO_SECONDS} s "
+        f"and {MAX_VIDEO_BYTES // (1024 * 1024)} MB); returns its URL, to set as the product's `video`"
+    ),
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {t: {"schema": {"type": "string", "format": "binary"}} for t in VIDEO_TYPES},
+        }
+    },
+)
+async def upload_video(request: Request, actor: Actor = Depends(WRITE)) -> Response:
+    if request.headers.get("content-type", "").split(";")[0].strip() not in VIDEO_TYPES:
+        raise DomainError("send an MP4 or MOV video", code="INVALID_VIDEO")
+    too_large = f"video larger than {MAX_VIDEO_BYTES // (1024 * 1024)} MB"
+    if int(request.headers.get("content-length") or 0) > MAX_VIDEO_BYTES:
+        raise VideoTooLarge(too_large)
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_VIDEO_BYTES:
+            raise VideoTooLarge(too_large)
+    url, seconds = await run_in_threadpool(
+        UploadProductVideo(request.app.state.media_store), actor, bytes(data)
+    )
+    return Response(
+        VideoOut(url=url, duration_seconds=seconds).model_dump_json(),
+        status_code=201,
+        media_type="application/json",
+    )
 
 
 @router.post(
@@ -413,14 +454,20 @@ def patch_provider(
 
 @media_router.get(
     "/media/{key:path}",
-    summary="Public product photos (dev store; production serves them from S3/CDN)",
-    responses={200: {"content": {"image/jpeg": {}}}},
+    summary="Public product photos and videos (dev store; production serves them from S3/CDN)",
+    responses={200: {"content": {"image/jpeg": {}, "video/mp4": {}}}},
 )
 def media(key: str, request: Request) -> Response:
-    data = getattr(request.app.state.media_store, "read", lambda _k: None)(key)
-    if data is None:
-        raise NotFound("no such photo")
+    store = request.app.state.media_store
+    media_type = "video/mp4" if key.endswith(".mp4") else "image/jpeg"
     # keys are unique per upload: the file never changes
-    return Response(
-        data, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"}
-    )
+    headers = {"Cache-Control": "public, max-age=31536000, immutable"}
+    path = store.path(key) if hasattr(store, "path") else None
+    if (
+        path is not None
+    ):  # a file on disk: FileResponse answers Range requests (partial content), videos need them
+        return FileResponse(path, media_type=media_type, headers=headers)
+    data = getattr(store, "read", lambda _k: None)(key)
+    if data is None:
+        raise NotFound("no such file")
+    return Response(data, media_type=media_type, headers=headers)

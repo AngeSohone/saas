@@ -170,7 +170,19 @@ function ProductOrder({
 
   return (
     <div className="grid gap-6 md:grid-cols-2">
-      <Gallery images={page.images} alt={page.name} />
+      <div className="flex flex-col gap-3">
+        <Gallery images={page.images} alt={page.name} />
+        {page.video && (
+          <video
+            src={page.video}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={t("video.alt", { name: page.name })}
+            className="aspect-video w-full rounded-2xl bg-black"
+          />
+        )}
+      </div>
       <div className="flex flex-col gap-5">
         <div>
           <p className="text-sm text-muted">{page.shop.name}</p>

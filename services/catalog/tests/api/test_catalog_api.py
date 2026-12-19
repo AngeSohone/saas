@@ -309,3 +309,45 @@ def test_a_csv_is_previewed_then_imported_and_vendors_cannot(client, owner, vend
 
     assert client.post(url, content=fixed, headers=vendor).status_code == 403
     assert client.post("/api/v1/imports?filename=x.pdf", content=b"x", headers=owner).status_code == 422
+
+
+def _mp4(seconds: float, timescale: int = 1000) -> bytes:
+    import struct
+
+    def box(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I4s", 8 + len(body), kind) + body
+
+    mvhd = struct.pack(">B3xIIII", 0, 0, 0, timescale, int(seconds * timescale)) + b"\0" * 80
+    return box(b"ftyp", b"isom\0\0\2\0isom") + box(b"moov", box(b"mvhd", mvhd)) + box(b"mdat", b"\0" * 64)
+
+
+def test_video_upload_is_served_and_added_by_patch(client, owner, vendor):
+    h = owner | {"Content-Type": "video/mp4"}
+    r = client.post("/api/v1/products/videos", content=_mp4(12), headers=h)
+    assert r.status_code == 201, r.text
+    assert r.json()["duration_seconds"] == 12
+    url = r.json()["url"].removeprefix("http://testserver")
+    assert url.endswith(".mp4")
+    full = client.get(url)
+    assert full.status_code == 200 and full.headers["content-type"] == "video/mp4"
+    pid = client.post("/api/v1/products", json=PRODUCT, headers=owner).json()["id"]
+    patched = client.patch(
+        f"/api/v1/products/{pid}", json={"video": r.json()["url"]}, headers=owner | {"If-Match": '"1"'}
+    )
+    assert patched.json()["video"] == r.json()["url"]
+    assert client.post(
+        "/api/v1/products/videos", content=_mp4(5), headers=vendor | {"Content-Type": "video/mp4"}
+    ).status_code in (201, 403)
+
+
+def test_video_longer_than_15_seconds_or_not_a_video_is_refused(client, owner):
+    h = owner | {"Content-Type": "video/mp4"}
+    too_long = client.post("/api/v1/products/videos", content=_mp4(30), headers=h)
+    assert too_long.status_code == 422 and too_long.json()["code"] == "VIDEO_TOO_LONG"
+    assert client.post("/api/v1/products/videos", content=_mp4(15.2), headers=h).status_code == 201
+    junk = client.post("/api/v1/products/videos", content=b"%PDF-1.7", headers=h)
+    assert junk.status_code == 422 and junk.json()["code"] == "INVALID_VIDEO"
+    wrong = client.post(
+        "/api/v1/products/videos", content=_mp4(5), headers=owner | {"Content-Type": "image/png"}
+    )
+    assert wrong.status_code == 422

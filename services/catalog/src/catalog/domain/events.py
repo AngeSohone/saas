@@ -39,6 +39,7 @@ class ProductUpdated(DomainEvent):
     unit: str
     images: list[str]
     active: bool
+    video: str | None = None  # additive field (still v1): the product's clip
     variants: list[dict[str, Any]] = field(default_factory=list)
     provider_id: UUID | None = None
     tax_rate: Decimal | None = None

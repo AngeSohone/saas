@@ -50,6 +50,7 @@ class ProductRefRow(Timestamped, Table, table=True):
     description: str | None = None
     brand: str | None = Field(default=None, max_length=120)
     images: list[str] = Field(default_factory=list, sa_type=JSON)
+    video: str | None = Field(default=None, max_length=512)
     active: bool = True
     variants: dict[str, Any] = Field(default_factory=dict, sa_type=JSON)
     version: int = 0

@@ -144,6 +144,34 @@ export function useAddProductPhotos(product: Product | undefined) {
   });
 }
 
+/** Upload the product's clip (checked server-side: MP4/MOV, 15 s, 40 MB), then set it with a PATCH. */
+export function useSetProductVideo(product: Product | undefined) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async (file: File | null) => {
+      let video: string | null = null;
+      if (file) {
+        const out = await unwrap(
+          api.catalog.POST("/api/v1/products/videos", {
+            body: file as unknown as string,
+            bodySerializer: (body: unknown) => body as BodyInit,
+            headers: { "Content-Type": file.type },
+          }),
+        );
+        video = out.url;
+      }
+      return unwrap(
+        api.catalog.PATCH("/api/v1/products/{product_id}", {
+          params: { path: { product_id: product!.id } },
+          headers: ifMatch(product!.version),
+          body: { video },
+        }),
+      );
+    },
+    onSettled: () => invalidate("products"),
+  });
+}
+
 export function useArchiveProduct(product: Product | undefined) {
   const invalidate = useInvalidate();
   return useMutation({
@@ -886,6 +914,20 @@ export function useRenameShop(shopId: string) {
   });
 }
 
+export function useSetProductTypes(shopId: string) {
+  const updated = useAdminShopUpdated();
+  return useMutation({
+    mutationFn: (product_types: string[]) =>
+      unwrap(
+        api.account.PUT("/api/v1/admin/shops/{shop_id}/product-types", {
+          params: { path: { shop_id: shopId } },
+          body: { product_types },
+        }),
+      ),
+    onSuccess: updated,
+  });
+}
+
 export function useReinstateShop(shopId: string) {
   const updated = useAdminShopUpdated();
   return useMutation({
@@ -914,20 +956,6 @@ export function useRecordPayment(shopId: string) {
 }
 
 // --- marketing: product posts on social shops ------------------------------------------------------------
-export function useSetProductTypes(shopId: string) {
-  const updated = useAdminShopUpdated();
-  return useMutation({
-    mutationFn: (product_types: string[]) =>
-      unwrap(
-        api.account.PUT("/api/v1/admin/shops/{shop_id}/product-types", {
-          params: { path: { shop_id: shopId } },
-          body: { product_types },
-        }),
-      ),
-    onSuccess: updated,
-  });
-}
-
 /** The campaign prepared from a received supply (none yet: null). */
 /** Where a campaign comes from: a reception (its received products) or one product (its own post). */
 export type CampaignSource =

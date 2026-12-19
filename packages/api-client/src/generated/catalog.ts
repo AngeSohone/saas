@@ -39,6 +39,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a product video (raw body: video/mp4 or video/quicktime, at most 15 s and 40 MB); returns its URL, to set as the product's `video` */
+        post: operations["upload_video_api_v1_products_videos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports": {
         parameters: {
             query?: never;
@@ -224,7 +241,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Public product photos (dev store; production serves them from S3/CDN) */
+        /** Public product photos and videos (dev store; production serves them from S3/CDN) */
         get: operations["media_media__key__get"];
         put?: never;
         post?: never;
@@ -244,6 +261,11 @@ export interface components {
             name: string;
             /** Parent Id */
             parent_id?: string | null;
+            /**
+             * Product Type
+             * @description clothing, shoes, food, beauty, electronics, home or other: sets the variant options
+             */
+            product_type?: string | null;
         };
         /** CategoryOut */
         CategoryOut: {
@@ -256,18 +278,20 @@ export interface components {
             name: string;
             /** Parent Id */
             parent_id: string | null;
+            /** Product Type */
+            product_type?: string | null;
             /** Version */
             version: number;
         };
         /** CategoryPatchIn */
         CategoryPatchIn: {
-            /**
-             * Product Type
-             * @description clothing, shoes, food, beauty, electronics, home or other: sets the variant options
-             */
-            product_type?: string | null;
             /** Name */
             name: string;
+            /**
+             * Product Type
+             * @description Unchanged when omitted
+             */
+            product_type?: string | null;
         };
         /**
          * Currency
@@ -278,8 +302,6 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
-            /** Product Type */
-            product_type?: string | null;
         };
         /** ImportOut */
         ImportOut: {
@@ -287,11 +309,6 @@ export interface components {
              * Applied
              * @description True only when `apply` was asked and the file had no error
              */
-            /**
-             * Product Type
-             * @description Unchanged when omitted
-             */
-            product_type?: string | null;
             applied: boolean;
             /**
              * Ok
@@ -462,6 +479,8 @@ export interface components {
             tax_rate: string | null;
             /** Images */
             images: string[];
+            /** Video */
+            video?: string | null;
             /** Active */
             active: boolean;
             /** Provider Id */
@@ -486,6 +505,11 @@ export interface components {
             tax_rate?: number | string | null;
             /** Images */
             images?: string[] | null;
+            /**
+             * Video
+             * @description URL from POST /products/videos; null removes it
+             */
+            video?: string | null;
             /** Active */
             active?: boolean | null;
             /**
@@ -671,6 +695,13 @@ export interface components {
             /** @description Owners only */
             cost_price?: components["schemas"]["MoneyModel"] | null;
         };
+        /** VideoOut */
+        VideoOut: {
+            /** Url */
+            url: string;
+            /** Duration Seconds */
+            duration_seconds: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -772,6 +803,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PhotoOut"];
+                };
+            };
+        };
+    };
+    upload_video_api_v1_products_videos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "video/mp4": string;
+                "video/quicktime": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoOut"];
                 };
             };
         };
@@ -1289,6 +1345,7 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                     "image/jpeg": unknown;
+                    "video/mp4": unknown;
                 };
             };
             /** @description Validation Error */

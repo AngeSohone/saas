@@ -193,6 +193,7 @@ class ProductRef:
     description: str | None = None
     brand: str | None = None
     images: list[str] = field(default_factory=list)
+    video: str | None = None  # the product's clip (15 s at most), shown on the storefront
     active: bool = True
     variants: dict[UUID, VariantInfo] = field(default_factory=dict)
     version: int = 0

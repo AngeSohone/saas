@@ -12,7 +12,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from catalog.domain.model import InvalidImage
 
 MAX_SIDE = 1600  # Meta/TikTok accept >= 500 px; bigger only costs bandwidth
-KEY = re.compile(r"^products/[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg$")
+KEY = re.compile(r"^products/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|mp4)$")
 Image.MAX_IMAGE_PIXELS = 50_000_000  # refuse decompression bombs
 
 
@@ -61,6 +61,13 @@ class LocalMediaStore:
             return None
         path = self.root / key
         return path.read_bytes() if path.is_file() else None
+
+    def path(self, key: str) -> Path | None:
+        """The file itself, served with Range support (Safari will not play a video without it)."""
+        if not KEY.match(key):
+            return None
+        path = self.root / key
+        return path if path.is_file() else None
 
 
 class MemoryMediaStore:

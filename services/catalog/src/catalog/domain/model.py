@@ -245,6 +245,7 @@ class Product(AggregateRoot):
     unit: Unit = Unit.PIECE
     tax_rate: Decimal | None = None  # None: shop default
     images: list[str] = field(default_factory=list)
+    video: str | None = None  # one short clip (15 s at most), uploaded with POST /products/videos
     active: bool = True
     provider_id: UUID | None = None  # main (usual) provider; supply history lives in inventory
     version: int = 1
@@ -385,6 +386,14 @@ class Product(AggregateRoot):
                 if len(value) > MAX_IMAGES:
                     raise DomainError(f"at most {MAX_IMAGES} images", code="TOO_MANY_IMAGES")
                 self.images = list(value)
+            elif key == "video":
+                if value is not None and not (
+                    isinstance(value, str)
+                    and 0 < len(value) <= 512
+                    and value.startswith(("http://", "https://"))
+                ):
+                    raise DomainError("video must be the URL of an uploaded video", code="INVALID_VIDEO")
+                self.video = value
             elif key == "active":
                 self.active = bool(value)
             else:
@@ -420,6 +429,7 @@ class Product(AggregateRoot):
                 brand=self.brand,
                 unit=self.unit.value,
                 images=self.images,
+                video=self.video,
                 active=self.active,
                 variants=[v.snapshot() for v in self.variants],
                 provider_id=self.provider_id,

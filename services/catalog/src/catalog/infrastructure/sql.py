@@ -85,6 +85,7 @@ def _product(row: ProductRow, variants: list[VariantRow]) -> Product:
         unit=Unit(row.unit),
         tax_rate=row.tax_rate,
         images=list(row.images),
+        video=row.video,
         active=row.active,
         provider_id=row.provider_id,
         version=row.version,
@@ -207,6 +208,7 @@ class SqlProductRepository(TrackingRepository):
         row.name, row.category_id, row.brand = product.name, product.category_id, product.brand
         row.description, row.unit, row.tax_rate = product.description, product.unit.value, product.tax_rate
         row.images, row.active, row.version = list(product.images), product.active, product.version
+        row.video = product.video
         row.provider_id = product.provider_id
         self._s.add(row)
         self._s.flush()
@@ -257,18 +259,18 @@ class SqlCategoryRepository(TrackingRepository):
                 shop_id=category.shop_id,
                 name=category.name,
                 parent_id=category.parent_id,
+                product_type=category.product_type,
                 version=category.version,
             )
-                product_type=category.product_type,
         )
         self._track(category)
 
     def save(self, category: Category) -> None:
         row = _lock(self._s, CategoryRow, category.id, category.version)
         row.name, row.parent_id = category.name, category.parent_id
+        row.product_type = category.product_type
         row.version = category.version = category.version + 1
         self._s.add(row)
-        row.product_type = category.product_type
         self._track(category)
 
 

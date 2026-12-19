@@ -4,6 +4,7 @@ import { Archive, Pencil, Printer } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { ProductPhotos } from "@/components/product-photos";
+import { ProductVideo } from "@/components/product-video";
 import { ProductSocialCard } from "@/components/social-publish";
 import { useToast } from "@/components/toast";
 import { Badge, Button, Card, CardTitle, ErrorBanner, PageHeader, Spinner, Table, Td, Th } from "@/components/ui";
@@ -88,6 +89,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
       {p.description && <p className="mb-6 max-w-3xl whitespace-pre-line text-muted">{p.description}</p>}
       <div className="flex flex-col gap-6">
         <ProductPhotos product={p} />
+        <ProductVideo product={p} />
         {p.active && (
           <ProductPayLink productId={p.id} name={p.name} variants={p.variants.filter((v) => v.active)} />
         )}

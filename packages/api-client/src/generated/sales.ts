@@ -1801,6 +1801,11 @@ export interface components {
             brand: string | null;
             /** Images */
             images: string[];
+            /**
+             * Video
+             * @description Clip of the product (15 seconds at most)
+             */
+            video?: string | null;
             /** Variants */
             variants: components["schemas"]["VariantPublicOut"][];
             /**

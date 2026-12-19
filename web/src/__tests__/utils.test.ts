@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { formatAttributes, parseAttributes, variantLabel } from "@/lib/utils";
+import { videoProblem } from "@/components/product-video";
 
 describe("attributes", () => {
   it("parses 'k=v, k=v' and formats it back", () => {
@@ -35,5 +36,19 @@ describe("variant generator", () => {
     expect(guessType([{ taille: "M" }])).toBe("clothing");
     expect(guessType([{ matière: "coton" }])).toBe("other");
     expect(guessType([{}])).toBe("clothing");
+  });
+});
+
+describe("videoProblem", () => {
+  const mp4 = { type: "video/mp4", size: 5 * 1024 * 1024 };
+  it("accepts a short MP4 or MOV", () => {
+    expect(videoProblem(mp4, 12)).toBeNull();
+    expect(videoProblem({ ...mp4, type: "video/quicktime" }, 15.2)).toBeNull();
+  });
+  it("refuses a long, heavy, unreadable or other file", () => {
+    expect(videoProblem(mp4, 30)).toBe("tooLong");
+    expect(videoProblem({ ...mp4, size: 41 * 1024 * 1024 }, 5)).toBe("tooBig");
+    expect(videoProblem(mp4, null)).toBe("unreadable");
+    expect(videoProblem({ ...mp4, type: "video/webm" }, 5)).toBe("wrongType");
   });
 });
