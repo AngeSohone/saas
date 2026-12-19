@@ -587,6 +587,44 @@ export function useUpdateShop() {
   });
 }
 
+/** The shop's logo: the image goes through the catalogue's photo upload (resized, metadata removed), then the
+ * shop profile points to it. `null` removes it. */
+export function useSetShopLogo(shop: { version: number }) {
+  const invalidate = useInvalidate();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (file: File | null) => {
+      const none = {
+        clear_free_delivery: false,
+        clear_express: false,
+        clear_logo: false,
+      };
+      let body: ShopPatch = { ...none, clear_logo: true };
+      if (file) {
+        const { url } = await unwrap(
+          api.catalog.POST("/api/v1/products/photos", {
+            body: file as unknown as string,
+            bodySerializer: (b: unknown) => b as BodyInit,
+            headers: { "Content-Type": file.type },
+          }),
+        );
+        body = { ...none, logo: url };
+      }
+      return unwrap(
+        api.account.PATCH("/api/v1/shop", {
+          headers: ifMatch(shop.version),
+          body,
+        }),
+      );
+    },
+    onSettled: () =>
+      Promise.all([
+        invalidate("shop"),
+        queryClient.invalidateQueries({ queryKey: ["me"] }),
+      ]),
+  });
+}
+
 export function useCreateShop() {
   const queryClient = useQueryClient();
   return useMutation({

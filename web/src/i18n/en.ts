@@ -1128,6 +1128,17 @@ const en: Messages = {
     wrongType: "Pick an MP4 or MOV video.",
     unreadable: "This video cannot be read: try an MP4 file.",
   },
+  shopLogo: {
+    title: "Shop logo",
+    add: "Add a logo",
+    replace: "Change the logo",
+    remove: "Remove the logo",
+    saved: "Logo saved",
+    removed: "Logo removed",
+    alt: "Logo of {{name}}",
+    hint: "JPEG, PNG or WebP, 10 MB at most. It appears on your catalogue, your payment pages and the preview of shared links.",
+    refused: "Pick a JPEG, PNG or WebP image of 10 MB at most.",
+  },
   photos: {
     title: "Photos",
     add: "Add photos",

@@ -185,7 +185,16 @@ function ProductOrder({
       </div>
       <div className="flex flex-col gap-5">
         <div>
-          <p className="text-sm text-muted">{page.shop.name}</p>
+          <p className="flex items-center gap-2 text-sm text-muted">
+            {page.shop.logo && (
+              <img
+                src={page.shop.logo}
+                alt=""
+                className="size-6 rounded-md border border-line bg-white object-contain"
+              />
+            )}
+            {page.shop.name}
+          </p>
           <h1 className="font-display text-2xl font-semibold">{page.name}</h1>
           {page.brand && <p className="text-sm text-muted">{page.brand}</p>}
           <p className="mt-2 text-2xl font-semibold tabular-nums">

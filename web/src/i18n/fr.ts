@@ -1141,6 +1141,17 @@ const fr = {
     wrongType: "Choisissez une vidéo MP4 ou MOV.",
     unreadable: "Impossible de lire cette vidéo : essayez un fichier MP4.",
   },
+  shopLogo: {
+    title: "Logo de la boutique",
+    add: "Ajouter un logo",
+    replace: "Changer le logo",
+    remove: "Retirer le logo",
+    saved: "Logo enregistré",
+    removed: "Logo retiré",
+    alt: "Logo de {{name}}",
+    hint: "JPEG, PNG ou WebP, 10 Mo au plus. Il s'affiche sur votre catalogue, vos pages de paiement et l'aperçu des liens partagés.",
+    refused: "Choisissez une image JPEG, PNG ou WebP de 10 Mo au plus.",
+  },
   photos: {
     title: "Photos",
     add: "Ajouter des photos",

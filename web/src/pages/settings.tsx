@@ -8,6 +8,7 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { OwnSocialAccountsCard } from "@/components/own-social";
+import { ShopLogoCard } from "@/components/shop-logo";
 import { PayoutCard, SubscriptionCard } from "@/components/plan";
 import { useToast } from "@/components/toast";
 import {
@@ -39,6 +40,7 @@ export function SettingsPage() {
       <SubscriptionCard />
       <PayoutCard />
       <OwnSocialAccountsCard />
+      <ShopLogoCard key={`logo-${shop.data.version}`} shop={shop.data} />
       <ShopForm key={shop.data.version} shop={shop.data} />
     </>
   );
@@ -94,6 +96,7 @@ function ShopForm({ shop }: { shop: Shop }) {
         express_fee:
           expressMinor && expressMinor > 0 ? expressMinor : undefined,
         clear_express: !expressFee.trim(),
+        clear_logo: false,
       },
     });
     toast(t("settings.saved"));

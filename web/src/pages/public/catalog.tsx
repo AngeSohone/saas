@@ -90,9 +90,18 @@ export function CatalogPage({
 
   return (
     <div className="flex flex-col gap-5">
-      <header>
-        <h1 className="font-display text-2xl font-semibold">{shop.name}</h1>
-        <p className="text-sm text-muted">{t("catalogPage.subtitle")}</p>
+      <header className="flex items-center gap-3">
+        {shop.logo && (
+          <img
+            src={shop.logo}
+            alt=""
+            className="size-14 rounded-xl border border-line bg-white object-contain"
+          />
+        )}
+        <div>
+          <h1 className="font-display text-2xl font-semibold">{shop.name}</h1>
+          <p className="text-sm text-muted">{t("catalogPage.subtitle")}</p>
+        </div>
       </header>
       <div
         className={
