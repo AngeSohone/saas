@@ -65,6 +65,26 @@ class GetShopOverview:
 
 
 @dataclass(frozen=True)
+class RenameShop:
+    """A platform admin renames a shop. Its address (slug) stays: links and QR codes keep working."""
+
+    uow: UowFactory
+
+    def __call__(self, operator: Operator, shop_id: UUID, *, name: str) -> ShopOverview:
+        operator.require_admin()
+        with self.uow(shop_id) as uow:
+            shop = uow.shops.get(shop_id)
+            if shop is None:
+                raise NotFound("shop not found")
+            shop.update_profile(name=name)
+            uow.shops.save(shop)
+            uow.commit()
+            return ShopOverview(
+                shop, uow.subscriptions.get(shop_id), uow.invitations.pending_for_shop(shop_id)
+            )
+
+
+@dataclass(frozen=True)
 class CreateShopForOwner:
     """Open a shop and invite its owner: Business plan (every feature, no limit) for the trial length."""
 

@@ -378,6 +378,10 @@ class AdminShopCreateIn(BaseModel):
     plan: Plan = Plan.BUSINESS  # the plan during the trial: every feature by default
 
 
+class AdminShopRenameIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+
+
 class AdminShopCreatedOut(BaseModel):
     shop: AdminShopOut
     invitation_url: str

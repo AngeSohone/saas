@@ -281,6 +281,7 @@ function OpenShopDialog({
       currency,
       owner_email: email.trim(),
       trial_days: Number(days),
+      plan: "business", // the owner gets every feature for the trial
     });
   }
 

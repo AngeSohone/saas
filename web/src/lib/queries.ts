@@ -872,6 +872,20 @@ export function useSuspendShop(shopId: string) {
   });
 }
 
+export function useRenameShop(shopId: string) {
+  const updated = useAdminShopUpdated();
+  return useMutation({
+    mutationFn: (name: string) =>
+      unwrap(
+        api.account.PATCH("/api/v1/admin/shops/{shop_id}", {
+          params: { path: { shop_id: shopId } },
+          body: { name },
+        }),
+      ),
+    onSuccess: updated,
+  });
+}
+
 export function useReinstateShop(shopId: string) {
   const updated = useAdminShopUpdated();
   return useMutation({

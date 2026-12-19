@@ -1455,6 +1455,13 @@ const en: Messages = {
       copied: "Link copied",
       empty: "No shops yet.",
       owners: "Owners",
+      rename: {
+        title: "Shop name",
+        label: "Name",
+        hint: "Its address ({{slug}}) does not change: links and QR codes already shared keep working.",
+        save: "Save",
+        saved: "Shop name updated",
+      },
       pendingOwner: "Pending invitation: {{email}}",
       members: "{{count}} member(s)",
       plan: "Plan",

@@ -45,6 +45,7 @@ import {
   usePlans,
   useRecordPayment,
   useReinstateShop,
+  useRenameShop,
   useShopPayments,
   useSuspendShop,
 } from "@/lib/queries";
@@ -111,6 +112,7 @@ export function AdminShopPage({ shopId }: { shopId: string }) {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">
           {/* keyed by version: the forms restart from the saved state after each change */}
+          <NameCard key={`name-${s.name}`} shop={s} />
           <PlanCard key={`plan-${s.subscription?.version}`} shop={s} />
           <ShopPaymentsCard shop={s} />
           <FeaturesCard shop={s} />
@@ -126,6 +128,52 @@ export function AdminShopPage({ shopId }: { shopId: string }) {
         </div>
       </div>
     </>
+  );
+}
+
+function NameCard({ shop }: { shop: AdminShop }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const rename = useRenameShop(shop.id);
+  const [name, setName] = useState(shop.name);
+  const changed = name.trim() !== "" && name.trim() !== shop.name;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    await rename.mutateAsync(name.trim());
+    toast(t("admin.shops.rename.saved"));
+  }
+
+  return (
+    <Card>
+      <CardTitle>{t("admin.shops.rename.title")}</CardTitle>
+      <form
+        className="flex flex-col gap-3 sm:flex-row sm:items-end"
+        onSubmit={(e) => void submit(e).catch(() => {})}
+      >
+        <div className="flex-1">
+          <Field
+            label={t("admin.shops.rename.label")}
+            hint={t("admin.shops.rename.hint", { slug: shop.slug })}
+            error={fieldError(rename.error, "name")}
+          >
+            {(p) => (
+              <Input
+                {...p}
+                value={name}
+                maxLength={120}
+                required
+                onChange={(e) => setName(e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
+        <Button type="submit" disabled={!changed} loading={rename.isPending}>
+          {t("admin.shops.rename.save")}
+        </Button>
+      </form>
+      <ErrorBanner error={rename.error} />
+    </Card>
   );
 }
 

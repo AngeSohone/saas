@@ -1186,6 +1186,62 @@
             }
           }
         }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Rename a shop (its address stays the same)",
+        "operationId": "rename_shop_api_v1_admin_shops__shop_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminShopRenameIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminShopOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/admin/shops/{shop_id}/subscription": {
@@ -1496,6 +1552,10 @@
             "minimum": 1.0,
             "title": "Trial Days",
             "default": 30
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan",
+            "default": "business"
           }
         },
         "type": "object",
@@ -1612,6 +1672,21 @@
           "subscription"
         ],
         "title": "AdminShopOut"
+      },
+      "AdminShopRenameIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "AdminShopRenameIn"
       },
       "AuthzOut": {
         "properties": {

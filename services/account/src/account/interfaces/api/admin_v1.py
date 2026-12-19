@@ -20,6 +20,7 @@ from account.interfaces.api.schemas import (
     AdminShopCreatedOut,
     AdminShopCreateIn,
     AdminShopOut,
+    AdminShopRenameIn,
     IntegrationOut,
     IntegrationPatchIn,
     PaymentOut,
@@ -224,6 +225,27 @@ def get_shop(shop_id: UUID, request: Request, operator: uc.Operator = Depends(_o
         out.model_dump_json(),
         media_type="application/json",
         headers={"ETag": strong_etag(version), "Cache-Control": NO_STORE},
+    )
+
+
+@router.patch(
+    "/admin/shops/{shop_id}",
+    response_model=AdminShopOut,
+    summary="Rename a shop (its address stays the same)",
+)
+def rename_shop(
+    shop_id: UUID, body: AdminShopRenameIn, request: Request, operator: uc.Operator = Depends(_operator)
+) -> Response:
+    overview = shops_uc.RenameShop(request.app.state.uow_factory)(operator, shop_id, name=body.name)
+    _invalidate_authz(request, shop_id)
+    out = _shop_out(request, overview)
+    return Response(
+        out.model_dump_json(),
+        media_type="application/json",
+        headers={
+            "ETag": strong_etag(overview.subscription.version if overview.subscription else 0),
+            "Cache-Control": NO_STORE,
+        },
     )
 
 

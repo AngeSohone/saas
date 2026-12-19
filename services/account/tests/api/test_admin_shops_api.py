@@ -305,3 +305,26 @@ def test_a_shop_opened_by_an_admin_gives_its_owner_every_feature_by_default(clie
         "/api/v1/shop/subscription", headers=auth_headers(tokens, KOFI, shop_id=shop_id, role=Role.OWNER)
     ).json()
     assert mine["max_users"] is None
+
+
+def test_an_admin_renames_a_shop_and_keeps_its_address(client, tokens, admin):
+    shop = open_shop(client, admin)["shop"]
+    r = client.patch(
+        f"/api/v1/admin/shops/{shop['id']}", headers=admin, json={"name": "  Chez   Awa & Fils "}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["name"] == "Chez Awa & Fils" and r.json()["slug"] == shop["slug"]
+    assert client.get(f"/api/v1/admin/shops/{shop['id']}", headers=admin).json()["name"] == "Chez Awa & Fils"
+    assert (
+        client.patch(f"/api/v1/admin/shops/{shop['id']}", headers=admin, json={"name": " "}).status_code
+        == 422
+    )
+
+
+def test_only_platform_admins_rename_shops(client, tokens, admin):
+    shop = open_shop(client, admin)["shop"]
+    r = client.patch(
+        f"/api/v1/admin/shops/{shop['id']}", headers=user(tokens, AWA, OWNER_EMAIL), json={"name": "X"}
+    )
+    assert r.status_code == 403
+    assert client.get(f"/api/v1/admin/shops/{shop['id']}", headers=admin).json()["name"] == "Boutique Awa"

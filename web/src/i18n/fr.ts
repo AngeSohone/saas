@@ -1478,6 +1478,13 @@ const fr = {
       copied: "Lien copié",
       empty: "Aucune boutique pour l'instant.",
       owners: "Propriétaires",
+      rename: {
+        title: "Nom de la boutique",
+        label: "Nom",
+        hint: "Son adresse ({{slug}}) ne change pas : les liens et QR codes déjà diffusés restent valables.",
+        save: "Enregistrer",
+        saved: "Nom de la boutique mis à jour",
+      },
       pendingOwner: "Invitation en attente : {{email}}",
       members: "{{count}} membre(s)",
       plan: "Offre",

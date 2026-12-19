@@ -402,7 +402,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Rename a shop (its address stays the same) */
+        patch: operations["rename_shop_api_v1_admin_shops__shop_id__patch"];
         trace?: never;
     };
     "/api/v1/admin/shops/{shop_id}/subscription": {
@@ -486,6 +487,8 @@ export interface components {
              * @default 30
              */
             trial_days: number;
+            /** @default business */
+            plan: components["schemas"]["Plan"];
         };
         /** AdminShopCreatedOut */
         AdminShopCreatedOut: {
@@ -531,6 +534,11 @@ export interface components {
              */
             pending_owner?: string | null;
             subscription: components["schemas"]["SubscriptionOut"] | null;
+        };
+        /** AdminShopRenameIn */
+        AdminShopRenameIn: {
+            /** Name */
+            name: string;
         };
         /** AuthzOut */
         AuthzOut: {
@@ -2002,6 +2010,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminShopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_shop_api_v1_admin_shops__shop_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminShopRenameIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
