@@ -651,6 +651,57 @@
         }
       }
     },
+    "/api/v1/meta/portfolio": {
+      "get": {
+        "tags": [
+          "account",
+          "meta"
+        ],
+        "summary": "The private portfolio, for whoever holds a valid link (24 h)",
+        "operationId": "portfolio_api_v1_meta_portfolio_get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "default": "",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "unknown link"
+          },
+          "410": {
+            "description": "expired link"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/shop/billing": {
       "get": {
         "tags": [
@@ -929,6 +980,32 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/admin/portfolio-links": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Create a link to the private portfolio, valid for 24 hours",
+        "operationId": "create_portfolio_link_api_v1_admin_portfolio_links_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioLinkOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/admin/plans": {
@@ -2514,6 +2591,51 @@
           "monthly"
         ],
         "title": "PlanPriceOut"
+      },
+      "PortfolioLinkOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "The link to share: it opens the private portfolio"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At",
+            "description": "The link stops working at this time (24 hours after creation)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "PortfolioLinkOut"
+      },
+      "PortfolioOut": {
+        "properties": {
+          "i18n": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "object",
+            "title": "I18N"
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "i18n",
+          "data"
+        ],
+        "title": "PortfolioOut",
+        "description": "The private portfolio: texts in each language and the data the page draws from."
       },
       "Provider": {
         "type": "string",

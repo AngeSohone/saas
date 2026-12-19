@@ -233,6 +233,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/meta/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The private portfolio, for whoever holds a valid link (24 h) */
+        get: operations["portfolio_api_v1_meta_portfolio_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shop/billing": {
         parameters: {
             query?: never;
@@ -317,6 +334,23 @@ export interface paths {
         head?: never;
         /** Configure an integration (secrets are write-only; If-Match once configured) */
         patch: operations["patch_integration_api_v1_admin_integrations__provider__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/portfolio-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a link to the private portfolio, valid for 24 hours */
+        post: operations["create_portfolio_link_api_v1_admin_portfolio_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/plans": {
@@ -925,6 +959,36 @@ export interface components {
         PlanPriceOut: {
             plan: components["schemas"]["Plan"];
             monthly: components["schemas"]["MoneyModel"];
+        };
+        /** PortfolioLinkOut */
+        PortfolioLinkOut: {
+            /**
+             * Url
+             * @description The link to share: it opens the private portfolio
+             */
+            url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             * @description The link stops working at this time (24 hours after creation)
+             */
+            expires_at: string;
+        };
+        /**
+         * PortfolioOut
+         * @description The private portfolio: texts in each language and the data the page draws from.
+         */
+        PortfolioOut: {
+            /** I18N */
+            i18n: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
         };
         /**
          * Provider
@@ -1605,6 +1669,51 @@ export interface operations {
             };
         };
     };
+    portfolio_api_v1_meta_portfolio_get: {
+        parameters: {
+            query?: {
+                token?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioOut"];
+                };
+            };
+            /** @description unknown link */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description expired link */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     shop_billing_api_v1_shop_billing_get: {
         parameters: {
             query?: never;
@@ -1775,6 +1884,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_portfolio_link_api_v1_admin_portfolio_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioLinkOut"];
                 };
             };
         };

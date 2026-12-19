@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from uuid import UUID
 
-from fastapi import BackgroundTasks, Depends, Header, Request, Response
+from fastapi import BackgroundTasks, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from gnango_kernel.errors import PermissionDenied
 from gnango_kernel.markets import SUPPORTED_COUNTRIES, country_profile
@@ -17,7 +17,11 @@ from gnango_web.schemas import MoneyModel
 from gnango_web.versioning import api_router
 
 from account.application import billing as billing_uc
+from account.application import portfolio as portfolio_uc
 from account.application import use_cases as uc
+from account.domain.portfolio_link import LinkState
+from account.infrastructure.portfolio_content import DATA as PORTFOLIO_DATA
+from account.infrastructure.portfolio_content import I18N as PORTFOLIO_I18N
 from account.interfaces.api.schemas import (
     AuthzOut,
     BillingOut,
@@ -32,6 +36,7 @@ from account.interfaces.api.schemas import (
     PaymentOut,
     PayoutAccountIn,
     PlanPriceOut,
+    PortfolioOut,
     SandboxOutcomeIn,
     ShopCreateIn,
     ShopOut,
@@ -304,6 +309,40 @@ def client_config(request: Request) -> JSONResponse:
 def countries() -> JSONResponse:
     body = [CountryOut.of(country_profile(c)).model_dump(mode="json") for c in SUPPORTED_COUNTRIES]
     return JSONResponse(body, headers={"Cache-Control": "public, max-age=3600"})
+
+
+@router.get(
+    "/meta/portfolio",
+    response_model=PortfolioOut,
+    summary="The private portfolio, for whoever holds a valid link (24 h)",
+    tags=["meta"],
+    responses={404: {"description": "unknown link"}, 410: {"description": "expired link"}},
+)
+def portfolio(request: Request, token: str = Query(default="", max_length=200)) -> JSONResponse:
+    state = request.app.state
+    headers = {"Cache-Control": NO_STORE, "X-Robots-Tag": "noindex, nofollow"}
+    verdict = portfolio_uc.CheckPortfolioLink(state.settings.portfolio_secret, state.clock)(token)
+    if verdict is not LinkState.VALID:
+        expired = verdict is LinkState.EXPIRED
+        return JSONResponse(
+            {
+                "type": "https://docs.gnango.app/problems/portfolio-link",
+                "title": "Link expired" if expired else "Link not found",
+                "status": 410 if expired else 404,
+                "code": "LINK_EXPIRED" if expired else "LINK_INVALID",
+            },
+            status_code=410 if expired else 404,
+            media_type="application/problem+json",
+            headers=headers,
+        )
+    s = state.settings
+    data = {
+        **PORTFOLIO_DATA,
+        "name": s.portfolio_name,
+        "email": s.portfolio_email,
+        "calendly": s.portfolio_calendly_url,
+    }
+    return JSONResponse({"i18n": PORTFOLIO_I18N, "data": data}, headers=headers)
 
 
 # --- billing (owners) ---------------------------------------------------------------------------------------

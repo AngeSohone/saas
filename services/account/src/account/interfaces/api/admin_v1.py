@@ -13,6 +13,7 @@ from gnango_web.versioning import api_router
 from account.application import billing as billing_uc
 from account.application import integrations as uc
 from account.application import platform_shops as shops_uc
+from account.application import portfolio as portfolio_uc
 from account.interfaces.api.schemas import (
     AdminShopCreatedOut,
     AdminShopCreateIn,
@@ -21,6 +22,7 @@ from account.interfaces.api.schemas import (
     IntegrationPatchIn,
     PaymentOut,
     PlanOut,
+    PortfolioLinkOut,
     RecordPaymentIn,
     SubscriptionOut,
     SubscriptionPatchIn,
@@ -88,6 +90,26 @@ def patch_integration(
         secrets=body.secrets,
     )
     return _out(integration)
+
+
+@router.post(
+    "/admin/portfolio-links",
+    status_code=201,
+    response_model=PortfolioLinkOut,
+    summary="Create a link to the private portfolio, valid for 24 hours",
+)
+def create_portfolio_link(request: Request, operator: uc.Operator = Depends(_operator)) -> Response:
+    state = request.app.state
+    issued = portfolio_uc.CreatePortfolioLink(state.settings.portfolio_secret, state.clock)(operator)
+    out = PortfolioLinkOut(
+        url=f"{state.settings.web_app_url}/portfolio?t={issued.token}", expires_at=issued.expires_at
+    )
+    return Response(
+        out.model_dump_json(),
+        status_code=201,
+        media_type="application/json",
+        headers={"Cache-Control": NO_STORE},
+    )
 
 
 # --- shops, plans and subscriptions -------------------------------------------------------------------------

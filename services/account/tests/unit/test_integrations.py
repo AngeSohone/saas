@@ -144,4 +144,7 @@ def test_encryption_keys_are_mandatory_outside_dev():
     with pytest.raises(ValueError):
         AccountSettings(environment="prod")
     key = Fernet.generate_key().decode()
-    assert AccountSettings(environment="prod", integrations_encryption_keys=key).encryption_keys == [key]
+    prod = AccountSettings(
+        environment="prod", integrations_encryption_keys=key, portfolio_link_secret="p" * 32
+    )
+    assert prod.encryption_keys == [key]

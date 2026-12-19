@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from gnango_kernel.markets import CountryProfile, Market
@@ -501,3 +501,15 @@ class RecordPaymentIn(BaseModel):
     method: PaymentMethod
     amount: MoneyModel | None = Field(default=None, description="Defaults to the plan's price")
     reference: str | None = Field(default=None, max_length=120)
+
+
+class PortfolioLinkOut(BaseModel):
+    url: str = Field(description="The link to share: it opens the private portfolio")
+    expires_at: datetime = Field(description="The link stops working at this time (24 hours after creation)")
+
+
+class PortfolioOut(BaseModel):
+    """The private portfolio: texts in each language and the data the page draws from."""
+
+    i18n: dict[str, dict[str, Any]]
+    data: dict[str, Any]

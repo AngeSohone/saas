@@ -22,6 +22,14 @@ class AccountSettings(ServiceSettings):
     # Unset: on in dev, off elsewhere. Refused outside dev.
     payments_sandbox: bool | None = None
 
+    # Private portfolio: links to it are signed with this secret and expire after 24 h.
+    # Dev has a built-in one; elsewhere it must be set (32+ characters).
+    # Generate: python -c "import secrets; print(secrets.token_urlsafe(48))"
+    portfolio_link_secret: SecretStr = SecretStr("")
+    portfolio_name: str = "Ange SOHONE"
+    portfolio_email: str = "me@gnango.com"
+    portfolio_calendly_url: str = ""  # your Calendly page; empty: no booking section
+
     # Invitation emails: any SMTP provider. No SMTP_HOST: nothing is sent, the API only returns the link.
     smtp_host: str | None = None
     smtp_port: int = 587
@@ -38,6 +46,11 @@ class AccountSettings(ServiceSettings):
             self.integrations_encryption_keys = SecretStr(DEV_KEY)
         elif not keys or DEV_KEY in keys:
             raise ValueError("INTEGRATIONS_ENCRYPTION_KEYS must be set (and not the dev key) outside dev")
+        secret = self.portfolio_link_secret.get_secret_value()
+        if self.environment == "dev" and not secret:
+            self.portfolio_link_secret = SecretStr("dev-only-portfolio-link-secret-do-not-use-in-prod")
+        elif len(secret) < 32:
+            raise ValueError("PORTFOLIO_LINK_SECRET must be set (32+ characters) outside dev")
         if (
             self.smtp_security == "none"
             and self.environment != "dev"
@@ -49,6 +62,10 @@ class AccountSettings(ServiceSettings):
         elif self.payments_sandbox and self.environment != "dev":
             raise ValueError("PAYMENTS_SANDBOX takes no real money: it is refused outside dev")
         return self
+
+    @property
+    def portfolio_secret(self) -> bytes:
+        return self.portfolio_link_secret.get_secret_value().encode()
 
     @property
     def encryption_keys(self) -> list[str]:
