@@ -296,16 +296,30 @@ export function CatalogPage({
                       )}
                       <div className="flex flex-1 flex-col gap-1 px-3 pt-3 pb-2">
                         <p className="font-medium">{item.name}</p>
-                        {item.price_from && (
-                          <p className="text-sm font-semibold tabular-nums">
-                            {item.several_prices && (
-                              <span className="font-normal text-muted">
-                                {t("catalogPage.from")}{" "}
-                              </span>
-                            )}
-                            {formatMoney(item.price_from, locale())}
-                          </p>
-                        )}
+                        {(() => {
+                          // with several variants to choose from, the price is the picked variant's
+                          const choices = (item.variants ?? []).filter(
+                            (v) => v.available,
+                          );
+                          const chosen =
+                            choices.length > 1
+                              ? (choices.find(
+                                  (v) => v.variant_id === picked[item.product_id],
+                                ) ?? choices[0])
+                              : undefined;
+                          const price = chosen?.price ?? item.price_from;
+                          if (!price) return null;
+                          return (
+                            <p className="text-sm font-semibold tabular-nums">
+                              {!chosen && item.several_prices && (
+                                <span className="font-normal text-muted">
+                                  {t("catalogPage.from")}{" "}
+                                </span>
+                              )}
+                              {formatMoney(price, locale())}
+                            </p>
+                          );
+                        })()}
                         {!item.available && (
                           <Badge>{t("catalogPage.soldOut")}</Badge>
                         )}
@@ -333,7 +347,7 @@ export function CatalogPage({
                               .filter((v) => v.available)
                               .map((v) => (
                                 <option key={v.variant_id} value={v.variant_id}>
-                                  {v.label} · {formatMoney(v.price, locale())}
+                                  {v.label}
                                 </option>
                               ))}
                           </Select>
