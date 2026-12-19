@@ -33,6 +33,7 @@ import { CustomerDetailPage, CustomersPage } from "@/pages/customers";
 import { PublicLayout, PublicNotFound } from "@/pages/public/layout";
 import { useShopBySlug } from "@/lib/sales-queries";
 import { hostShopSlug } from "@/lib/shop-host";
+import { PortfolioPage } from "@/pages/public/portfolio";
 import { CartPage } from "@/pages/public/cart";
 import { CatalogPage } from "@/pages/public/catalog";
 import { CourierPage } from "@/pages/public/courier";
@@ -89,6 +90,7 @@ function Gate() {
         <ShopHome slug={hostShopSlug} />
       </PublicLayout>
     );
+  if (pathname === "/portfolio") return <PortfolioPage />;
   if (PUBLIC_PREFIXES.some((p) => pathname.startsWith(p)))
     return (
       <PublicLayout>
