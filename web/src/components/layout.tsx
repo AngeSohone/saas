@@ -24,6 +24,7 @@ import {
   Users,
   Warehouse,
   X,
+  Link2,
 } from "lucide-react";
 import { type ComponentType, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -234,6 +235,12 @@ export function AppShell() {
       to: "/admin/integrations",
       label: t("nav.integrations"),
       icon: Plug,
+      admin: true,
+    },
+    {
+      to: "/admin/portfolio",
+      label: t("nav.adminPortfolio"),
+      icon: Link2,
       admin: true,
     },
   ];

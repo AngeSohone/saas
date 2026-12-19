@@ -630,6 +630,24 @@ export function useRevokeInvitation() {
   });
 }
 
+/** The private portfolio: the API sends it only for a valid link token (404 unknown, 410 expired). */
+export function usePortfolio(token: string) {
+  return useQuery({
+    queryKey: ["portfolio", token],
+    queryFn: () => unwrap(api.account.GET("/api/v1/meta/portfolio", { params: { query: { token } } })),
+    enabled: Boolean(token),
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+/** Admin: a link to the private portfolio, valid for 24 hours. */
+export function useCreatePortfolioLink() {
+  return useMutation({
+    mutationFn: () => unwrap(api.account.POST("/api/v1/admin/portfolio-links")),
+  });
+}
+
 // --- platform administration (Keycloak realm role admin) ---------------------------------------------------
 export function useIntegrations() {
   return useQuery({

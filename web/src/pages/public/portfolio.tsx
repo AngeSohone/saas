@@ -1,12 +1,32 @@
 import { Award, Bot, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, MousePointerClick, Cloud, Code2, Database, Layers, Network as NetworkIcon, Sparkles, FileCode2, Globe, Mail, MapPin, Workflow } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { config } from "@/config";
-import { LANGUAGES } from "@/i18n";
+import { isApiError } from "@gnango/api-client";
+
+import { PageLoader } from "@/components/ui";
+import i18n, { LANGUAGES } from "@/i18n";
+import { usePortfolio } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
-const LINKEDIN = "https://www.linkedin.com/in/angesohone";
+/** What the server sends besides the texts: names, lists and links. None of it is in the web bundle. */
+export interface PortfolioData {
+  name: string;
+  email: string;
+  calendly: string;
+  linkedin: string;
+  heroTech: string[];
+  core: string[];
+  skills: Record<string, string[]>;
+  jobs: { key: string; org: string; stack: string[] }[];
+}
+const DataContext = createContext<PortfolioData | null>(null);
+function useData(): PortfolioData {
+  const data = useContext(DataContext);
+  if (!data) throw new Error("PortfolioPage needs its data");
+  return data;
+}
+
 const SERVICES = [
   { key: "agents", icon: Bot },
   { key: "scraping", icon: FileCode2 },
@@ -15,31 +35,23 @@ const SERVICES = [
 ] as const;
 const FACTS = ["years", "crawlers", "spiders"] as const;
 const CERTS = ["cca", "fastapi", "terraform", "pytest", "ml"] as const;
-const SKILLS = {
-  languages: ["Python", "SQL", "C# / .NET", "TypeScript", "IronPython"],
-  frameworks: ["FastAPI", "Google ADK", "Scrapy", "Selenium", "Playwright", "Pytest", "React"],
-  data: ["Airflow", "PostgreSQL", "SQLAlchemy", "SQLModel", "Redis", "Elasticsearch"],
-  cloud: ["AWS", "Azure DevOps", "Docker", "Kubernetes", "GitHub Actions", "OpenTelemetry", "SonarQube"],
-  architecture: ["REST", "Microservices", "Pydantic", "MCP", "SignalR", "Open Banking (PSD2)"],
-  ai: ["Claude", "Claude Code", "Multi-agents", "Agents LLM", "RAG", "Intent detection"],
-} as const;
-const JOBS = [
-  { key: "lexis", org: "LexisNexis", stack: "Python · Google ADK · MCP · .NET · SignalR · React · Azure DevOps" },
-  { key: "rexel", org: "Rexel", stack: "FastAPI · FastMCP · Redis · Docker · Azure · GitHub Actions" },
-  { key: "aday", org: "Aday", stack: "Scrapy · Airflow · FastAPI · Elasticsearch · PostgreSQL · Kubernetes · Helm" },
-] as const;
 const VALUES = ["reliable", "cost", "autonomy", "prod"] as const;
 const BUILT = 4;
-const HERO_TECH = ["Google ADK", "MCP", "Airflow", "Scrapy", "FastAPI", "Claude Code"];
 const NAV = ["skills", "expertise", "value", "experience"] as const;
-const SKILL_ICONS = { languages: Code2, frameworks: Layers, data: Database, cloud: Cloud, architecture: NetworkIcon, ai: Sparkles } as const;
-const CORE = new Set(["Python", "FastAPI", "Google ADK", "Scrapy", "Airflow", "MCP", "Claude Code", "PostgreSQL", "Docker", "AWS", "Azure DevOps", "Kubernetes", "RAG", "Multi-agents"]);
+const SKILL_ICONS: Record<string, typeof Code2> = {
+  languages: Code2,
+  frameworks: Layers,
+  data: Database,
+  cloud: Cloud,
+  architecture: NetworkIcon,
+  ai: Sparkles,
+};
 /** The hero's dark background (ink with a green and an ochre glow), reused by the selected timeline step. */
 const HERO_BG =
   "radial-gradient(60% 80% at 85% 0%, rgb(116 198 157 / 0.28), transparent 60%), radial-gradient(40% 60% at 0% 100%, rgb(233 162 59 / 0.16), transparent 60%)";
 const VISIBLE = 2;
 
-type Job = (typeof JOBS)[number];
+type Job = PortfolioData["jobs"][number];
 
 function JobDetail({ job }: { job: Job }) {
   const { t } = useTranslation();
@@ -90,7 +102,7 @@ function JobDetail({ job }: { job: Job }) {
         </button>
       )}
       <ul className="mt-4 flex flex-wrap gap-1.5 border-t border-line pt-3">
-        {stack.split(" · ").map((x) => (
+        {stack.map((x) => (
           <li key={x} className="rounded-md bg-brand-soft px-2 py-0.5 text-xs text-ink">
             {x}
           </li>
@@ -103,7 +115,8 @@ function JobDetail({ job }: { job: Job }) {
 /** Horizontal timeline, oldest to newest: pick a step, its detail shows below (tabs: arrow keys move the selection). */
 function ExperienceTimeline() {
   const { t } = useTranslation();
-  const steps = [...JOBS].reverse();
+  const { jobs } = useData();
+  const steps = [...jobs].reverse();
   const last = steps.length - 1;
   const [active, setActive] = useState(last);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -249,12 +262,14 @@ const GHOST =
 
 function useMailto() {
   const { t } = useTranslation();
-  return `mailto:${config.portfolioEmail}?subject=${encodeURIComponent(t("portfolio.mailSubject"))}`;
+  const { email } = useData();
+  return `mailto:${email}?subject=${encodeURIComponent(t("portfolio.mailSubject"))}`;
 }
 
 function Contact({ label, soon, ghost }: { label: string; soon: string; ghost?: boolean }) {
   const href = useMailto();
-  if (!config.portfolioEmail) return <p className="text-sm text-muted">{soon}</p>;
+  const { email } = useData();
+  if (!email) return <p className="text-sm text-muted">{soon}</p>;
   return (
     <a href={href} className={ghost ? GHOST : PRIMARY}>
       <Mail className="size-4" aria-hidden />
@@ -307,8 +322,9 @@ function Network() {
 }
 
 /** Public portfolio of the platform's author: same tokens, fonts and components as the app. */
-export function PortfolioPage() {
+function PortfolioView() {
   const { t, i18n } = useTranslation();
+  const config = useData();
   const mailto = useMailto();
   return (
     <div className="min-h-dvh bg-canvas">
@@ -316,7 +332,7 @@ export function PortfolioPage() {
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4">
           <a href="/" className="flex items-center gap-2 text-sm font-medium text-ink">
             <img src="/logo.png" alt="" className="h-7 w-auto" />
-            <span className="hidden sm:inline">{config.portfolioName}</span>
+            <span className="hidden sm:inline">{config.name}</span>
           </a>
           <nav className="hidden gap-1 md:flex" aria-label="Portfolio">
             {NAV.map((k) => (
@@ -342,7 +358,7 @@ export function PortfolioPage() {
                 </button>
               ))}
             </div>
-            {config.portfolioEmail && (
+            {config.email && (
               <a href={mailto} className="hidden h-9 items-center rounded-full bg-brand px-4 text-sm font-medium text-ink shadow-md hover:bg-brand-dark sm:inline-flex">
                 {t("portfolio.contact")}
               </a>
@@ -371,14 +387,14 @@ export function PortfolioPage() {
           </span>
           </div>
           <p className="mt-6 text-xs tracking-wide text-brand">
-            {config.portfolioName} · {t("portfolio.role")}
+            {config.name} · {t("portfolio.role")}
           </p>
           <h1 className="font-display mt-3 max-w-3xl text-2xl leading-tight text-white md:text-4xl">
             {t("portfolio.title")}
           </h1>
           <p className="mt-6 max-w-2xl text-base leading-relaxed text-white/75 md:text-lg">{t("portfolio.intro")}</p>
           <ul className="mt-6 flex flex-wrap gap-2">
-            {HERO_TECH.map((x) => (
+            {config.heroTech.map((x) => (
               <li key={x} className="rounded-full border border-brand/40 bg-brand/10 px-3 py-1 text-xs text-brand">
                 {x}
               </li>
@@ -386,13 +402,13 @@ export function PortfolioPage() {
           </ul>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Contact label={t("portfolio.contact")} soon={t("portfolio.contactSoon")} />
-            {config.portfolioCalendly && (
-              <a href={config.portfolioCalendly} target="_blank" rel="noreferrer" className={GHOST}>
+            {config.calendly && (
+              <a href={config.calendly} target="_blank" rel="noreferrer" className={GHOST}>
                 <CalendarCheck className="size-4" aria-hidden />
                 {t("portfolio.bookTitle")}
               </a>
             )}
-            <a className="px-2 text-sm text-white/80 underline-offset-4 hover:text-white hover:underline" href={LINKEDIN} target="_blank" rel="noreferrer">
+            <a className="px-2 text-sm text-white/80 underline-offset-4 hover:text-white hover:underline" href={config.linkedin} target="_blank" rel="noreferrer">
               {t("portfolio.linkedin")}
             </a>
           </div>
@@ -401,7 +417,7 @@ export function PortfolioPage() {
               <MapPin className="size-4" aria-hidden />
               {t("portfolio.where")}
             </span>
-            {config.portfolioEmail && <span>{config.portfolioEmail}</span>}
+            {config.email && <span>{config.email}</span>}
           </p>
         </div>
       </div>
@@ -427,8 +443,8 @@ export function PortfolioPage() {
             </span>
           </p>
           <dl className="divide-y divide-line border-y border-line">
-            {(Object.keys(SKILLS) as (keyof typeof SKILLS)[]).map((g) => {
-              const Icon = SKILL_ICONS[g];
+            {Object.keys(config.skills).map((g) => {
+              const Icon = SKILL_ICONS[g] ?? Code2;
               return (
                 <div key={g} className="grid gap-2 py-4 md:grid-cols-[200px_1fr] md:gap-6">
                   <dt className="flex items-center gap-2.5 text-sm font-medium text-ink">
@@ -437,12 +453,12 @@ export function PortfolioPage() {
                   </dt>
                   <dd>
                     <ul className="flex flex-wrap gap-x-2 gap-y-1.5">
-                      {SKILLS[g].map((x) => (
+                      {(config.skills[g] ?? []).map((x) => (
                         <li
                           key={x}
                           className={cn(
                             "rounded-full px-3 py-0.5 text-sm",
-                            CORE.has(x) ? "bg-brand-text font-medium text-white" : "text-muted",
+                            config.core.includes(x) ? "bg-brand-text font-medium text-white" : "text-muted",
                           )}
                         >
                           {x}
@@ -531,13 +547,13 @@ export function PortfolioPage() {
         >
           <h2 className="font-display text-3xl">{t("portfolio.ctaTitle")}</h2>
           <p className="mx-auto mt-3 max-w-lg text-white/75">{t("portfolio.ctaText")}</p>
-          {config.portfolioCalendly && (
+          {config.calendly && (
             <p className="mx-auto mt-2 max-w-lg text-sm text-white/60">{t("portfolio.bookText")}</p>
           )}
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <Contact label={t("portfolio.contact")} soon={t("portfolio.contactSoon")} />
-            {config.portfolioCalendly && (
-              <a href={config.portfolioCalendly} target="_blank" rel="noreferrer" className={GHOST}>
+            {config.calendly && (
+              <a href={config.calendly} target="_blank" rel="noreferrer" className={GHOST}>
                 <CalendarCheck className="size-4" aria-hidden />
                 {t("portfolio.bookButton")}
               </a>
@@ -547,4 +563,60 @@ export function PortfolioPage() {
       </main>
     </div>
   );
+}
+
+export function PortfolioPage({ data }: { data: PortfolioData }) {
+  return (
+    <DataContext.Provider value={data}>
+      <PortfolioView />
+    </DataContext.Provider>
+  );
+}
+
+function Locked({ reason }: { reason: "none" | "invalid" | "expired" | "error" }) {
+  const { t } = useTranslation();
+  return (
+    <div className="grid min-h-dvh place-items-center bg-canvas px-4">
+      <div className="max-w-md text-center">
+        <img src="/logo.png" alt="" className="mx-auto h-10 w-auto" />
+        <h1 className="font-display mt-5 text-2xl text-ink">{t(`portfolioGate.${reason}.title`)}</h1>
+        <p className="mt-2 text-sm text-muted">{t(`portfolioGate.${reason}.body`)}</p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The portfolio is private: it opens only with a link made by a Gnango admin (`/portfolio?t=<token>`, valid 24 h).
+ * Its texts are not in this bundle: the API sends them for a valid token and nothing otherwise.
+ */
+export function PrivatePortfolio() {
+  const token = new URLSearchParams(window.location.search).get("t") ?? "";
+  const portfolio = usePortfolio(token);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const meta = document.createElement("meta");
+    meta.name = "robots";
+    meta.content = "noindex, nofollow";
+    document.head.append(meta);
+    return () => meta.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!portfolio.data) return;
+    for (const [lng, block] of Object.entries(portfolio.data.i18n)) {
+      i18n.addResourceBundle(lng, "translation", { portfolio: block }, true, true);
+    }
+    setReady(true);
+  }, [portfolio.data]);
+
+  if (!token) return <Locked reason="none" />;
+  if (portfolio.isLoading) return <PageLoader />;
+  if (portfolio.error) {
+    const status = isApiError(portfolio.error) ? portfolio.error.status : 0;
+    return <Locked reason={status === 410 ? "expired" : status === 404 ? "invalid" : "error"} />;
+  }
+  if (!portfolio.data || !ready) return <PageLoader />;
+  return <PortfolioPage data={portfolio.data.data as unknown as PortfolioData} />;
 }

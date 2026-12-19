@@ -33,7 +33,7 @@ import { CustomerDetailPage, CustomersPage } from "@/pages/customers";
 import { PublicLayout, PublicNotFound } from "@/pages/public/layout";
 import { useShopBySlug } from "@/lib/sales-queries";
 import { hostShopSlug } from "@/lib/shop-host";
-import { PortfolioPage } from "@/pages/public/portfolio";
+import { PrivatePortfolio } from "@/pages/public/portfolio";
 import { CartPage } from "@/pages/public/cart";
 import { CatalogPage } from "@/pages/public/catalog";
 import { CourierPage } from "@/pages/public/courier";
@@ -59,6 +59,7 @@ import { IntegrationPage } from "@/pages/admin/integration";
 import { IntegrationsPage } from "@/pages/admin/integrations";
 import { AdminCustomersPage } from "@/pages/admin/customers";
 import { AdminShopPage } from "@/pages/admin/shop";
+import { AdminPortfolioPage } from "@/pages/admin/portfolio";
 import { ShopsPage } from "@/pages/admin/shops";
 import { BillingPage, SandboxCheckoutPage } from "@/pages/billing";
 import { useShop } from "@/shop";
@@ -90,7 +91,7 @@ function Gate() {
         <ShopHome slug={hostShopSlug} />
       </PublicLayout>
     );
-  if (pathname === "/portfolio") return <PortfolioPage />;
+  if (pathname === "/portfolio") return <PrivatePortfolio />;
   if (PUBLIC_PREFIXES.some((p) => pathname.startsWith(p)))
     return (
       <PublicLayout>
@@ -367,6 +368,11 @@ const routeTree = root.addChildren([
     </AdminOnly>
   )),
   integrationRoute,
+  route("/admin/portfolio", () => (
+    <AdminOnly>
+      <AdminPortfolioPage />
+    </AdminOnly>
+  )),
   route("/admin/shops", () => (
     <AdminOnly>
       <ShopsPage />
