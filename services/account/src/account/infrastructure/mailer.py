@@ -7,7 +7,7 @@ import html
 import logging
 import smtplib
 from email.message import EmailMessage
-from email.utils import formataddr, parseaddr
+from email.utils import formataddr, formatdate, make_msgid, parseaddr
 
 log = logging.getLogger(__name__)
 
@@ -139,6 +139,9 @@ class SmtpInvitationMailer:
         message["From"] = formataddr(("Gnango", address))
         message["To"] = to
         message["Subject"] = subject
+        message["Date"] = formatdate(localtime=False)  # without them, spam filters score the message down
+        message["Message-ID"] = make_msgid(domain=address.rpartition("@")[2] or None)
+        message["Auto-Submitted"] = "auto-generated"
         message.set_content(text)
         message.add_alternative(body, subtype="html")
         try:
