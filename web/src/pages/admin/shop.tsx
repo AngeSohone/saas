@@ -120,6 +120,7 @@ export function AdminShopPage({ shopId }: { shopId: string }) {
           <PlanCard key={`plan-${s.subscription?.version}`} shop={s} />
           <ShopPaymentsCard shop={s} />
           <FeaturesCard shop={s} />
+          <SocialChannelsCard shopId={s.id} />
         </div>
         <div className="flex flex-col gap-6">
           <SuspensionCard key={`susp-${s.subscription?.version}`} shop={s} />
@@ -128,7 +129,6 @@ export function AdminShopPage({ shopId }: { shopId: string }) {
             <Owners shop={s} />
           </Card>
           <PaymentsCard key={`pay-${s.subscription?.version}`} shop={s} />
-          <SocialChannelsCard shopId={s.id} />
         </div>
       </div>
     </>
