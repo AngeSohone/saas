@@ -37,6 +37,7 @@ import { WalkthroughPlayer } from "@/components/walkthrough";
 import { useWalkthrough } from "@/lib/walkthrough";
 import { SaleNotifications } from "@/components/sale-notifications";
 import { LANGUAGES } from "@/i18n";
+import { useShopProfile } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { type Permission, useShop } from "@/shop";
 
@@ -122,6 +123,19 @@ function NavSection({
         </div>
       )}
     </div>
+  );
+}
+
+/** The shop's own logo when its owner has set one, Gnango's otherwise (platform admins have no shop). */
+function BrandLogo({ className }: { className: string }) {
+  const { t } = useTranslation();
+  const shop = useShop();
+  const profile = useShopProfile({ enabled: !!shop.current });
+  const logo = profile.data?.logo;
+  return logo ? (
+    <img src={logo} alt={profile.data?.name ?? ""} className={cn("w-auto object-contain", className)} />
+  ) : (
+    <img src="/logo.png" alt={t("app.name")} className={cn("w-auto", className)} />
   );
 }
 
@@ -359,7 +373,7 @@ export function AppShell() {
     <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
       <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-surface px-4 lg:hidden">
         <span className="font-display flex items-center gap-2 font-bold text-brand-dark">
-          <img src="/logo.png" alt={t("app.name")} className="h-7 w-auto" />
+          <BrandLogo className="h-7 max-w-28" />
           {shop.current?.name}
         </span>
         <div className="flex items-center">
@@ -385,7 +399,7 @@ export function AppShell() {
       >
         <div className="flex flex-col items-start gap-2 px-2 pt-2">
           <div className="flex w-full items-center justify-between">
-            <img src="/logo.png" alt={t("app.name")} className="h-10 w-auto" />
+            <BrandLogo className="h-10 max-w-40" />
             <span data-tour="bell">
               <SaleNotifications announce />
             </span>

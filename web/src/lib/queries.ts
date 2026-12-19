@@ -563,9 +563,10 @@ export function useReceiveSupply(supply: Supply | undefined) {
 export { idempotencyKey };
 
 // --- account ------------------------------------------------------------------------------------------------
-export function useShopProfile() {
+export function useShopProfile(options: { enabled?: boolean } = {}) {
   const key = useKey();
   return useQuery({
+    enabled: options.enabled ?? true,
     queryKey: key("shop"),
     queryFn: () => unwrap(api.account.GET("/api/v1/shop")),
   });
