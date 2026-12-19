@@ -1244,6 +1244,64 @@
         }
       }
     },
+    "/api/v1/admin/shops/{shop_id}/product-types": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Set what a shop sells: the catalogue adds a category for each new type",
+        "operationId": "put_product_types_api_v1_admin_shops__shop_id__product_types_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminShopProductTypesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminShopOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/shops/{shop_id}/subscription": {
       "patch": {
         "tags": [
@@ -1556,6 +1614,14 @@
           "plan": {
             "$ref": "#/components/schemas/Plan",
             "default": "business"
+          },
+          "product_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Product Types",
+            "description": "What the shop sells: the catalogue gets a category per type, with its variant options"
           }
         },
         "type": "object",
@@ -1647,6 +1713,14 @@
             "title": "Pending Owner",
             "description": "Invited owner who has not joined yet"
           },
+          "product_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Product Types",
+            "description": "What the shop sells"
+          },
           "subscription": {
             "anyOf": [
               {
@@ -1669,9 +1743,27 @@
           "tax_rate",
           "owners",
           "members",
+          "product_types",
           "subscription"
         ],
         "title": "AdminShopOut"
+      },
+      "AdminShopProductTypesIn": {
+        "properties": {
+          "product_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Product Types",
+            "description": "What the shop sells; replaces the list"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product_types"
+        ],
+        "title": "AdminShopProductTypesIn"
       },
       "AdminShopRenameIn": {
         "properties": {
@@ -2905,6 +2997,14 @@
             "title": "Express Fee",
             "description": "Express delivery fee, minor units; null: not offered"
           },
+          "product_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Product Types",
+            "description": "What the shop sells (chosen when an admin opened it)"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -2924,6 +3024,7 @@
           "delivery_fee",
           "free_delivery_from",
           "express_fee",
+          "product_types",
           "version"
         ],
         "title": "ShopOut"

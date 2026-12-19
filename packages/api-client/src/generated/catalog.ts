@@ -261,6 +261,11 @@ export interface components {
         };
         /** CategoryPatchIn */
         CategoryPatchIn: {
+            /**
+             * Product Type
+             * @description clothing, shoes, food, beauty, electronics, home or other: sets the variant options
+             */
+            product_type?: string | null;
             /** Name */
             name: string;
         };
@@ -273,6 +278,8 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+            /** Product Type */
+            product_type?: string | null;
         };
         /** ImportOut */
         ImportOut: {
@@ -280,6 +287,11 @@ export interface components {
              * Applied
              * @description True only when `apply` was asked and the file had no error
              */
+            /**
+             * Product Type
+             * @description Unchanged when omitted
+             */
+            product_type?: string | null;
             applied: boolean;
             /**
              * Ok

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { useToast } from "@/components/toast";
 import { Button, Card, Dialog, EmptyState, ErrorBanner, Field, Input, PageHeader, Select, Spinner } from "@/components/ui";
+import { PRODUCT_TYPES } from "@/lib/product-types";
 import { useCategories, useCreateCategory, useRenameCategory } from "@/lib/queries";
 
 /** Categories as a tree (parent → children), with create and rename. */
@@ -62,12 +63,13 @@ function CategoryDialog({ category, all, onClose }: { category?: Category; all: 
   const rename = useRenameCategory();
   const [name, setName] = useState(category?.name ?? "");
   const [parent, setParent] = useState("");
+  const [productType, setProductType] = useState(category?.product_type ?? "");
   const mutation = category ? rename : create;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (category) await rename.mutateAsync({ category, name: name.trim() });
-    else await create.mutateAsync({ name: name.trim(), parent_id: parent || null });
+    if (category) await rename.mutateAsync({ category, name: name.trim(), product_type: productType || null });
+    else await create.mutateAsync({ name: name.trim(), parent_id: parent || null, product_type: productType || null });
     toast(t("categories.saved"));
     onClose();
   }
@@ -78,6 +80,18 @@ function CategoryDialog({ category, all, onClose }: { category?: Category; all: 
         <ErrorBanner error={mutation.error} />
         <Field label={t("common.name")}>
           {(p) => <Input {...p} required autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />}
+        </Field>
+        <Field label={t("categories.productType")} hint={t("categories.productTypeHint")} optional>
+          {(p) => (
+            <Select {...p} value={productType} onChange={(e) => setProductType(e.target.value)}>
+              <option value="">{t("common.none")}</option>
+              {PRODUCT_TYPES.map((pt) => (
+                <option key={pt.id} value={pt.id}>
+                  {t(`products.generator.types.${pt.id}`)}
+                </option>
+              ))}
+            </Select>
+          )}
         </Field>
         {!category && (
           <Field label={t("categories.parent")} optional>

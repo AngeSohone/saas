@@ -337,7 +337,9 @@ def list_categories(request: Request, actor: Actor = Depends(READ)) -> Response:
 
 @router.post("/categories", status_code=201, response_model=CategoryOut, tags=["categories"])
 def create_category(body: CategoryIn, request: Request, actor: Actor = Depends(WRITE)) -> Response:
-    category = uc.CreateCategory(_uow(request))(actor, name=body.name, parent_id=body.parent_id)
+    category = uc.CreateCategory(_uow(request))(
+        actor, name=body.name, parent_id=body.parent_id, product_type=body.product_type
+    )
     return _resource(
         request,
         CategoryOut.of(category),
@@ -352,7 +354,11 @@ def rename_category(
     category_id: UUID, body: CategoryPatchIn, request: Request, actor: Actor = Depends(WRITE)
 ) -> Response:
     category = uc.RenameCategory(_uow(request))(
-        actor, category_id, name=body.name, expected_version=expected_version(request)
+        actor,
+        category_id,
+        name=body.name,
+        expected_version=expected_version(request),
+        product_type=body.product_type,
     )
     return _resource(request, CategoryOut.of(category), category.version)
 

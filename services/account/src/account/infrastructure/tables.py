@@ -29,6 +29,7 @@ class ShopRow(Timestamped, Table, table=True):
     delivery_fee: int = 0
     free_delivery_from: int | None = None
     express_fee: int | None = None
+    product_types: list[str] = Field(default_factory=list, sa_type=JSON)
     version: int = 1
 
 

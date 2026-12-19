@@ -10,6 +10,7 @@ from uuid import UUID
 from gnango_kernel.errors import AlreadyExists, DomainError, NotFound, VersionConflict
 from gnango_kernel.money import Currency, Money
 from gnango_kernel.permissions import Actor, Permission
+from gnango_kernel.product_types import PRODUCT_TYPES, category_name
 
 from catalog.application.ports import NullProductCache, ProductCache, UowFactory
 from catalog.domain.model import Category, Product, Provider, ShopSettings, VariantSpec
@@ -32,14 +33,18 @@ def _page_size(limit: int) -> int:
 class CreateCategory:
     uow: UowFactory
 
-    def __call__(self, actor: Actor, *, name: str, parent_id: UUID | None = None) -> Category:
+    def __call__(
+        self, actor: Actor, *, name: str, parent_id: UUID | None = None, product_type: str | None = None
+    ) -> Category:
         actor.require(Permission.CATALOG_WRITE)
         with self.uow(actor.shop_id) as uow:
             parent = uow.categories.get(parent_id) if parent_id else None
             if parent_id and parent is None:
                 raise NotFound("parent category not found")
             existing = {(c.name.lower(), c.parent_id) for c in uow.categories.all()}
-            category = Category.create(shop_id=actor.shop_id, name=name, parent=parent)
+            category = Category.create(
+                shop_id=actor.shop_id, name=name, parent=parent, product_type=product_type
+            )
             if (category.name.lower(), category.parent_id) in existing:
                 raise AlreadyExists(f"category '{category.name}' already exists")
             uow.categories.add(category)
@@ -51,14 +56,22 @@ class CreateCategory:
 class RenameCategory:
     uow: UowFactory
 
-    def __call__(self, actor: Actor, category_id: UUID, *, name: str, expected_version: int) -> Category:
+    def __call__(
+        self,
+        actor: Actor,
+        category_id: UUID,
+        *,
+        name: str,
+        expected_version: int,
+        product_type: str | None = None,
+    ) -> Category:
         actor.require(Permission.CATALOG_WRITE)
         with self.uow(actor.shop_id) as uow:
             category = uow.categories.get(category_id)
             if category is None:
                 raise NotFound("category not found")
             _check_version(category, expected_version)
-            category.rename(name)
+            category.rename(name, product_type)
             uow.categories.save(category)
             uow.commit()
         return category
@@ -348,8 +361,32 @@ class OnShopChanged:
             uow.shop_settings.upsert(
                 ShopSettings(shop_id, Currency(data["currency"]), Decimal(data["tax_rate"]))
             )
+            self._ensure_categories(uow, shop_id, data)
             uow.mark_inbox(envelope["id"], CONSUMER, envelope["type"])
             uow.commit()
+
+    @staticmethod
+    def _ensure_categories(uow: Any, shop_id: UUID, data: dict[str, Any]) -> None:
+        """One category per product type picked for the shop (never duplicated, never removed)."""
+        types = [t for t in data.get("product_types") or [] if t in PRODUCT_TYPES]
+        if not types:
+            return
+        language = (data.get("languages") or ["fr"])[0]
+        categories = uow.categories.all()
+        for product_type in types:
+            if any(c.product_type == product_type for c in categories):
+                continue
+            name = category_name(product_type, language)
+            same_name = next(
+                (c for c in categories if c.parent_id is None and c.name.lower() == name.lower()), None
+            )
+            if same_name is not None:  # the owner already made it: just give it the type
+                same_name.rename(same_name.name, product_type)
+                uow.categories.save(same_name)
+                continue
+            category = Category.create(shop_id=shop_id, name=name, product_type=product_type)
+            uow.categories.add(category)
+            categories.append(category)
 
 
 @dataclass(frozen=True)

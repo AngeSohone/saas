@@ -205,7 +205,7 @@ export function useCategories() {
 export function useCreateCategory() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (body: { name: string; parent_id?: string | null }) =>
+    mutationFn: (body: { name: string; parent_id?: string | null; product_type?: string | null }) =>
       unwrap(api.catalog.POST("/api/v1/categories", { body })),
     onSuccess: () => invalidate("categories"),
   });
@@ -214,12 +214,12 @@ export function useCreateCategory() {
 export function useRenameCategory() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ category, name }: { category: Category; name: string }) =>
+    mutationFn: ({ category, name, product_type }: { category: Category; name: string; product_type?: string | null }) =>
       unwrap(
         api.catalog.PATCH("/api/v1/categories/{category_id}", {
           params: { path: { category_id: category.id } },
           headers: ifMatch(category.version),
-          body: { name },
+          body: { name, product_type },
         }),
       ),
     onSettled: () => invalidate("categories"),
@@ -914,6 +914,20 @@ export function useRecordPayment(shopId: string) {
 }
 
 // --- marketing: product posts on social shops ------------------------------------------------------------
+export function useSetProductTypes(shopId: string) {
+  const updated = useAdminShopUpdated();
+  return useMutation({
+    mutationFn: (product_types: string[]) =>
+      unwrap(
+        api.account.PUT("/api/v1/admin/shops/{shop_id}/product-types", {
+          params: { path: { shop_id: shopId } },
+          body: { product_types },
+        }),
+      ),
+    onSuccess: updated,
+  });
+}
+
 /** The campaign prepared from a received supply (none yet: null). */
 /** Where a campaign comes from: a reception (its received products) or one product (its own post). */
 export type CampaignSource =

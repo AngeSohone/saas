@@ -1326,6 +1326,18 @@
           "name": {
             "type": "string",
             "maxLength": 80,
+          },
+          "product_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Type",
+            "description": "clothing, shoes, food, beauty, electronics, home or other: sets the variant options"
             "minLength": 1,
             "title": "Name"
           }
@@ -1357,6 +1369,17 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+          "product_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Type"
+          },
       },
       "ImportOut": {
         "properties": {
@@ -1378,6 +1401,18 @@
             "additionalProperties": {
               "additionalProperties": {
                 "type": "integer"
+          },
+          "product_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Type",
+            "description": "Unchanged when omitted"
               },
               "type": "object"
             },

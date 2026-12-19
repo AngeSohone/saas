@@ -328,3 +328,64 @@ def test_only_platform_admins_rename_shops(client, tokens, admin):
     )
     assert r.status_code == 403
     assert client.get(f"/api/v1/admin/shops/{shop['id']}", headers=admin).json()["name"] == "Boutique Awa"
+
+
+def test_the_admin_picks_what_the_shop_sells_and_the_owner_sees_it(client, tokens, admin):
+    r = client.post(
+        "/api/v1/admin/shops",
+        headers=admin,
+        json={
+            "name": "Boutique Awa",
+            "country": "SN",
+            "owner_email": "kofi@example.com",
+            "product_types": ["shoes", "clothing", "shoes"],
+        },
+    )
+    assert r.status_code == 201, r.text
+    created = r.json()
+    assert created["shop"]["product_types"] == ["clothing", "shoes"]  # platform order, no duplicate
+    token = created["invitation_url"].rsplit("/", 1)[1]
+    client.post(f"/api/v1/invitations/{token}/accept", headers=user(tokens, KOFI, "kofi@example.com"))
+    mine = client.get(
+        "/api/v1/shop", headers=auth_headers(tokens, KOFI, shop_id=created["shop"]["id"], role=Role.OWNER)
+    )
+    assert mine.json()["product_types"] == ["clothing", "shoes"]
+
+
+def test_an_unknown_product_type_is_refused(client, tokens, admin):
+    r = client.post(
+        "/api/v1/admin/shops",
+        headers=admin,
+        json={"name": "X", "country": "SN", "owner_email": "k@example.com", "product_types": ["spaceships"]},
+    )
+    assert r.status_code == 422 and r.json()["code"] == "INVALID_PRODUCT_TYPE"
+
+
+def test_an_admin_changes_what_an_existing_shop_sells(client, tokens, admin):
+    shop = open_shop(client, admin)["shop"]
+    assert shop["product_types"] == []
+    r = client.put(
+        f"/api/v1/admin/shops/{shop['id']}/product-types",
+        headers=admin,
+        json={"product_types": ["food", "beauty"]},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["product_types"] == ["food", "beauty"]
+    assert client.get(f"/api/v1/admin/shops/{shop['id']}", headers=admin).json()["product_types"] == [
+        "food",
+        "beauty",
+    ]
+    bad = client.put(
+        f"/api/v1/admin/shops/{shop['id']}/product-types", headers=admin, json={"product_types": ["nope"]}
+    )
+    assert bad.status_code == 422 and bad.json()["code"] == "INVALID_PRODUCT_TYPE"
+
+
+def test_only_platform_admins_change_product_types(client, tokens, admin):
+    shop = open_shop(client, admin)["shop"]
+    r = client.put(
+        f"/api/v1/admin/shops/{shop['id']}/product-types",
+        headers=user(tokens, AWA, OWNER_EMAIL),
+        json={"product_types": ["food"]},
+    )
+    assert r.status_code == 403

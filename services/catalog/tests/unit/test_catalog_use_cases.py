@@ -112,3 +112,49 @@ def test_republish_evicts_cached_products_since_their_version_changed(uow):
     cache.put(product)
     uc.RepublishProducts(uow, cache=cache)(SHOP)
     assert cache.get(SHOP, product.id) is None
+
+
+def shop_event(event_id, product_types, languages=("fr", "en")):
+    return {
+        "id": event_id,
+        "type": "account.shop.created.v1",
+        "shopid": str(SHOP),
+        "data": {
+            "currency": "XOF",
+            "tax_rate": "18.00",
+            "product_types": product_types,
+            "languages": list(languages),
+        },
+    }
+
+
+def test_the_shop_types_chosen_by_the_admin_become_categories(uow):
+    uc.OnShopChanged(uow)(shop_event("evt-1", ["clothing", "shoes"]))
+    cats = uc.ListCategories(uow)(OWNER)
+    assert {(c.name, c.product_type) for c in cats} == {("Vêtements", "clothing"), ("Chaussures", "shoes")}
+    # a replay or a later update never duplicates them, and a new type adds its category
+    uc.OnShopChanged(uow)(shop_event("evt-2", ["clothing", "shoes", "food"]))
+    assert sorted(c.product_type for c in uc.ListCategories(uow)(OWNER)) == ["clothing", "food", "shoes"]
+
+
+def test_categories_are_named_in_the_shop_language(uow):
+    uc.OnShopChanged(uow)(shop_event("evt-1", ["clothing"], languages=("en", "fr")))
+    assert [c.name for c in uc.ListCategories(uow)(OWNER)] == ["Clothing"]
+
+
+def test_an_existing_category_of_the_same_name_gets_the_type_instead_of_a_twin(uow):
+    uc.CreateCategory(uow)(OWNER, name="Vêtements")
+    uc.OnShopChanged(uow)(shop_event("evt-1", ["clothing"]))
+    (cat,) = uc.ListCategories(uow)(OWNER)
+    assert cat.name == "Vêtements" and cat.product_type == "clothing"
+
+
+def test_the_owner_makes_a_category_with_its_type_and_unknown_types_are_refused(uow):
+    cat = uc.CreateCategory(uow)(OWNER, name="Sacs", product_type="other")
+    assert cat.product_type == "other"
+    with pytest.raises(Exception, match="unknown product type"):
+        uc.CreateCategory(uow)(OWNER, name="Fusées", product_type="spaceships")
+    renamed = uc.RenameCategory(uow)(
+        OWNER, cat.id, name="Sacs", expected_version=cat.version, product_type="shoes"
+    )
+    assert renamed.product_type == "shoes"

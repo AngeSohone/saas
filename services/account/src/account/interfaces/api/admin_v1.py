@@ -20,6 +20,7 @@ from account.interfaces.api.schemas import (
     AdminShopCreatedOut,
     AdminShopCreateIn,
     AdminShopOut,
+    AdminShopProductTypesIn,
     AdminShopRenameIn,
     IntegrationOut,
     IntegrationPatchIn,
@@ -132,6 +133,7 @@ def _shop_out(request: Request, o: shops_uc.ShopOverview) -> AdminShopOut:
         owners=[m.email for m in o.shop.members if m.active and m.role is Role.OWNER],
         members=sum(m.active for m in o.shop.members),
         pending_owner=owner_invite.email if owner_invite else None,
+        product_types=o.shop.product_types,
         subscription=SubscriptionOut.of(o.subscription, now) if o.subscription else None,
     )
 
@@ -190,6 +192,7 @@ def create_shop(
         currency=body.currency,
         trial_days=body.trial_days,
         plan=body.plan,
+        product_types=body.product_types,
     )
     link = f"{state.settings.web_app_url}/invitations/{invitation.token}"
     if state.mailer.enabled:
@@ -237,6 +240,29 @@ def rename_shop(
     shop_id: UUID, body: AdminShopRenameIn, request: Request, operator: uc.Operator = Depends(_operator)
 ) -> Response:
     overview = shops_uc.RenameShop(request.app.state.uow_factory)(operator, shop_id, name=body.name)
+    _invalidate_authz(request, shop_id)
+    out = _shop_out(request, overview)
+    return Response(
+        out.model_dump_json(),
+        media_type="application/json",
+        headers={
+            "ETag": strong_etag(overview.subscription.version if overview.subscription else 0),
+            "Cache-Control": NO_STORE,
+        },
+    )
+
+
+@router.put(
+    "/admin/shops/{shop_id}/product-types",
+    response_model=AdminShopOut,
+    summary="Set what a shop sells: the catalogue adds a category for each new type",
+)
+def put_product_types(
+    shop_id: UUID, body: AdminShopProductTypesIn, request: Request, operator: uc.Operator = Depends(_operator)
+) -> Response:
+    overview = shops_uc.SetShopProductTypes(request.app.state.uow_factory)(
+        operator, shop_id, product_types=body.product_types
+    )
     _invalidate_authz(request, shop_id)
     out = _shop_out(request, overview)
     return Response(

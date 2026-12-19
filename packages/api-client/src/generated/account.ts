@@ -406,6 +406,23 @@ export interface paths {
         patch: operations["rename_shop_api_v1_admin_shops__shop_id__patch"];
         trace?: never;
     };
+    "/api/v1/admin/shops/{shop_id}/product-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set what a shop sells: the catalogue adds a category for each new type */
+        put: operations["put_product_types_api_v1_admin_shops__shop_id__product_types_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/shops/{shop_id}/subscription": {
         parameters: {
             query?: never;
@@ -489,6 +506,11 @@ export interface components {
             trial_days: number;
             /** @default business */
             plan: components["schemas"]["Plan"];
+            /**
+             * Product Types
+             * @description What the shop sells: the catalogue gets a category per type, with its variant options
+             */
+            product_types?: string[];
         };
         /** AdminShopCreatedOut */
         AdminShopCreatedOut: {
@@ -533,7 +555,20 @@ export interface components {
              * @description Invited owner who has not joined yet
              */
             pending_owner?: string | null;
+            /**
+             * Product Types
+             * @description What the shop sells
+             */
+            product_types: string[];
             subscription: components["schemas"]["SubscriptionOut"] | null;
+        };
+        /** AdminShopProductTypesIn */
+        AdminShopProductTypesIn: {
+            /**
+             * Product Types
+             * @description What the shop sells; replaces the list
+             */
+            product_types: string[];
         };
         /** AdminShopRenameIn */
         AdminShopRenameIn: {
@@ -1089,6 +1124,11 @@ export interface components {
              * @description Express delivery fee, minor units; null: not offered
              */
             express_fee: number | null;
+            /**
+             * Product Types
+             * @description What the shop sells (chosen when an admin opened it)
+             */
+            product_types: string[];
             /** Version */
             version: number;
         };
@@ -2043,6 +2083,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AdminShopRenameIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminShopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_product_types_api_v1_admin_shops__shop_id__product_types_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminShopProductTypesIn"];
             };
         };
         responses: {

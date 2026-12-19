@@ -85,6 +85,26 @@ class RenameShop:
 
 
 @dataclass(frozen=True)
+class SetShopProductTypes:
+    """A platform admin changes what a shop sells (the catalogue gets a category for each new type)."""
+
+    uow: UowFactory
+
+    def __call__(self, operator: Operator, shop_id: UUID, *, product_types: list[str]) -> ShopOverview:
+        operator.require_admin()
+        with self.uow(shop_id) as uow:
+            shop = uow.shops.get(shop_id)
+            if shop is None:
+                raise NotFound("shop not found")
+            shop.set_product_types(product_types)
+            uow.shops.save(shop)
+            uow.commit()
+            return ShopOverview(
+                shop, uow.subscriptions.get(shop_id), uow.invitations.pending_for_shop(shop_id)
+            )
+
+
+@dataclass(frozen=True)
 class CreateShopForOwner:
     """Open a shop and invite its owner: Business plan (every feature, no limit) for the trial length."""
 
@@ -102,11 +122,16 @@ class CreateShopForOwner:
         currency: Currency | None = None,
         trial_days: int = TRIAL_DAYS,
         plan: Plan = Plan.BUSINESS,
+        product_types: list[str] | None = None,
     ) -> tuple[ShopOverview, Invitation]:
         operator.require_admin()
         now = self.clock.now()
         shop = Shop.open_for_owner(
-            name=name, country=country, currency=currency, slug=unique_slug(self.uow, name)
+            name=name,
+            country=country,
+            currency=currency,
+            slug=unique_slug(self.uow, name),
+            product_types=product_types,
         )
         subscription = Subscription.start_trial(shop.id, shop.market, now, days=trial_days)
         if plan is not Plan.STARTER:

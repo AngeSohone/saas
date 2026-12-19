@@ -74,6 +74,7 @@ class ShopOut(BaseModel):
     delivery_fee: int = Field(description="Minor units of the shop currency")
     free_delivery_from: int | None = Field(description="Order amount from which delivery is free")
     express_fee: int | None = Field(description="Express delivery fee, minor units; null: not offered")
+    product_types: list[str] = Field(description="What the shop sells (chosen when an admin opened it)")
     version: int
 
     @classmethod
@@ -91,6 +92,7 @@ class ShopOut(BaseModel):
             delivery_fee=shop.delivery_fee,
             free_delivery_from=shop.free_delivery_from,
             express_fee=shop.express_fee,
+            product_types=shop.product_types,
             version=shop.version,
         )
 
@@ -360,6 +362,7 @@ class AdminShopOut(BaseModel):
     owners: list[str] = Field(description="E-mails of the active owners")
     members: int
     pending_owner: str | None = Field(default=None, description="Invited owner who has not joined yet")
+    product_types: list[str] = Field(description="What the shop sells")
     subscription: SubscriptionOut | None
 
 
@@ -376,10 +379,18 @@ class AdminShopCreateIn(BaseModel):
     currency: Currency | None = None
     trial_days: int = Field(default=30, ge=1, le=365)
     plan: Plan = Plan.BUSINESS  # the plan during the trial: every feature by default
+    product_types: list[str] = Field(
+        default_factory=list,
+        description="What the shop sells: the catalogue gets a category per type, with its variant options",
+    )
 
 
 class AdminShopRenameIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
+
+
+class AdminShopProductTypesIn(BaseModel):
+    product_types: list[str] = Field(description="What the shop sells; replaces the list")
 
 
 class AdminShopCreatedOut(BaseModel):

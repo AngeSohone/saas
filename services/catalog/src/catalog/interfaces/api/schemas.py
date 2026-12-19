@@ -140,16 +140,24 @@ class CategoryIn(BaseModel):
 class CategoryPatchIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
 
+    product_type: str | None = Field(
+        default=None,
+        description="clothing, shoes, food, beauty, electronics, home or other: sets the variant options",
+    )
 
 class CategoryOut(BaseModel):
     id: UUID
     name: str
+    product_type: str | None = Field(default=None, description="Unchanged when omitted")
     parent_id: UUID | None
     version: int
 
     @classmethod
     def of(cls, c: Category) -> CategoryOut:
-        return cls(id=c.id, name=c.name, parent_id=c.parent_id, version=c.version)
+        return cls(
+            id=c.id, name=c.name, parent_id=c.parent_id, product_type=c.product_type, version=c.version
+        )
+    product_type: str | None = None
 
 
 class ProviderIn(BaseModel):

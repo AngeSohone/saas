@@ -28,10 +28,11 @@ import {
   Th,
 } from "@/components/ui";
 import { locale } from "@/i18n";
+import { PRODUCT_TYPES } from "@/lib/product-types";
 import { fieldError } from "@/lib/errors";
 import { useAdminShops, useCountries, useOpenShop } from "@/lib/queries";
 import { useDebounced } from "@/lib/use-debounced";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 
 export function countryName(code: string, lng: string): string {
   try {
@@ -262,6 +263,7 @@ function OpenShopDialog({
     if (next) setCurrency(next.currency);
   };
   const [days, setDays] = useState("30");
+  const [types, setTypes] = useState<string[]>([]);
   const link = create.data?.invitation_url;
 
   const close = () => {
@@ -269,6 +271,7 @@ function OpenShopDialog({
     setName("");
     setEmail("");
     setDays("30");
+    setTypes([]);
     pickCountry("CI");
     onClose();
   };
@@ -282,6 +285,7 @@ function OpenShopDialog({
       owner_email: email.trim(),
       trial_days: Number(days),
       plan: "business", // the owner gets every feature for the trial
+      product_types: types,
     });
   }
 
@@ -413,6 +417,29 @@ function OpenShopDialog({
               />
             )}
           </Field>
+          <fieldset>
+            <legend className="mb-1 text-sm font-medium">{t("admin.shops.productTypes")}</legend>
+            <p className="mb-2 text-xs text-muted">{t("admin.shops.productTypesHint")}</p>
+            <div className="flex flex-wrap gap-2">
+              {PRODUCT_TYPES.map((pt) => {
+                const on = types.includes(pt.id);
+                return (
+                  <button
+                    key={pt.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setTypes((all) => (on ? all.filter((x) => x !== pt.id) : [...all, pt.id]))}
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-sm transition-colors",
+                      on ? "border-brand bg-brand-soft font-medium text-brand-text" : "border-line hover:border-brand/50",
+                    )}
+                  >
+                    {t(`products.generator.types.${pt.id}`)}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
           <Field label={t("admin.shops.trialDays")}>
             {(p) => (
               <Input

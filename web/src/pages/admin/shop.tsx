@@ -38,6 +38,7 @@ import {
   Textarea,
 } from "@/components/ui";
 import { fieldError } from "@/lib/errors";
+import { PRODUCT_TYPES } from "@/lib/product-types";
 import {
   useAdminShop,
   useChangeSubscription,
@@ -46,6 +47,7 @@ import {
   useRecordPayment,
   useReinstateShop,
   useRenameShop,
+  useSetProductTypes,
   useShopPayments,
   useSuspendShop,
 } from "@/lib/queries";
@@ -113,6 +115,7 @@ export function AdminShopPage({ shopId }: { shopId: string }) {
         <div className="flex flex-col gap-6 lg:col-span-2">
           {/* keyed by version: the forms restart from the saved state after each change */}
           <NameCard key={`name-${s.name}`} shop={s} />
+          <ProductTypesCard key={`types-${s.product_types.join()}`} shop={s} />
           <PlanCard key={`plan-${s.subscription?.version}`} shop={s} />
           <ShopPaymentsCard shop={s} />
           <FeaturesCard shop={s} />
@@ -128,6 +131,54 @@ export function AdminShopPage({ shopId }: { shopId: string }) {
         </div>
       </div>
     </>
+  );
+}
+
+function ProductTypesCard({ shop }: { shop: AdminShop }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const save = useSetProductTypes(shop.id);
+  const [types, setTypes] = useState<string[]>(shop.product_types);
+  const same = types.length === shop.product_types.length && types.every((x) => shop.product_types.includes(x));
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    await save.mutateAsync(types);
+    toast(t("admin.shops.typesSaved"));
+  }
+
+  return (
+    <Card>
+      <CardTitle>{t("admin.shops.productTypes")}</CardTitle>
+      <form className="flex flex-col gap-3" onSubmit={(e) => void submit(e).catch(() => {})}>
+        <p className="text-sm text-muted">{t("admin.shops.productTypesHint")}</p>
+        <ErrorBanner error={save.error} />
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t("admin.shops.productTypes")}>
+          {PRODUCT_TYPES.map((pt) => {
+            const on = types.includes(pt.id);
+            return (
+              <button
+                key={pt.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setTypes((all) => (on ? all.filter((x) => x !== pt.id) : [...all, pt.id]))}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-sm transition-colors",
+                  on ? "border-brand bg-brand-soft font-medium text-brand-text" : "border-line hover:border-brand/50",
+                )}
+              >
+                {t(`products.generator.types.${pt.id}`)}
+              </button>
+            );
+          })}
+        </div>
+        <div>
+          <Button type="submit" disabled={same} loading={save.isPending}>
+            {t("admin.shops.rename.save")}
+          </Button>
+        </div>
+      </form>
+    </Card>
   );
 }
 

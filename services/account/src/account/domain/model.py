@@ -22,6 +22,7 @@ from gnango_kernel.markets import (
 )
 from gnango_kernel.money import Currency
 from gnango_kernel.permissions import Role
+from gnango_kernel.product_types import clean_product_types
 
 from account.domain.events import MemberAdded, MemberInvited, MemberUpdated, ShopCreated, ShopUpdated
 from account.domain.slug import check_slug, slugify
@@ -40,6 +41,13 @@ class CurrencyNotAllowed(DomainError):
 
 class InvitationInvalid(DomainError):
     code = "INVITATION_INVALID"
+
+
+def _product_types(values: list[str] | None) -> list[str]:
+    try:
+        return clean_product_types(values)
+    except ValueError as exc:
+        raise DomainError(str(exc), code="INVALID_PRODUCT_TYPE") from exc
 
 
 def _clean_name(name: str) -> str:
@@ -88,6 +96,8 @@ class Shop(AggregateRoot):
     delivery_fee: int = 0
     free_delivery_from: int | None = None
     express_fee: int | None = None  # None: express delivery is not offered
+    # what the shop sells (chosen by the admin who opened it): the catalogue gets a category per type
+    product_types: list[str] = field(default_factory=list)
     members: list[Member] = field(default_factory=list)
     version: int = 1
 
@@ -147,7 +157,13 @@ class Shop(AggregateRoot):
 
     @classmethod
     def open_for_owner(
-        cls, *, name: str, country: str, currency: Currency | None = None, slug: str | None = None
+        cls,
+        *,
+        name: str,
+        country: str,
+        currency: Currency | None = None,
+        slug: str | None = None,
+        product_types: list[str] | None = None,
     ) -> Shop:
         """A shop created by a platform admin: no member yet, its owner joins through an invitation."""
         country = normalise_country(country)
@@ -162,6 +178,7 @@ class Shop(AggregateRoot):
             tax_rate=default_tax_rate(country),
             slug=check_slug(slug or slugify(name)),
             languages=["fr", "en"] if market is Market.UEMOA else ["en", "fr"],
+            product_types=_product_types(product_types),
         )
         shop.record(
             ShopCreated(
@@ -173,6 +190,8 @@ class Shop(AggregateRoot):
                 market=market,
                 currency=currency,
                 tax_rate=shop.tax_rate,
+                product_types=list(shop.product_types),
+                languages=list(shop.languages),
             )
         )
         return shop
@@ -188,6 +207,11 @@ class Shop(AggregateRoot):
     # -- profile --------------------------------------------------------------
     def republish(self) -> None:
         """Announce the shop as it is (account.shop.updated.v1): new consumers build their projections."""
+        self.update_profile()
+
+    def set_product_types(self, values: list[str]) -> None:
+        """What the shop sells: announced with the profile, so the catalogue adds the missing categories."""
+        self.product_types = _product_types(values)
         self.update_profile()
 
     def update_profile(
@@ -258,6 +282,7 @@ class Shop(AggregateRoot):
                 express_fee=self.express_fee,
                 country=self.country,
                 market=self.market,
+                product_types=list(self.product_types),
             )
         )
 

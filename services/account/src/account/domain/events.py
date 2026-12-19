@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
@@ -21,6 +21,8 @@ class ShopCreated(DomainEvent):
     tax_rate: Decimal
     owner_user_id: UUID | None = None  # None: created by an admin, owner invited
     slug: str = ""  # additive field (still v1): the shop's subdomain
+    product_types: list[str] = field(default_factory=list)  # additive (still v1): what the shop sells
+    languages: list[str] = field(default_factory=list)  # additive (still v1)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -37,6 +39,7 @@ class ShopUpdated(DomainEvent):
     country: str | None = None  # additive fields (still v1): consumers that start late learn them here
     market: Market | None = None
     slug: str = ""  # additive field (still v1): the shop's subdomain
+    product_types: list[str] = field(default_factory=list)  # additive (still v1)
 
 
 @dataclass(frozen=True, kw_only=True)

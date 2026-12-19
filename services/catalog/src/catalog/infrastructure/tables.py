@@ -30,6 +30,7 @@ class CategoryRow(Timestamped, Table, table=True):
     shop_id: UUID = Field(index=True)
     name: str = Field(max_length=80)
     parent_id: UUID | None = None
+    product_type: str | None = Field(default=None, max_length=20)
     version: int = 1
 
 

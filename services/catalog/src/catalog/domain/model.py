@@ -11,6 +11,7 @@ from gnango_kernel.errors import AlreadyExists, DomainError, NotFound
 from gnango_kernel.events import AggregateRoot
 from gnango_kernel.ids import new_id
 from gnango_kernel.money import Currency, Money
+from gnango_kernel.product_types import clean_product_types
 
 from catalog.domain.events import (
     CategoryUpserted,
@@ -44,16 +45,29 @@ def _text(value: str | None, field_name: str, max_len: int, *, required: bool = 
 
 
 # ---------------------------------------------------------------------------------------------------------
+def _product_type(value: str | None) -> str | None:
+    if value is None or not value.strip():
+        return None
+    try:
+        return clean_product_types([value])[0]
+    except ValueError as exc:
+        raise DomainError(str(exc), code="INVALID_PRODUCT_TYPE") from exc
+
+
 @dataclass(eq=False)
 class Category(AggregateRoot):
     id: UUID
     shop_id: UUID
     name: str
     parent_id: UUID | None = None
+    # what the category holds (clothing, shoes…): the product form offers the variant options that fit it
+    product_type: str | None = None
     version: int = 1
 
     @classmethod
-    def create(cls, *, shop_id: UUID, name: str, parent: Category | None = None) -> Category:
+    def create(
+        cls, *, shop_id: UUID, name: str, parent: Category | None = None, product_type: str | None = None
+    ) -> Category:
         if parent is not None:
             if parent.shop_id != shop_id:
                 raise NotFound("parent category not found")
@@ -64,12 +78,15 @@ class Category(AggregateRoot):
             shop_id=shop_id,
             name=_text(name, "name", 80, required=True) or "",
             parent_id=parent.id if parent else None,
+            product_type=_product_type(product_type),
         )
         category.republish(version=1)
         return category
 
-    def rename(self, name: str) -> None:
+    def rename(self, name: str, product_type: str | None = None) -> None:
         self.name = _text(name, "name", 80, required=True) or ""
+        if product_type is not None:
+            self.product_type = _product_type(product_type)
         self.republish()
 
     def republish(self, version: int | None = None) -> None:

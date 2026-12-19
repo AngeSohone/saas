@@ -235,7 +235,12 @@ class SqlCategoryRepository(TrackingRepository):
     @staticmethod
     def _of(row: CategoryRow) -> Category:
         return Category(
-            id=row.id, shop_id=row.shop_id, name=row.name, parent_id=row.parent_id, version=row.version
+            id=row.id,
+            shop_id=row.shop_id,
+            name=row.name,
+            parent_id=row.parent_id,
+            product_type=row.product_type,
+            version=row.version,
         )
 
     def get(self, category_id: UUID) -> Category | None:
@@ -254,6 +259,7 @@ class SqlCategoryRepository(TrackingRepository):
                 parent_id=category.parent_id,
                 version=category.version,
             )
+                product_type=category.product_type,
         )
         self._track(category)
 
@@ -262,6 +268,7 @@ class SqlCategoryRepository(TrackingRepository):
         row.name, row.parent_id = category.name, category.parent_id
         row.version = category.version = category.version + 1
         self._s.add(row)
+        row.product_type = category.product_type
         self._track(category)
 
 
