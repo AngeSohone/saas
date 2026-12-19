@@ -13,6 +13,7 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useToast } from "@/components/toast";
+import { VariantGenerator } from "@/components/variant-generator";
 import { Button, Card, CardTitle, ErrorBanner, Field, Input, PageHeader, Select, Spinner, Textarea } from "@/components/ui";
 import {
   useCategories,
@@ -22,6 +23,7 @@ import {
   useSaveVariants,
   useUpdateProduct,
 } from "@/lib/queries";
+import { attributesKey, guessType } from "@/lib/product-types";
 import { formatAttributes, parseAttributes } from "@/lib/utils";
 import { useShop } from "@/shop";
 
@@ -87,10 +89,24 @@ function ProductForm({ product }: { product?: Product }) {
   const [unit, setUnit] = useState<Unit>(product?.unit ?? "piece");
   const [taxRate, setTaxRate] = useState(product?.tax_rate ?? "");
   const [variants, setVariants] = useState<VariantDraft[]>(product ? draftsOf(product, currency) : [emptyVariant()]);
+  // the category the owner picks says which variant options to offer (size and colour for clothing…)
+  const categoryType = categories.data?.find((c) => c.id === categoryId)?.product_type ?? null;
   const [priceErrors, setPriceErrors] = useState<Record<number, string>>({});
 
   const setVariant = (index: number, patch: Partial<VariantDraft>) =>
     setVariants((all) => all.map((v, i) => (i === index ? { ...v, ...patch } : v)));
+
+  /** One new variant per combination not on the product yet; the empty starter row makes room for them. */
+  const generate = (combos: Record<string, string>[], price: string) =>
+    setVariants((all) => {
+      const blank = (v: VariantDraft) => !v.id && !v.attributes.trim() && !v.price.trim() && !v.sku.trim();
+      const kept = all.filter((v) => !blank(v));
+      const have = new Set(kept.map((v) => attributesKey(parseAttributes(v.attributes))));
+      const fresh = combos
+        .filter((c) => !have.has(attributesKey(c)))
+        .map((c) => ({ ...emptyVariant(), attributes: formatAttributes(c), price }));
+      return [...kept, ...fresh];
+    });
 
   const toInput = (v: VariantDraft): VariantInput => {
     const own = parseAmount(v.price, currency);
@@ -221,6 +237,13 @@ function ProductForm({ product }: { product?: Product }) {
           </div>
         </Card>
       </div>
+
+      <VariantGenerator
+        key={categoryType ?? "free"}
+        initialType={categoryType ?? guessType(variants.map((v) => parseAttributes(v.attributes)))}
+        existing={variants.length}
+        onGenerate={generate}
+      />
 
       <Card className="mt-6">
         <CardTitle

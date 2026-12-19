@@ -14,3 +14,26 @@ describe("attributes", () => {
     expect(variantLabel("Wax", {})).toBe("Wax");
   });
 });
+
+import { attributesKey, combinations, guessType } from "@/lib/product-types";
+
+describe("variant generator", () => {
+  it("builds one variant per combination and skips empty axes", () => {
+    const combos = combinations({ taille: ["S", "M"], couleur: ["Noir", "Bleu", "Rouge"], matière: [] });
+    expect(combos).toHaveLength(6);
+    expect(combos).toContainEqual({ taille: "M", couleur: "Bleu" });
+    expect(combinations({})).toEqual([{}]);
+  });
+
+  it("recognises the same attributes whatever the order or the case", () => {
+    expect(attributesKey({ taille: "M", couleur: "Bleu" })).toBe(attributesKey({ Couleur: "bleu", TAILLE: " m " }));
+    expect(attributesKey({ taille: "M" })).not.toBe(attributesKey({ taille: "L" }));
+  });
+
+  it("opens an existing product on the type that covers its attributes", () => {
+    expect(guessType([{ pointure: "42", couleur: "Noir" }])).toBe("shoes");
+    expect(guessType([{ taille: "M" }])).toBe("clothing");
+    expect(guessType([{ matière: "coton" }])).toBe("other");
+    expect(guessType([{}])).toBe("clothing");
+  });
+});
