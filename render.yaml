@@ -19,7 +19,7 @@ envVarGroups:
       - { key: BROKER, value: postgres }
       # EVENTS_DATABASE_URL is set on each service below: Render does not fill `sync: false` values of an env group
       - { key: JWT_ISSUER, value: https://auth.gnango.com/realms/gnango }
-      - { key: JWKS_URL, value: http://keycloak:8080/realms/gnango/protocol/openid-connect/certs }
+      - { key: JWKS_URL, value: https://auth.gnango.com/realms/gnango/protocol/openid-connect/certs }   # public: Render adds a random suffix to private host names
       - { key: CORS_ORIGINS, value: '["https://app.gnango.com"]' }
       - { key: CORS_ORIGIN_REGEX, value: '^https://([a-z0-9-]+\.)?gnango\.com$' }
       - { key: WEB_APP_URL, value: https://app.gnango.com }
@@ -44,11 +44,11 @@ services:
     healthCheckPath: /health
     envVars:
       - { key: CORS_ORIGIN_REGEX, value: '^https://([a-z0-9-]+\.)?gnango\.com$' }
-      - { key: ACCOUNT_UPSTREAM, value: "account-api:8000" }
-      - { key: CATALOG_UPSTREAM, value: "catalog-api:8000" }
-      - { key: INVENTORY_UPSTREAM, value: "inventory-api:8000" }
-      - { key: MARKETING_UPSTREAM, value: "marketing-api:8000" }
-      - { key: SALES_UPSTREAM, value: "sales-api:8000" }
+      - { key: ACCOUNT_UPSTREAM, fromService: { type: pserv, name: account-api, property: hostport } }
+      - { key: CATALOG_UPSTREAM, fromService: { type: pserv, name: catalog-api, property: hostport } }
+      - { key: INVENTORY_UPSTREAM, fromService: { type: pserv, name: inventory-api, property: hostport } }
+      - { key: MARKETING_UPSTREAM, fromService: { type: pserv, name: marketing-api, property: hostport } }
+      - { key: SALES_UPSTREAM, fromService: { type: pserv, name: sales-api, property: hostport } }
     domains: [api.gnango.com]
 
   - type: web
@@ -68,6 +68,7 @@ services:
       - { key: KC_BOOTSTRAP_ADMIN_USERNAME, value: bootstrap-admin }
       - { key: KC_BOOTSTRAP_ADMIN_PASSWORD, sync: false }   # temporary admin: replace it with a real one, then delete it
       - { key: WEB_ORIGIN, value: https://app.gnango.com }
+      - { key: ACCOUNT_KC_CLIENT_SECRET, sync: false }   # secret of the gnango-account client (account creates owner accounts)
       - { key: SMTP_HOST, value: ssl0.ovh.net }   # OVH MX Plan; Email Pro: pro1.mail.ovh.net (check your offer)
       - { key: SMTP_PORT, value: "587" }
       - { key: SMTP_FROM, value: no-reply@gnango.com }
@@ -119,6 +120,8 @@ services:
       - { key: PORTFOLIO_LINK_SECRET, sync: false }
       - { key: PORTFOLIO_CALENDLY_URL, sync: false }
       - { key: REDIS_URL, fromService: { type: keyvalue, name: gnango-redis, property: connectionString } }
+      - { key: KEYCLOAK_URL, value: https://auth.gnango.com }
+      - { key: KEYCLOAK_ADMIN_CLIENT_SECRET, sync: false }   # same value as ACCOUNT_KC_CLIENT_SECRET on keycloak
 
   - type: worker
     name: account-worker
@@ -227,7 +230,9 @@ services:
       - { key: SOCIAL_STATE_KEY, sync: false }
       - { key: META_APP_ID, sync: false }
       - { key: META_APP_SECRET, sync: false }
-      - { key: TIKTOK_APP_ID, sync: false }
+      - { key: TIKTOK_APP_KEY, sync: false }
+      - { key: META_BUSINESS_ID, sync: false }
+      - { key: TIKTOK_SERVICE_ID, sync: false }
       - { key: TIKTOK_APP_SECRET, sync: false }
       - { key: REDIS_URL, fromService: { type: keyvalue, name: gnango-redis, property: connectionString } }
 
@@ -248,7 +253,9 @@ services:
       - { key: SOCIAL_STATE_KEY, sync: false }
       - { key: META_APP_ID, sync: false }
       - { key: META_APP_SECRET, sync: false }
-      - { key: TIKTOK_APP_ID, sync: false }
+      - { key: TIKTOK_APP_KEY, sync: false }
+      - { key: META_BUSINESS_ID, sync: false }
+      - { key: TIKTOK_SERVICE_ID, sync: false }
       - { key: TIKTOK_APP_SECRET, sync: false }
       - { key: REDIS_URL, fromService: { type: keyvalue, name: gnango-redis, property: connectionString } }
 

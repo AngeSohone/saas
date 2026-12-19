@@ -111,6 +111,21 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "gnango-account",
+      "name": "Gnango account service (creates owner accounts)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${ACCOUNT_KC_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [],
+      "webOrigins": []
     }
   ],
   "identityProviders": [
@@ -149,5 +164,19 @@
     "password": "${SMTP_PASSWORD:}",
     "starttls": "${SMTP_STARTTLS:true}",
     "ssl": "${SMTP_SSL:false}"
-  }
+  },
+  "users": [
+    {
+      "username": "service-account-gnango-account",
+      "enabled": true,
+      "serviceAccountClientId": "gnango-account",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users"
+        ]
+      }
+    }
+  ]
 }
