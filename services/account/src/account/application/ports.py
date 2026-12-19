@@ -94,3 +94,13 @@ class AccountUnitOfWork(Protocol):
 
 class UowFactory(Protocol):
     def __call__(self, shop_id: UUID | None = None, *, system: bool = False) -> AccountUnitOfWork: ...
+
+
+class InvitationMailer(Protocol):
+    """Emails an invitation link. Best effort: it never blocks nor fails the invitation."""
+
+    enabled: bool
+
+    def send_invitation(
+        self, *, to: str, shop_name: str, role: str, link: str, language: str, expires_in_days: int
+    ) -> None: ...

@@ -1442,6 +1442,11 @@
           "invitation_url": {
             "type": "string",
             "title": "Invitation Url"
+          },
+          "emailed": {
+            "type": "boolean",
+            "title": "Emailed",
+            "default": false
           }
         },
         "type": "object",
@@ -1462,15 +1467,15 @@
             "type": "string",
             "title": "Name"
           },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
           "country": {
             "type": "string",
             "title": "Country"
           },
           "market": {
-          "slug": {
-            "type": "string",
-            "title": "Slug"
-          },
             "$ref": "#/components/schemas/Market"
           },
           "currency": {
@@ -1520,12 +1525,12 @@
         "required": [
           "id",
           "name",
+          "slug",
           "country",
           "market",
           "currency",
           "tax_rate",
           "owners",
-          "slug",
           "members",
           "subscription"
         ],
@@ -2026,6 +2031,11 @@
               }
             ],
             "title": "Accept Url"
+          },
+          "emailed": {
+            "type": "boolean",
+            "title": "Emailed",
+            "default": false
           }
         },
         "type": "object",
@@ -2639,6 +2649,11 @@
             "type": "string",
             "title": "Name"
           },
+          "slug": {
+            "type": "string",
+            "title": "Slug",
+            "description": "The shop's subdomain: `<slug>.<shop domain>` opens its catalogue"
+          },
           "country": {
             "type": "string",
             "title": "Country"
@@ -2648,11 +2663,6 @@
           },
           "currency": {
             "$ref": "#/components/schemas/Currency"
-          },
-          "slug": {
-            "type": "string",
-            "title": "Slug",
-            "description": "The shop's subdomain: `<slug>.<shop domain>` opens its catalogue"
           },
           "tax_rate": {
             "type": "string",
@@ -2707,6 +2717,7 @@
         "required": [
           "id",
           "name",
+          "slug",
           "country",
           "market",
           "currency",
@@ -2717,7 +2728,6 @@
           "free_delivery_from",
           "express_fee",
           "version"
-          "slug",
         ],
         "title": "ShopOut"
       },
@@ -2736,16 +2746,6 @@
             ],
             "title": "Name"
           },
-          "currency": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Currency"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "slug": {
             "anyOf": [
               {
@@ -2759,6 +2759,16 @@
             ],
             "title": "Slug",
             "description": "The shop's subdomain (`<slug>.example.com`): 3 to 40 lowercase letters, digits, hyphens. Changing it breaks links already shared"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tax_rate": {
             "anyOf": [

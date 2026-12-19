@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from uuid import UUID
 
-from fastapi import Depends, Header, Request, Response
+from fastapi import BackgroundTasks, Depends, Header, Request, Response
 from fastapi.responses import JSONResponse
 from gnango_kernel.errors import PermissionDenied
 from gnango_kernel.markets import SUPPORTED_COUNTRIES, country_profile
@@ -162,17 +162,35 @@ def patch_member(
 
 @router.post("/invitations", status_code=201, response_model=InvitationOut, summary="Invite someone by email")
 def invite(
-    body: InvitationIn, request: Request, actor: Actor = Depends(require(Permission.MEMBERS_MANAGE))
+    body: InvitationIn,
+    request: Request,
+    background: BackgroundTasks,
+    actor: Actor = Depends(require(Permission.MEMBERS_MANAGE)),
 ) -> JSONResponse:
     settings = request.app.state.settings
+    mailer = request.app.state.mailer
     invitation = uc.InviteMember(_uow(request), request.app.state.clock, settings.invitation_ttl_days)(
         actor, email=body.email, role=body.role
     )
-    out = InvitationOut.of(invitation, f"{settings.web_app_url}/invitations/{invitation.token}")
+    link = f"{settings.web_app_url}/invitations/{invitation.token}"
+    if mailer.enabled:
+        shop = uc.GetShop(_uow(request))(actor)
+        background.add_task(
+            mailer.send_invitation,
+            to=invitation.email,
+            shop_name=shop.name,
+            role=invitation.role.value,
+            link=link,
+            language=shop.languages[0],
+            expires_in_days=settings.invitation_ttl_days,
+        )
+    out = InvitationOut.of(invitation, link)
+    out.emailed = bool(mailer.enabled)
     return JSONResponse(
         json.loads(out.model_dump_json()),
         status_code=201,
         headers={"Location": f"/api/v1/invitations/{invitation.id}", "Cache-Control": NO_STORE},
+        background=background,
     )
 
 

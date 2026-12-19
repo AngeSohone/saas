@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import Depends, Request, Response
+from fastapi import BackgroundTasks, Depends, Request, Response
 from gnango_kernel.permissions import Role
 from gnango_web.auth import Claims, current_claims
 from gnango_web.http_cache import NO_STORE, strong_etag
@@ -135,7 +135,10 @@ def list_shops(
     summary="Open a shop on the Starter demo and invite its owner",
 )
 def create_shop(
-    body: AdminShopCreateIn, request: Request, operator: uc.Operator = Depends(_operator)
+    body: AdminShopCreateIn,
+    request: Request,
+    background: BackgroundTasks,
+    operator: uc.Operator = Depends(_operator),
 ) -> Response:
     state = request.app.state
     overview, invitation = shops_uc.CreateShopForOwner(
@@ -148,12 +151,23 @@ def create_shop(
         currency=body.currency,
         trial_days=body.trial_days,
     )
+    link = f"{state.settings.web_app_url}/invitations/{invitation.token}"
+    if state.mailer.enabled:
+        background.add_task(
+            state.mailer.send_invitation,
+            to=str(body.owner_email),
+            shop_name=overview.shop.name,
+            role=invitation.role.value,
+            link=link,
+            language=overview.shop.languages[0],
+            expires_in_days=state.settings.invitation_ttl_days,
+        )
     out = AdminShopCreatedOut(
-        shop=_shop_out(request, overview),
-        invitation_url=f"{state.settings.web_app_url}/invitations/{invitation.token}",
+        shop=_shop_out(request, overview), invitation_url=link, emailed=bool(state.mailer.enabled)
     )
     return Response(
         out.model_dump_json(),
+        background=background,
         status_code=201,
         media_type="application/json",
         headers={"Cache-Control": NO_STORE},

@@ -85,7 +85,13 @@ services:
     image: localhost/gnango-account:dev
     ports: ["8001:8000"]
     healthcheck: *api-health
-    environment: { <<: *env, DATABASE_URL: "postgresql+psycopg://account:account@postgres:5432/account" }
+    environment:
+      <<: *env
+      DATABASE_URL: "postgresql+psycopg://account:account@postgres:5432/account"
+      # invitation emails go to Mailpit in dev: read them at http://localhost:8025
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURITY: none
     depends_on: { <<: *deps, account-migrate: { condition: service_completed_successfully } }
   account-worker:
     <<: *service

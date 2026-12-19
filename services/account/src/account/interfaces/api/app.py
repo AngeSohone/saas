@@ -11,12 +11,26 @@ from gnango_web.app import build_cache, build_token_verifier, create_app
 from gnango_web.telemetry import instrument_sqlalchemy
 from sqlalchemy import text
 
+from account.infrastructure.mailer import NoMailer, SmtpInvitationMailer
 from account.infrastructure.payments import NoGateway, SandboxGateway
 from account.infrastructure.secrets import FernetSecretBox
 from account.infrastructure.sql import sql_uow_factory
 from account.interfaces.api.admin_v1 import router as admin_router
 from account.interfaces.api.routes_v1 import router
 from account.settings import AccountSettings
+
+
+def build_mailer(settings: AccountSettings) -> Any:
+    if not settings.smtp_host:
+        return NoMailer()
+    return SmtpInvitationMailer(
+        host=settings.smtp_host,
+        port=settings.smtp_port,
+        username=settings.smtp_username,
+        password=settings.smtp_password.get_secret_value() if settings.smtp_password else None,
+        sender=settings.smtp_sender,
+        security=settings.smtp_security,
+    )
 
 
 def build_app(
@@ -28,6 +42,7 @@ def build_app(
     clock: Clock | None = None,
     secret_box: Any = None,
     payment_gateway: Any = None,
+    mailer: Any = None,
 ) -> FastAPI:
     settings = settings or AccountSettings()
     readiness = []
@@ -51,6 +66,7 @@ def build_app(
             "uow_factory": uow_factory,
             "clock": clock or SystemClock(),
             "secret_box": secret_box or FernetSecretBox(settings.encryption_keys),
+            "mailer": mailer or build_mailer(settings),
             "payment_gateway": payment_gateway
             or (SandboxGateway(settings.web_app_url) if settings.payments_sandbox else NoGateway()),
         },

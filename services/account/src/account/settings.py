@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from gnango_web.settings import ServiceSettings
 from pydantic import SecretStr, model_validator
 
@@ -20,6 +22,15 @@ class AccountSettings(ServiceSettings):
     # Unset: on in dev, off elsewhere. Refused outside dev.
     payments_sandbox: bool | None = None
 
+    # Invitation emails: any SMTP provider. No SMTP_HOST: nothing is sent, the API only returns the link.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_sender: str = "Gnango <no-reply@gnango.app>"
+    # starttls (port 587), ssl (implicit TLS, port 465) or none (dev relays such as Mailpit only).
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+
     @model_validator(mode="after")
     def _encryption_keys(self) -> AccountSettings:
         keys = self.encryption_keys
@@ -27,6 +38,12 @@ class AccountSettings(ServiceSettings):
             self.integrations_encryption_keys = SecretStr(DEV_KEY)
         elif not keys or DEV_KEY in keys:
             raise ValueError("INTEGRATIONS_ENCRYPTION_KEYS must be set (and not the dev key) outside dev")
+        if (
+            self.smtp_security == "none"
+            and self.environment != "dev"
+            and self.smtp_host not in (None, "mailpit")
+        ):
+            raise ValueError("SMTP_SECURITY=none sends passwords in clear: it is refused outside dev")
         if self.payments_sandbox is None:
             self.payments_sandbox = self.environment == "dev"
         elif self.payments_sandbox and self.environment != "dev":

@@ -458,6 +458,11 @@ export interface components {
             shop: components["schemas"]["AdminShopOut"];
             /** Invitation Url */
             invitation_url: string;
+            /**
+             * Emailed
+             * @default false
+             */
+            emailed: boolean;
         };
         /** AdminShopOut */
         AdminShopOut: {
@@ -468,13 +473,13 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Slug */
+            slug: string;
             /** Country */
             country: string;
             market: components["schemas"]["Market"];
             currency: components["schemas"]["Currency"];
             /**
-            /** Slug */
-            slug: string;
              * Tax Rate
              * @description Shop default VAT (%)
              */
@@ -733,6 +738,11 @@ export interface components {
             expires_at: string;
             /** Accept Url */
             accept_url?: string | null;
+            /**
+             * Emailed
+             * @default false
+             */
+            emailed: boolean;
         };
         /**
          * Market
@@ -977,6 +987,11 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /**
+             * Slug
+             * @description The shop's subdomain: `<slug>.<shop domain>` opens its catalogue
+             */
+            slug: string;
             /** Country */
             country: string;
             market: components["schemas"]["Market"];
@@ -987,11 +1002,6 @@ export interface components {
             languages: string[];
             /** Return Window Days */
             return_window_days: number;
-            /**
-             * Slug
-             * @description The shop's subdomain: `<slug>.<shop domain>` opens its catalogue
-             */
-            slug: string;
             /**
              * Delivery Fee
              * @description Minor units of the shop currency
@@ -1014,6 +1024,11 @@ export interface components {
         ShopPatchIn: {
             /** Name */
             name?: string | null;
+            /**
+             * Slug
+             * @description The shop's subdomain (`<slug>.example.com`): 3 to 40 lowercase letters, digits, hyphens. Changing it breaks links already shared
+             */
+            slug?: string | null;
             currency?: components["schemas"]["Currency"] | null;
             /** Tax Rate */
             tax_rate?: number | string | null;
@@ -1024,11 +1039,6 @@ export interface components {
             /**
              * Delivery Fee
              * @description Minor units of the shop currency (XOF: francs)
-            /**
-             * Slug
-             * @description The shop's subdomain (`<slug>.example.com`): 3 to 40 lowercase letters, digits, hyphens. Changing it breaks links already shared
-             */
-            slug?: string | null;
              */
             delivery_fee?: number | null;
             /**

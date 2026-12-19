@@ -128,6 +128,7 @@ class InvitationOut(BaseModel):
     status: str
     expires_at: datetime
     accept_url: str | None = None
+    emailed: bool = False  # the link was also sent to the invitee by email
 
     @classmethod
     def of(cls, inv: Invitation, accept_url: str | None = None) -> InvitationOut:
@@ -351,8 +352,8 @@ class PlanOut(BaseModel):
 class AdminShopOut(BaseModel):
     id: UUID
     name: str
-    country: str
     slug: str
+    country: str
     market: Market
     currency: Currency
     tax_rate: Decimal = Field(description="Shop default VAT (%)")
@@ -379,6 +380,7 @@ class AdminShopCreateIn(BaseModel):
 class AdminShopCreatedOut(BaseModel):
     shop: AdminShopOut
     invitation_url: str
+    emailed: bool = False  # the link was also sent to the owner by email
 
 
 class PaymentSwitchIn(BaseModel):
