@@ -137,6 +137,7 @@ class SqlShops:
             express_fee=r.express_fee,
             tax_rate=r.tax_rate,
             slug=r.slug,
+            logo=r.logo,
         )
 
     def get(self, shop_id: UUID) -> ShopProfile | None:
@@ -161,6 +162,7 @@ class SqlShops:
         row.express_fee = shop.express_fee
         row.tax_rate = shop.tax_rate
         row.slug = shop.slug
+        row.logo = shop.logo
         self._s.add(row)
 
 

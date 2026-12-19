@@ -5410,6 +5410,17 @@
               }
             ],
             "title": "Country"
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo"
           }
         },
         "type": "object",

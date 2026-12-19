@@ -428,6 +428,7 @@ class ShopPublicOut(BaseModel):
     name: str
     currency: str | None
     country: str | None
+    logo: str | None = None
 
 
 class VariantPublicOut(BaseModel):
@@ -507,6 +508,7 @@ class CatalogOut(BaseModel):
                 name=c.shop.name,
                 currency=c.shop.currency.value if c.shop.currency else None,
                 country=c.shop.country,
+                logo=c.shop.logo,
             ),
             items=items,
             categories=[
@@ -556,6 +558,7 @@ class StorefrontOut(BaseModel):
                 name=s.shop.name,
                 currency=s.shop.currency.value if s.shop.currency else None,
                 country=s.shop.country,
+                logo=s.shop.logo,
             ),
             product_id=p.product_id,
             name=p.name,
@@ -666,6 +669,7 @@ class PublicOrderOut(BaseModel):
                 name=v.shop.name,
                 currency=v.shop.currency.value if v.shop.currency else None,
                 country=v.shop.country,
+                logo=v.shop.logo,
             ),
             buyer_name=o.buyer.name,
             lines=[LineOut.of(x) for x in o.lines],

@@ -51,6 +51,8 @@ class OnShopChanged(_Consumer):
         shop = uow.shops.lock(shop_id)
         shop.name = data.get("name") or shop.name
         shop.slug = data.get("slug") or shop.slug  # additive field of account.shop.*.v1
+        if "logo" in data:
+            shop.logo = data["logo"] or None
         if data.get("currency"):
             shop.currency = Currency(data["currency"])
         if data.get("country"):

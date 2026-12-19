@@ -1726,6 +1726,8 @@ export interface components {
             currency: string | null;
             /** Country */
             country: string | null;
+            /** Logo */
+            logo?: string | null;
         };
         /** ShopRefOut */
         ShopRefOut: {

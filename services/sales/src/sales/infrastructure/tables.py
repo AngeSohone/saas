@@ -39,6 +39,7 @@ class ShopProfileRow(Timestamped, Table, table=True):
     express_fee: int | None = None
     tax_rate: Decimal = Field(default=Decimal(0), sa_type=Numeric(5, 2))
     slug: str | None = Field(default=None, max_length=40, index=True)
+    logo: str | None = Field(default=None, max_length=512)
 
 
 class ProductRefRow(Timestamped, Table, table=True):

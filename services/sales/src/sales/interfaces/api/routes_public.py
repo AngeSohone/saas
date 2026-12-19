@@ -302,7 +302,7 @@ def catalog_share_page(
         ("og:description", about[:200]),
         ("og:url", str(request.url)),
     ]
-    image = next((i.product.images[0] for i in page.items if i.product.images), None)
+    image = page.shop.logo or next((i.product.images[0] for i in page.items if i.product.images), None)
     if image:
         tags.append(("og:image", image))
     meta = "\n".join(f'<meta property="{e(k)}" content="{e(val, quote=True)}">' for k, val in tags)
@@ -487,6 +487,7 @@ def receipt(token: str, request: Request) -> Response:
             name=shop.name,
             currency=shop.currency.value if shop.currency else None,
             country=shop.country,
+            logo=shop.logo,
         ),
         sale=SaleOut.of(sale, public=True),
     )
