@@ -1141,6 +1141,7 @@ const fr = {
     wrongType: "Choisissez une vidéo MP4 ou MOV.",
     unreadable: "Impossible de lire cette vidéo : essayez un fichier MP4.",
   },
+  shopId: { label: "Identifiant de la boutique :", copy: "Copier", copied: "Copié" },
   shopLogo: {
     title: "Logo de la boutique",
     add: "Ajouter un logo",

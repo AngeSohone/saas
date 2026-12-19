@@ -53,6 +53,7 @@ import {
   useSuspendShop,
 } from "@/lib/queries";
 import { PaymentsTable } from "@/pages/billing";
+import { ShopId } from "@/components/shop-id";
 import { locale } from "@/i18n";
 import { cn, formatDate } from "@/lib/utils";
 import { countryName, Owners, PlanBadges } from "@/pages/admin/shops";
@@ -112,6 +113,7 @@ export function AdminShopPage({ shopId }: { shopId: string }) {
         subtitle={`${countryName(s.country, i18n.language)} · ${t(`admin.shops.market.${s.market}`)} · ${s.currency} · ${t("admin.shops.vat")} ${Number(s.tax_rate) > 0 ? t("admin.shops.vatValue", { rate: Number(s.tax_rate).toLocaleString(i18n.language) }) : t("admin.shops.vatOwner")}`}
         actions={<PlanBadges subscription={s.subscription} />}
       />
+      <ShopId id={s.id} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">
           {/* keyed by version: the forms restart from the saved state after each change */}

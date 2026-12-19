@@ -27,6 +27,7 @@ import {
   Td,
   Th,
 } from "@/components/ui";
+import { CopyId } from "@/components/shop-id";
 import { locale } from "@/i18n";
 import { PRODUCT_TYPES } from "@/lib/product-types";
 import { fieldError } from "@/lib/errors";
@@ -136,6 +137,7 @@ export function ShopsPage() {
                   <div className="text-xs text-muted">
                     {countryName(s.country, i18n.language)} · {s.currency}
                   </div>
+                  <CopyId id={s.id} />
                 </Td>
                 <Td>
                   <Owners shop={s} />

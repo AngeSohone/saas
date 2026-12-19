@@ -1128,6 +1128,7 @@ const en: Messages = {
     wrongType: "Pick an MP4 or MOV video.",
     unreadable: "This video cannot be read: try an MP4 file.",
   },
+  shopId: { label: "Shop ID:", copy: "Copy", copied: "Copied" },
   shopLogo: {
     title: "Shop logo",
     add: "Add a logo",
