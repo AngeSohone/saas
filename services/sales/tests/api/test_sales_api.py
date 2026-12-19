@@ -1074,3 +1074,18 @@ def test_a_customer_who_paid_reviews_the_product_and_is_invited_by_email(client,
     invite = InviteReviewers(uow, mailer, Later(), "https://app.example")
     assert invite() == 1 and invite() == 0  # once per order
     assert mailer.sent == [("review", placed["number"], ("Wax",), f"https://app.example/review/{token}")]
+
+
+def test_the_variant_title_is_what_the_customer_reads(client, uow):
+    OnProductChanged(uow)(
+        ev(
+            "catalog.product.updated.v1",
+            {"name": "Wax", "active": True, "variants": [
+                {"variant_id": str(VARIANT), "title": "Pack de 4", "attributes": {"taille": "M"},
+                 "prices": [{"amount": 15000, "currency": "XOF"}]},
+            ]},
+            PRODUCT,
+        )
+    )  # fmt: skip
+    page = client.get(f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}").json()
+    assert [v["label"] for v in page["variants"]] == ["Pack de 4"]

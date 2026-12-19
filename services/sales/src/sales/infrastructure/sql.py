@@ -214,6 +214,7 @@ class SqlProducts:
                     sku=v.get("sku", ""),
                     attributes=dict(v.get("attributes") or {}),
                     prices=tuple(_money(p) for p in v.get("prices") or []),
+                    title=v.get("title"),
                 )
                 for k, v in r.variants.items()
             },
@@ -253,7 +254,12 @@ class SqlProducts:
         row.published = p.published
         row.tax_rate = p.tax_rate
         row.variants = {
-            str(k): {"sku": v.sku, "attributes": v.attributes, "prices": [m.as_dict() for m in v.prices]}
+            str(k): {
+                "sku": v.sku,
+                "attributes": v.attributes,
+                "title": v.title,
+                "prices": [m.as_dict() for m in v.prices],
+            }
             for k, v in p.variants.items()
         }
         self._s.add(row)

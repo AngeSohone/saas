@@ -155,6 +155,7 @@ class OnProductChanged(_Consumer):
                         sku=v.get("sku", ""),
                         attributes=dict(v.get("attributes") or {}),
                         prices=tuple(_money(p) for p in v.get("prices") or []),
+                        title=v.get("title") or None,
                     )
                     for v in data.get("variants", [])
                     if v.get("active", True)

@@ -165,12 +165,13 @@ class VariantInfo:
     sku: str
     attributes: dict[str, str]
     prices: tuple[Money, ...]
+    title: str | None = None  # chosen by the shop; shown to the customer instead of the attributes
 
     def price(self, currency: Currency | None) -> Money | None:
         return next((p for p in self.prices if p.currency == currency), None)
 
     def label(self) -> str:
-        return " / ".join(v for v in self.attributes.values() if v)
+        return self.title or " / ".join(v for v in self.attributes.values() if v)
 
 
 @dataclass
