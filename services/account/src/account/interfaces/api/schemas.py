@@ -60,6 +60,13 @@ class ShopPatchIn(BaseModel):
         default=None, gt=0, le=100_000_000, description="Express delivery fee, minor units; never free"
     )
     clear_express: bool = Field(default=False, description="true: express delivery is not offered")
+    logo: str | None = Field(
+        default=None,
+        min_length=8,
+        max_length=512,
+        description="Address of the logo, from `POST /products/photos` of the catalogue API",
+    )
+    clear_logo: bool = Field(default=False, description="true: remove the logo")
 
 
 class MemberOut(BaseModel):
@@ -83,6 +90,7 @@ class ShopOut(BaseModel):
     free_delivery_from: int | None = Field(description="Order amount from which delivery is free")
     express_fee: int | None = Field(description="Express delivery fee, minor units; null: not offered")
     product_types: list[str] = Field(description="What the shop sells (chosen when an admin opened it)")
+    logo: str | None = Field(default=None, description="Address of the shop's logo")
     version: int
 
     @classmethod
@@ -101,6 +109,7 @@ class ShopOut(BaseModel):
             free_delivery_from=shop.free_delivery_from,
             express_fee=shop.express_fee,
             product_types=shop.product_types,
+            logo=shop.logo,
             version=shop.version,
         )
 

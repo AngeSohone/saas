@@ -91,6 +91,8 @@ class UpdateShop:
         clear_free_delivery: bool = False,
         express_fee: int | None = None,
         clear_express: bool = False,
+        logo: str | None = None,
+        clear_logo: bool = False,
     ) -> Shop:
         actor.require(Permission.SHOP_SETTINGS_WRITE)
         if slug is not None:
@@ -115,6 +117,8 @@ class UpdateShop:
                 clear_free_delivery=clear_free_delivery,
                 express_fee=express_fee,
                 clear_express=clear_express,
+                logo=logo,
+                clear_logo=clear_logo,
             )
             uow.shops.save(shop)
             uow.commit()

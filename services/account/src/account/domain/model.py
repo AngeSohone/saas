@@ -89,6 +89,7 @@ class Shop(AggregateRoot):
     currency: Currency
     tax_rate: Decimal
     slug: str = ""  # the shop's subdomain (`<slug>.example.com`), unique across the platform
+    logo: str | None = None  # address of the logo image (uploaded by the owner), shown on the public pages
     languages: list[str] = field(default_factory=lambda: ["fr", "en"])
     return_window_days: int = 7
     # delivery of online orders, in minor units of the shop currency: the fee, and the order amount from
@@ -228,7 +229,17 @@ class Shop(AggregateRoot):
         clear_free_delivery: bool = False,
         express_fee: int | None = None,
         clear_express: bool = False,
+        logo: str | None = None,
+        clear_logo: bool = False,
     ) -> None:
+        if clear_logo:
+            self.logo = None
+        elif logo is not None:
+            if not 8 <= len(logo) <= 512 or (
+                not logo.startswith("https://") and not logo.startswith("http://")
+            ):
+                raise DomainError("the logo must be the address of an uploaded image", code="INVALID_LOGO")
+            self.logo = logo
         if name is not None:
             self.name = _clean_name(name)
         if slug is not None:
@@ -283,6 +294,7 @@ class Shop(AggregateRoot):
                 country=self.country,
                 market=self.market,
                 product_types=list(self.product_types),
+                logo=self.logo,
             )
         )
 

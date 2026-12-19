@@ -162,3 +162,16 @@ def test_a_shop_gets_its_subdomain_from_its_name_and_the_owner_can_change_it(cli
     for bad in ("api", "www", "ab", "-awa", "awa-", "a--b", "has space", "xn--abc", "é" * 5):
         r = client.patch("/api/v1/shop", json={"slug": bad}, headers=h | {"If-Match": '"2"'})
         assert r.status_code in (400, 422), (bad, r.status_code)
+
+
+def test_the_owner_sets_and_removes_the_shop_logo(client, tokens):
+    shop = create_shop(client, tokens)
+    h = auth_headers(tokens, AWA, shop_id=shop["id"], role=Role.OWNER)
+    assert client.get("/api/v1/shop", headers=h).json()["logo"] is None
+    url = "https://api.example.com/media/products/s/l.jpg"
+    r = client.patch("/api/v1/shop", json={"logo": url}, headers=h | {"If-Match": '"1"'})
+    assert r.status_code == 200 and r.json()["logo"] == url
+    bad = client.patch("/api/v1/shop", json={"logo": "javascript:alert(1)"}, headers=h | {"If-Match": '"2"'})
+    assert bad.status_code == 422 and bad.json()["code"] == "INVALID_LOGO"
+    gone = client.patch("/api/v1/shop", json={"clear_logo": True}, headers=h | {"If-Match": '"2"'})
+    assert gone.json()["logo"] is None

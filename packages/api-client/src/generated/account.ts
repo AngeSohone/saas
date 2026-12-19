@@ -1186,6 +1186,11 @@ export interface components {
              * @description What the shop sells (chosen when an admin opened it)
              */
             product_types: string[];
+            /**
+             * Logo
+             * @description Address of the shop's logo
+             */
+            logo?: string | null;
             /** Version */
             version: number;
         };
@@ -1232,6 +1237,17 @@ export interface components {
              * @default false
              */
             clear_express: boolean;
+            /**
+             * Logo
+             * @description Address of the logo, from `POST /products/photos` of the catalogue API
+             */
+            logo?: string | null;
+            /**
+             * Clear Logo
+             * @description true: remove the logo
+             * @default false
+             */
+            clear_logo: boolean;
         };
         /**
          * StartPaymentIn

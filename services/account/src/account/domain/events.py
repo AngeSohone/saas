@@ -40,6 +40,7 @@ class ShopUpdated(DomainEvent):
     market: Market | None = None
     slug: str = ""  # additive field (still v1): the shop's subdomain
     product_types: list[str] = field(default_factory=list)  # additive (still v1)
+    logo: str | None = None  # additive (still v1): the shop's logo
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -3132,6 +3132,18 @@
             "title": "Product Types",
             "description": "What the shop sells (chosen when an admin opened it)"
           },
+          "logo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo",
+            "description": "Address of the shop's logo"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -3290,6 +3302,26 @@
             "type": "boolean",
             "title": "Clear Express",
             "description": "true: express delivery is not offered",
+            "default": false
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512,
+                "minLength": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo",
+            "description": "Address of the logo, from `POST /products/photos` of the catalogue API"
+          },
+          "clear_logo": {
+            "type": "boolean",
+            "title": "Clear Logo",
+            "description": "true: remove the logo",
             "default": false
           }
         },
