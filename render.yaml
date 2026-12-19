@@ -88,14 +88,14 @@ services:
       - { key: VITE_OIDC_CLIENT_ID, value: gnango-web }
       - { key: VITE_API_BASE_URL, value: https://api.gnango.com }
       - { key: VITE_SSO_PROVIDERS, value: "google,yahoo" }   # buttons shown once scripts/keycloak_sso.py has enabled them
-      - { key: VITE_SHOP_DOMAIN, value: gnango.com }
+      # no per-shop subdomain (<slug>.gnango.com): it needs a wildcard certificate; shops share app.gnango.com/c/<id>
     routes:
       - { type: rewrite, source: /*, destination: /index.html }
     headers:
       - { path: /*, name: X-Content-Type-Options, value: nosniff }
       - { path: /*, name: Referrer-Policy, value: strict-origin-when-cross-origin }
       - { path: /*, name: Strict-Transport-Security, value: max-age=31536000 }
-    domains: [app.gnango.com, "*.gnango.com"]
+    domains: [app.gnango.com]
 
   # --- account -----------------------------------------------------------------------------------
   - type: pserv
@@ -274,8 +274,6 @@ services:
       - { key: SERVICE, value: sales }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://sales:<password>@<internal-host>:5432/sales
       - { key: EVENTS_DATABASE_URL, sync: false }   # postgresql+psycopg://events:<password>@<internal-host>:5432/events
-      - { key: SHOP_DOMAIN, value: "gnango.com" }
-      - { key: SHOP_URL_TEMPLATE, value: "https://{slug}.gnango.com" }
       - { key: PUBLIC_API_URL, value: "https://api.gnango.com" }
       - { key: STRIPE_SECRET_KEY, sync: false }
       - { key: STRIPE_WEBHOOK_SECRET, sync: false }
@@ -304,8 +302,6 @@ services:
       - { key: SERVICE, value: sales }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://sales:<password>@<internal-host>:5432/sales
       - { key: EVENTS_DATABASE_URL, sync: false }   # postgresql+psycopg://events:<password>@<internal-host>:5432/events
-      - { key: SHOP_DOMAIN, value: "gnango.com" }
-      - { key: SHOP_URL_TEMPLATE, value: "https://{slug}.gnango.com" }
       - { key: PUBLIC_API_URL, value: "https://api.gnango.com" }
       - { key: STRIPE_SECRET_KEY, sync: false }
       - { key: STRIPE_WEBHOOK_SECRET, sync: false }
