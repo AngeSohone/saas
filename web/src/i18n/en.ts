@@ -1302,6 +1302,9 @@ const en: Messages = {
     linkCopied: "Payment link copied",
   },
   supplies: {
+    threshold: "Alert threshold",
+    thresholdHint: "When the stock falls below this level, the product shows under “Low stock”.",
+    thresholdFailed: "Supply saved, but the alert threshold could not be changed.",
     title: "Supplies",
     one: "Supply",
     new: "New supply",

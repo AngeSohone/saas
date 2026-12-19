@@ -222,6 +222,45 @@ export function useSaveVariants(product: Product | undefined) {
   });
 }
 
+/** The alert threshold (minimum stock) of variants, set from the supply form: one PUT per variant, product by
+ * product (each answer carries the version the next call needs). Inventory follows through the catalog's events. */
+export function useSetThresholds() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async (changes: { productId: string; variantId: string; min_stock: number }[]) => {
+      const byProduct = new Map<string, typeof changes>();
+      for (const c of changes) byProduct.set(c.productId, [...(byProduct.get(c.productId) ?? []), c]);
+      for (const [productId, list] of byProduct) {
+        const product = await unwrap(
+          api.catalog.GET("/api/v1/products/{product_id}", { params: { path: { product_id: productId } } }),
+        );
+        let version = product.version;
+        for (const c of list) {
+          const v = product.variants.find((x) => x.id === c.variantId);
+          if (!v) continue;
+          const result = await unwrap(
+            api.catalog.PUT("/api/v1/products/{product_id}/variants/{variant_id}", {
+              params: { path: { product_id: productId, variant_id: v.id } },
+              headers: ifMatch(version),
+              body: {
+                sku: v.sku,
+                barcode: v.barcode ?? null,
+                qr_code: v.qr_code ?? null,
+                attributes: v.attributes,
+                prices: v.prices,
+                min_stock: c.min_stock,
+                active: v.active,
+              },
+            }),
+          );
+          version = result.version;
+        }
+      }
+    },
+    onSettled: () => Promise.all([invalidate("products"), invalidate("stock")]),
+  });
+}
+
 export function useCategories() {
   const key = useKey();
   return useQuery({

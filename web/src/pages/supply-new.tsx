@@ -8,7 +8,7 @@ import { type PickedVariant, ProductPicker } from "@/components/product-picker";
 import { useToast } from "@/components/toast";
 import { Button, Card, CardTitle, EmptyState, ErrorBanner, Field, Input, PageHeader, Select, Table, Td, Textarea, Th } from "@/components/ui";
 import { locale } from "@/i18n";
-import { useCreateSupply, useProviders } from "@/lib/queries";
+import { useCreateSupply, useProviders, useSetThresholds } from "@/lib/queries";
 import { useShop } from "@/shop";
 
 interface Line {
@@ -16,6 +16,9 @@ interface Line {
   label: string;
   quantity: string;
   unitCost: string;
+  productId: string;
+  threshold: string; // alert level: the stock below which the product is flagged as low
+  was: number; // what the catalog has now
 }
 
 export function SupplyNewPage({ providerId: initialProvider }: { providerId?: string }) {
@@ -26,6 +29,8 @@ export function SupplyNewPage({ providerId: initialProvider }: { providerId?: st
   const currency = (shop.current?.currency ?? "XOF") as Currency;
   const providers = useProviders();
   const create = useCreateSupply();
+  const setThresholds = useSetThresholds();
+  const canSetThreshold = shop.can("catalog.write");
   const [providerId, setProviderId] = useState(initialProvider ?? "");
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
@@ -41,6 +46,9 @@ export function SupplyNewPage({ providerId: initialProvider }: { providerId?: st
         label,
         quantity: "1",
         unitCost: amountToInput(variant.cost_price?.amount, currency),
+        productId: product.id,
+        threshold: String(variant.min_stock),
+        was: variant.min_stock,
       },
     ]);
     if (!providerId && product.provider_id) setProviderId(product.provider_id);
@@ -48,7 +56,15 @@ export function SupplyNewPage({ providerId: initialProvider }: { providerId?: st
   const setLine = (i: number, patch: Partial<Line>) => setLines((all) => all.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   const parsed = lines.map((l) => ({ ...l, qty: Number(l.quantity), cost: parseAmount(l.unitCost, currency) }));
-  const valid = parsed.length > 0 && parsed.every((l) => Number.isInteger(l.qty) && l.qty > 0 && l.cost !== null);
+  const valid =
+    parsed.length > 0 &&
+    parsed.every(
+      (l) =>
+        Number.isInteger(l.qty) &&
+        l.qty > 0 &&
+        l.cost !== null &&
+        (l.threshold.trim() === "" || (Number.isInteger(Number(l.threshold)) && Number(l.threshold) >= 0)),
+    );
   const subtotal = parsed.reduce((sum, l) => sum + (l.cost ?? 0) * (l.qty || 0), 0);
   const feesMinor = parseAmount(fees || "0", currency) ?? 0;
   const discountMinor = parseAmount(discount || "0", currency) ?? 0;
@@ -64,6 +80,13 @@ export function SupplyNewPage({ providerId: initialProvider }: { providerId?: st
       discount: discountMinor ? { amount: discountMinor, currency } : null,
       lines: parsed.map((l) => ({ variant_id: l.variantId, quantity: l.qty, unit_cost: { amount: l.cost!, currency }, label: l.label })),
     });
+    const changed = lines
+      .filter((l) => l.threshold.trim() !== "" && Number(l.threshold) !== l.was)
+      .map((l) => ({ productId: l.productId, variantId: l.variantId, min_stock: Number(l.threshold) }));
+    if (canSetThreshold && changed.length) {
+      // the supply is saved: a failure here must not lose it
+      await setThresholds.mutateAsync(changed).catch(() => toast(t("supplies.thresholdFailed"), "error"));
+    }
     toast(t("supplies.createdOk"));
     await navigate({ to: "/supplies/$supplyId", params: { supplyId: supply.id } });
   }
@@ -99,6 +122,7 @@ export function SupplyNewPage({ providerId: initialProvider }: { providerId?: st
                   <Th>{t("products.variant")}</Th>
                   <Th className="w-28">{t("common.quantity")}</Th>
                   <Th className="w-40">{t("supplies.unitCost")}</Th>
+                  {canSetThreshold && <Th className="w-32">{t("supplies.threshold")}</Th>}
                   <Th className="text-right">{t("supplies.lineTotal")}</Th>
                   <Th />
                 </tr>
@@ -113,6 +137,18 @@ export function SupplyNewPage({ providerId: initialProvider }: { providerId?: st
                     <Td>
                       <Input aria-label={t("supplies.unitCost")} inputMode="decimal" aria-invalid={l.cost === null} value={l.unitCost} onChange={(e) => setLine(i, { unitCost: e.target.value })} />
                     </Td>
+                    {canSetThreshold && (
+                      <Td>
+                        <Input
+                          aria-label={t("supplies.threshold")}
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={l.threshold}
+                          onChange={(e) => setLine(i, { threshold: e.target.value })}
+                        />
+                      </Td>
+                    )}
                     <Td className="text-right tabular-nums">
                       {l.cost !== null && l.qty > 0 ? formatMoney({ amount: l.cost * l.qty, currency }, locale()) : "—"}
                     </Td>
@@ -126,6 +162,7 @@ export function SupplyNewPage({ providerId: initialProvider }: { providerId?: st
               </tbody>
             </Table>
           )}
+          {canSetThreshold && lines.length > 0 && <p className="mt-3 text-xs text-muted">{t("supplies.thresholdHint")}</p>}
         </Card>
         <Card>
           <div className="flex flex-col gap-4">

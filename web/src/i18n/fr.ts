@@ -1317,6 +1317,9 @@ const fr = {
     linkCopied: "Lien de paiement copié",
   },
   supplies: {
+    threshold: "Seuil d'alerte",
+    thresholdHint: "Quand le stock descend sous ce seuil, le produit apparaît dans « Stock bas ».",
+    thresholdFailed: "Approvisionnement enregistré, mais le seuil d'alerte n'a pas pu être modifié.",
     title: "Approvisionnements",
     one: "Approvisionnement",
     new: "Nouvel approvisionnement",
