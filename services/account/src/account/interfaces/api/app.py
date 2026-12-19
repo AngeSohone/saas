@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+import logging
+import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from gnango_db.base import make_engine
 from gnango_kernel.clock import Clock, SystemClock
 from gnango_web.app import build_cache, build_token_verifier, create_app
 from gnango_web.telemetry import instrument_sqlalchemy
 from sqlalchemy import text
+from starlette.middleware.base import BaseHTTPMiddleware
 
+from account.application.plans import REFRESH_SECONDS, LoadPlanSettings
 from account.infrastructure.identity import KeycloakProvisioner, NoProvisioner
 from account.infrastructure.mailer import NoMailer, SmtpInvitationMailer
 from account.infrastructure.payments import NoGateway, SandboxGateway
@@ -19,6 +25,8 @@ from account.infrastructure.sql import sql_uow_factory
 from account.interfaces.api.admin_v1 import router as admin_router
 from account.interfaces.api.routes_v1 import router
 from account.settings import AccountSettings
+
+log = logging.getLogger(__name__)
 
 
 def build_mailer(settings: AccountSettings) -> Any:
@@ -69,7 +77,7 @@ def build_app(
                 conn.execute(text("SELECT 1"))
 
         readiness.append(database)
-    return create_app(
+    app = create_app(
         settings=settings,
         routers=[router, admin_router],
         token_verifier=token_verifier or build_token_verifier(settings),
@@ -85,3 +93,23 @@ def build_app(
             or (SandboxGateway(settings.web_app_url) if settings.payments_sandbox else NoGateway()),
         },
     )
+    _keep_plans_fresh(app, uow_factory)
+    return app
+
+
+def _keep_plans_fresh(app: FastAPI, uow_factory: Any) -> None:
+    """Apply what an admin edited on the plans (features, limits, prices): when the app starts, then every
+    `REFRESH_SECONDS` on a request, so every process follows an edit made in another."""
+    load = LoadPlanSettings(uow_factory)
+    state = {"at": 0.0}
+
+    async def refresh(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        if time.monotonic() - state["at"] > REFRESH_SECONDS:
+            state["at"] = time.monotonic()
+            try:
+                await run_in_threadpool(load)
+            except Exception:
+                log.warning("plan settings not loaded", exc_info=True)
+        return await call_next(request)
+
+    app.add_middleware(BaseHTTPMiddleware, dispatch=refresh)

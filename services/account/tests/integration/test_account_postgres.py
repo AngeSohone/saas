@@ -186,3 +186,29 @@ def test_republish_shops_announces_profile_and_plan_again(engine):
             if m.envelope["shopid"] == shop_id
         ]
     assert types[-2:] == ["account.shop.updated.v1", "account.subscription.changed.v1"]
+
+
+def test_plan_settings_are_stored_and_loaded_back(engine):
+    from account.application.integrations import Operator
+    from account.application.plans import LoadPlanSettings, PlanChange, UpdatePlan
+    from account.domain.billing import MONTHLY_PRICES, reset_prices
+    from account.domain.subscriptions import PLANS, Feature, Plan, reset_plans
+    from gnango_kernel.money import Currency, Money
+
+    uow = sql_uow_factory(engine)
+    try:
+        change = PlanChange(
+            Plan.STANDARD,
+            frozenset({Feature.SOCIAL_SHARE}),
+            7,
+            None,
+            {Currency.XOF: Money(9000, Currency.XOF)},
+        )
+        UpdatePlan(uow)(Operator(new_id(), True), change)
+        reset_plans(), reset_prices()  # a fresh process: back to the shipped plans...
+        assert PLANS[Plan.STANDARD].max_users == 5
+        LoadPlanSettings(uow)()  # ...then it reads what the admin saved
+        assert PLANS[Plan.STANDARD].max_users == 7 and PLANS[Plan.STANDARD].features == {Feature.SOCIAL_SHARE}
+        assert MONTHLY_PRICES[Plan.STANDARD] == {Currency.XOF: Money(9000, Currency.XOF)}
+    finally:
+        reset_plans(), reset_prices()

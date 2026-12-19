@@ -81,3 +81,56 @@ def test_stale_if_match_and_invalid_values_are_problems(client, admin):
 
 def test_me_tells_the_client_who_is_admin(client, admin):
     assert client.get("/api/v1/me", headers=admin).json()["is_admin"] is True
+
+
+@pytest.fixture
+def default_plans():
+    from account.domain.billing import reset_prices
+    from account.domain.subscriptions import reset_plans
+
+    reset_plans(), reset_prices()
+    yield
+    reset_plans(), reset_prices()
+
+
+def _plan(client, admin, name="standard"):
+    return next(p for p in client.get("/api/v1/admin/plans", headers=admin).json() if p["plan"] == name)
+
+
+def test_an_admin_edits_a_plan_with_its_prices_and_limits(client, admin, default_plans):
+    before = _plan(client, admin)
+    assert {"amount": 15000, "currency": "XOF"} in before["prices"]
+    body = {
+        "features": ["social.share", "payments.spi"],
+        "max_users": 8,
+        "max_products": 500,
+        "prices": [{"amount": 12000, "currency": "XOF"}, {"amount": 1990, "currency": "EUR"}],
+    }
+    r = client.put("/api/v1/admin/plans/standard", headers=admin, json=body)
+    assert r.status_code == 200, r.text
+    after = _plan(client, admin)
+    assert after["max_users"] == 8 and after["max_products"] == 500
+    assert after["features"] == ["payments.spi", "social.share"]
+    assert {(p["currency"], p["amount"]) for p in after["prices"]} == {("XOF", 12000), ("EUR", 1990)}
+    # the other plans are untouched
+    assert _plan(client, admin, "business")["max_users"] is None
+
+
+def test_plan_edits_are_checked_and_reserved_to_admins(client, admin, tokens, default_plans):
+    shop_user = {"Authorization": f"Bearer {tokens.issue(AWA)}"}
+    ok = {"features": ["social.share"], "prices": [{"amount": 100, "currency": "XOF"}]}
+    assert client.put("/api/v1/admin/plans/standard", headers=shop_user, json=ok).status_code == 403
+    no_price = client.put("/api/v1/admin/plans/standard", headers=admin, json={"features": []})
+    assert no_price.status_code == 422 and no_price.json()["code"] == "INVALID_PLAN"
+    free_demo = client.put("/api/v1/admin/plans/starter", headers=admin, json=ok)
+    assert free_demo.status_code == 422
+    zero = client.put(
+        "/api/v1/admin/plans/standard",
+        headers=admin,
+        json={"features": [], "prices": [{"amount": 0, "currency": "XOF"}]},
+    )
+    assert zero.status_code == 422
+    assert (
+        client.put("/api/v1/admin/plans/standard", headers=admin, json={**ok, "max_users": 0}).status_code
+        == 422
+    )

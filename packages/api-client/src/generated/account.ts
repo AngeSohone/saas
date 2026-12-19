@@ -370,6 +370,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/plans/{plan}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit a plan: its features, user and product limits and monthly prices (applies to every shop) */
+        put: operations["update_plan_api_v1_admin_plans__plan__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/shops": {
         parameters: {
             query?: never;
@@ -997,11 +1014,51 @@ export interface components {
             max_products: number | null;
             /** Trial Days */
             trial_days?: number | null;
+            /**
+             * Prices
+             * @description Monthly price in each currency
+             */
+            prices?: components["schemas"]["MoneyModel"][];
         };
         /** PlanPriceOut */
         PlanPriceOut: {
             plan: components["schemas"]["Plan"];
             monthly: components["schemas"]["MoneyModel"];
+        };
+        /**
+         * PlanUpdateIn
+         * @example {
+         *       "features": [
+         *         "social.share",
+         *         "payments.spi"
+         *       ],
+         *       "max_users": 5,
+         *       "prices": [
+         *         {
+         *           "amount": 15000,
+         *           "currency": "XOF"
+         *         }
+         *       ]
+         *     }
+         */
+        PlanUpdateIn: {
+            /** Features */
+            features: components["schemas"]["Feature"][];
+            /**
+             * Max Users
+             * @description Empty: unlimited
+             */
+            max_users?: number | null;
+            /**
+             * Max Products
+             * @description Empty: unlimited
+             */
+            max_products?: number | null;
+            /**
+             * Prices
+             * @description Monthly price per currency (minor units): none for the demo, at least one otherwise
+             */
+            prices?: components["schemas"]["MoneyModel"][];
         };
         /** PortfolioLinkOut */
         PortfolioLinkOut: {
@@ -1972,6 +2029,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanOut"][];
+                };
+            };
+        };
+    };
+    update_plan_api_v1_admin_plans__plan__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: components["schemas"]["Plan"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

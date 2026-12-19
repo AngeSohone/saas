@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from typing import Any
 from uuid import UUID
 
 from gnango_db.uow import InMemoryUnitOfWork, TrackingRepository
@@ -21,6 +22,7 @@ class _Store:
         self.integrations: dict[Provider, PlatformIntegration] = {}
         self.subscriptions: dict[UUID, Subscription] = {}
         self.payments: dict[UUID, SubscriptionPayment] = {}
+        self.plan_settings: dict[str, dict[str, Any]] = {}
 
 
 def _save(store: dict, aggregate) -> None:  # type: ignore[no-untyped-def]
@@ -166,6 +168,18 @@ class InMemoryPaymentRepository(TrackingRepository):
         self._track(payment)
 
 
+class InMemoryPlanSettingsRepository(TrackingRepository):
+    def __init__(self, store: _Store) -> None:
+        super().__init__()
+        self._s = store
+
+    def all(self) -> dict[str, dict[str, Any]]:
+        return copy.deepcopy(self._s.plan_settings)
+
+    def put(self, plan: str, data: dict[str, Any], updated_by: UUID) -> None:
+        self._s.plan_settings[plan] = copy.deepcopy(data)
+
+
 class InMemoryAccountUow(InMemoryUnitOfWork):
     def __init__(self) -> None:
         super().__init__()
@@ -175,9 +189,17 @@ class InMemoryAccountUow(InMemoryUnitOfWork):
         self.integrations = InMemoryIntegrationRepository(self.store)
         self.subscriptions = InMemorySubscriptionRepository(self.store)
         self.payments = InMemoryPaymentRepository(self.store)
+        self.plan_settings = InMemoryPlanSettingsRepository(self.store)
 
     def _repositories(self) -> list[TrackingRepository]:
-        return [self.shops, self.invitations, self.integrations, self.subscriptions, self.payments]
+        return [
+            self.shops,
+            self.invitations,
+            self.integrations,
+            self.subscriptions,
+            self.payments,
+            self.plan_settings,
+        ]
 
     def __call__(self, shop_id: UUID | None = None, *, system: bool = False) -> InMemoryAccountUow:
         """Acts as its own factory (tenant scoping is enforced by the SQL adapter's RLS)."""

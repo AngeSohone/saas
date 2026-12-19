@@ -1038,6 +1038,62 @@
         ]
       }
     },
+    "/api/v1/admin/plans/{plan}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Edit a plan: its features, user and product limits and monthly prices (applies to every shop)",
+        "operationId": "update_plan_api_v1_admin_plans__plan__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plan",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Plan"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanUpdateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/shops": {
       "get": {
         "tags": [
@@ -2732,6 +2788,14 @@
               }
             ],
             "title": "Trial Days"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyModel"
+            },
+            "type": "array",
+            "title": "Prices",
+            "description": "Monthly price in each currency"
           }
         },
         "type": "object",
@@ -2758,6 +2822,69 @@
           "monthly"
         ],
         "title": "PlanPriceOut"
+      },
+      "PlanUpdateIn": {
+        "properties": {
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/Feature"
+            },
+            "type": "array",
+            "title": "Features"
+          },
+          "max_users": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Users",
+            "description": "Empty: unlimited"
+          },
+          "max_products": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Products",
+            "description": "Empty: unlimited"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyModel"
+            },
+            "type": "array",
+            "title": "Prices",
+            "description": "Monthly price per currency (minor units): none for the demo, at least one otherwise"
+          }
+        },
+        "type": "object",
+        "required": [
+          "features"
+        ],
+        "title": "PlanUpdateIn",
+        "example": {
+          "features": [
+            "social.share",
+            "payments.spi"
+          ],
+          "max_users": 5,
+          "prices": [
+            {
+              "amount": 15000,
+              "currency": "XOF"
+            }
+          ]
+        }
       },
       "PortfolioLinkOut": {
         "properties": {

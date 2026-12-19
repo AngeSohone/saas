@@ -4,7 +4,8 @@ Recorded by a platform admin when the money arrived another way (cash, bank tran
 paid online by the owner (SPI in the UEMOA, Stripe elsewhere) and confirmed by the payment provider. A paid
 payment extends the shop's period and reopens a shop blocked for non-payment (`Subscription.apply_payment`).
 
-Prices are per month and per currency. The figures below are placeholders until Gnango sets its price list.
+Prices are per month and per currency. The figures below are the defaults: a platform admin edits them
+(plan_settings), which replaces them for the running process (see application/plans.py).
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ class PaymentStatus(StrEnum):
     FAILED = "failed"
 
 
-#: monthly price (PLACEHOLDERS: to be confirmed by Gnango)
+#: monthly price (defaults; edited in the admin)
 MONTHLY_PRICES: dict[Plan, dict[Currency, Money]] = {
     Plan.STANDARD: {
         Currency.XOF: Money.of(15000, Currency.XOF),
@@ -56,6 +57,21 @@ MONTHLY_PRICES: dict[Plan, dict[Currency, Money]] = {
         Currency.USD: Money.of("59.90", Currency.USD),
     },
 }
+
+DEFAULT_MONTHLY_PRICES = {plan: dict(by_currency) for plan, by_currency in MONTHLY_PRICES.items()}
+
+
+def configure_prices(plan: Plan, prices: dict[Currency, Money]) -> None:
+    """Replace a plan's monthly prices (an admin edited them); an empty dict removes them."""
+    if prices:
+        MONTHLY_PRICES[plan] = dict(prices)
+    else:
+        MONTHLY_PRICES.pop(plan, None)
+
+
+def reset_prices() -> None:
+    MONTHLY_PRICES.clear()
+    MONTHLY_PRICES.update({plan: dict(by_currency) for plan, by_currency in DEFAULT_MONTHLY_PRICES.items()})
 
 
 def price(plan: Plan, currency: Currency, months: int) -> Money:

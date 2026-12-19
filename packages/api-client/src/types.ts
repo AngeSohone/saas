@@ -23,6 +23,7 @@ export type Subscription = A["schemas"]["SubscriptionOut"];
 export type SubscriptionPatch = A["schemas"]["SubscriptionPatchIn"];
 export type Plan = A["schemas"]["Plan"];
 export type PlanInfo = A["schemas"]["PlanOut"];
+export type PlanUpdate = A["schemas"]["PlanUpdateIn"];
 export type Feature = A["schemas"]["Feature"];
 export type Billing = A["schemas"]["BillingOut"];
 export type SubscriptionPayment = A["schemas"]["PaymentOut"];

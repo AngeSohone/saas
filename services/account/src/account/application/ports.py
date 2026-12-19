@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol, Self
+from typing import Any, Protocol, Self
 from uuid import UUID
 
 from account.domain.billing import PaymentMethod, SubscriptionPayment
@@ -73,6 +73,13 @@ class IntegrationRepository(Protocol):
         ...
 
 
+class PlanSettingsRepository(Protocol):
+    """What an admin changed about the plans (platform-level rows, no RLS): {plan: settings}."""
+
+    def all(self) -> dict[str, dict[str, Any]]: ...
+    def put(self, plan: str, data: dict[str, Any], updated_by: UUID) -> None: ...
+
+
 class SecretBox(Protocol):
     """Encrypts integration secrets at rest (Fernet keys from settings; Vault Transit in production)."""
 
@@ -86,6 +93,7 @@ class AccountUnitOfWork(Protocol):
     integrations: IntegrationRepository
     subscriptions: SubscriptionRepository
     payments: PaymentRepository
+    plan_settings: PlanSettingsRepository
 
     def __enter__(self) -> Self: ...
     def __exit__(self, *exc: object) -> None: ...

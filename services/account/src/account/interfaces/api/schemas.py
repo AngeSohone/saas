@@ -14,7 +14,15 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from account.domain.billing import PaymentMethod, PaymentStatus, SubscriptionPayment
 from account.domain.integrations import IntegrationEnvironment, IntegrationKind, PlatformIntegration, Provider
 from account.domain.model import Invitation, Shop
-from account.domain.subscriptions import PLANS, Feature, Plan, Status, Subscription, SuspensionReason
+from account.domain.subscriptions import (
+    PLANS,
+    Feature,
+    Plan,
+    PlanSpec,
+    Status,
+    Subscription,
+    SuspensionReason,
+)
 
 
 class ShopCreateIn(BaseModel):
@@ -349,6 +357,28 @@ class PlanOut(BaseModel):
     max_users: int | None
     max_products: int | None
     trial_days: int | None = None
+    prices: list[MoneyModel] = Field(default_factory=list, description="Monthly price in each currency")
+
+
+class PlanUpdateIn(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "features": ["social.share", "payments.spi"],
+                "max_users": 5,
+                "max_products": None,
+                "prices": [{"amount": 15000, "currency": "XOF"}],
+            }
+        }
+    )
+
+    features: list[Feature]
+    max_users: int | None = Field(default=None, ge=1, description="Empty: unlimited")
+    max_products: int | None = Field(default=None, ge=1, description="Empty: unlimited")
+    prices: list[MoneyModel] = Field(
+        default_factory=list,
+        description="Monthly price per currency (minor units): none for the demo, at least one otherwise",
+    )
 
 
 class AdminShopOut(BaseModel):
@@ -429,19 +459,25 @@ class SubscriptionPatchIn(BaseModel):
     stripe: PaymentSwitchIn | None = None
 
 
-def plan_catalogue() -> list[PlanOut]:
+def plan_out(p: PlanSpec) -> PlanOut:
+    from account.domain.billing import MONTHLY_PRICES
     from account.domain.subscriptions import TRIAL_DAYS
 
-    return [
-        PlanOut(
-            plan=p.plan,
-            features=sorted(p.features),
-            max_users=p.max_users,
-            max_products=p.max_products,
-            trial_days=TRIAL_DAYS if p.plan is Plan.STARTER else None,
-        )
-        for p in PLANS.values()
-    ]
+    return PlanOut(
+        plan=p.plan,
+        features=sorted(p.features),
+        max_users=p.max_users,
+        max_products=p.max_products,
+        trial_days=TRIAL_DAYS if p.plan is Plan.STARTER else None,
+        prices=[
+            MoneyModel(amount=m.amount_minor, currency=m.currency)
+            for m in MONTHLY_PRICES.get(p.plan, {}).values()
+        ],
+    )
+
+
+def plan_catalogue() -> list[PlanOut]:
+    return [plan_out(p) for p in PLANS.values()]
 
 
 class PaymentOut(BaseModel):

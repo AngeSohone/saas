@@ -14,8 +14,10 @@ from gnango_web.versioning import api_router
 
 from account.application import billing as billing_uc
 from account.application import integrations as uc
+from account.application import plans as plans_uc
 from account.application import platform_shops as shops_uc
 from account.application import portfolio as portfolio_uc
+from account.domain.subscriptions import Plan
 from account.interfaces.api.schemas import (
     AdminShopCreatedOut,
     AdminShopCreateIn,
@@ -26,12 +28,14 @@ from account.interfaces.api.schemas import (
     IntegrationPatchIn,
     PaymentOut,
     PlanOut,
+    PlanUpdateIn,
     PortfolioLinkOut,
     RecordPaymentIn,
     SubscriptionOut,
     SubscriptionPatchIn,
     SuspendIn,
     plan_catalogue,
+    plan_out,
 )
 
 log = logging.getLogger(__name__)
@@ -146,6 +150,26 @@ def _invalidate_authz(request: Request, shop_id: UUID) -> None:
 def plans(operator: uc.Operator = Depends(_operator)) -> list[PlanOut]:
     operator.require_admin()
     return plan_catalogue()
+
+
+@router.put(
+    "/admin/plans/{plan}",
+    response_model=PlanOut,
+    summary="Edit a plan: its features, user and product limits and monthly prices (applies to every shop)",
+)
+def update_plan(
+    plan: Plan, body: PlanUpdateIn, request: Request, operator: uc.Operator = Depends(_operator)
+) -> PlanOut:
+    change = plans_uc.PlanChange(
+        plan=plan,
+        features=frozenset(body.features),
+        max_users=body.max_users,
+        max_products=body.max_products,
+        prices={m.currency: m.to_money() for m in body.prices},
+    )
+    spec = plans_uc.UpdatePlan(request.app.state.uow_factory)(operator, change)
+    request.app.state.cache.delete_prefix("authz:")  # every shop's rights may have changed
+    return plan_out(spec)
 
 
 @router.get("/admin/shops", response_model=list[AdminShopOut], summary="Every shop with its owners and plan")

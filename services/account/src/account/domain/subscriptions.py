@@ -115,6 +115,19 @@ PLANS: dict[Plan, PlanSpec] = {
     Plan.BUSINESS: PlanSpec(Plan.BUSINESS, frozenset(Feature), max_users=None, max_products=None),
 }
 
+PLAN_DEFAULTS = dict(
+    PLANS
+)  # what the code ships; an admin's changes (plan_settings) replace entries of PLANS
+
+
+def configure_plan(spec: PlanSpec) -> None:
+    """Replace a plan's features and limits (an admin edited it)."""
+    PLANS[spec.plan] = spec
+
+
+def reset_plans() -> None:
+    PLANS.update(PLAN_DEFAULTS)
+
 
 def add_months(moment: datetime, months: int) -> datetime:
     """Same day `months` later, clamped to the month's last day (31 Jan + 1 month = 28/29 Feb)."""

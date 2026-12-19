@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
 from gnango_db.uow import SqlUnitOfWork, TrackingRepository
@@ -26,6 +27,7 @@ from account.domain.subscriptions import (
 from account.infrastructure.tables import (
     InvitationRow,
     MemberRow,
+    PlanSettingsRow,
     PlatformIntegrationRow,
     ShopRow,
     SubscriptionPaymentRow,
@@ -410,12 +412,27 @@ class SqlPaymentRepository(TrackingRepository):
         self._track(payment)
 
 
+class SqlPlanSettingsRepository(TrackingRepository):
+    def __init__(self, session: Session) -> None:
+        super().__init__()
+        self._s = session
+
+    def all(self) -> dict[str, dict[str, Any]]:
+        return {r.plan: dict(r.data) for r in self._s.exec(select(PlanSettingsRow)).all()}
+
+    def put(self, plan: str, data: dict[str, Any], updated_by: UUID) -> None:
+        row = self._s.get(PlanSettingsRow, plan) or PlanSettingsRow(plan=plan, data={})
+        row.data, row.updated_by = data, updated_by
+        self._s.add(row)
+
+
 class SqlAccountUow(SqlUnitOfWork):
     shops: SqlShopRepository
     invitations: SqlInvitationRepository
     integrations: SqlIntegrationRepository
     subscriptions: SqlSubscriptionRepository
     payments: SqlPaymentRepository
+    plan_settings: SqlPlanSettingsRepository
 
     def _repositories(self, session: Session) -> list[TrackingRepository]:
         self.shops = SqlShopRepository(session)
@@ -423,7 +440,15 @@ class SqlAccountUow(SqlUnitOfWork):
         self.integrations = SqlIntegrationRepository(session)
         self.subscriptions = SqlSubscriptionRepository(session)
         self.payments = SqlPaymentRepository(session)
-        return [self.shops, self.invitations, self.integrations, self.subscriptions, self.payments]
+        self.plan_settings = SqlPlanSettingsRepository(session)
+        return [
+            self.shops,
+            self.invitations,
+            self.integrations,
+            self.subscriptions,
+            self.payments,
+            self.plan_settings,
+        ]
 
 
 def sql_uow_factory(engine: Engine):  # type: ignore[no-untyped-def]

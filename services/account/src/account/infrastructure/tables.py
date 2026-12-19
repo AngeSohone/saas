@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from gnango_db.base import Timestamped
@@ -73,6 +74,19 @@ class PlatformIntegrationRow(Timestamped, Table, table=True):
     secrets: dict[str, dict[str, str]] = Field(sa_type=JSON)
     updated_by: UUID | None = None
     version: int = 1
+
+
+class PlanSettingsRow(Timestamped, Table, table=True):
+    """What a platform admin changed about a plan (platform-level, no RLS).
+
+    data: {"features": [...], "max_users": int|None, "max_products": int|None, "prices": {currency: minor}}
+    """
+
+    __tablename__ = "plan_settings"
+
+    plan: str = Field(primary_key=True, max_length=20)
+    data: dict[str, Any] = Field(sa_type=JSON)
+    updated_by: UUID | None = None
 
 
 class SubscriptionRow(Timestamped, Table, table=True):
