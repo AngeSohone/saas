@@ -1017,6 +1017,9 @@ export function useLinkShopChannels(shopId: string) {
       facebook_catalog_id?: string;
       whatsapp_catalog_id?: string;
       tiktok_shop_id?: string;
+      whatsapp_channel_id?: string;
+      meta_access_token?: string;
+      social_profiles?: Record<string, string>;
     }) =>
       unwrap(
         api.marketing.PUT("/api/v1/admin/shops/{shop_id}/channels", {

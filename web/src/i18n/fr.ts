@@ -114,7 +114,7 @@ const fr = {
   },
   socialAccounts: {
     title: "Réseaux sociaux de la boutique",
-    hint: "Connectez-vous à Facebook et à TikTok pour relier le catalogue et la boutique de votre commerce : cela prouve qu'ils sont à vous, et vos produits y seront publiés avec leur lien de paiement. Rien n'est saisi à la main et Gnango ne garde pas votre accès.",
+    hint: "Connectez-vous à Facebook et à TikTok pour relier le catalogue et la boutique de votre commerce : cela prouve qu'ils sont à vous, et vos produits y seront publiés avec leur lien de paiement. Rien n'est saisi à la main. Gnango garde, chiffré et propre à votre boutique, un jeton qui lui permet de publier vos produits (environ 60 jours, renouvelé automatiquement) : supprimez le compte relié pour l'effacer.",
     network: { meta: "Facebook, Instagram et WhatsApp", tiktok: "TikTok Shop" },
     connect: {
       meta: "Se connecter avec Facebook",
@@ -126,6 +126,12 @@ const fr = {
     notLinked: "Non relié",
     unlink: "Délier {{channel}}",
     unlinked: "Compte délié",
+    connection: {
+      active: "Connexion active jusqu'au {{date}}, renouvelée automatiquement.",
+      support: "Connexion configurée par le support Gnango.",
+      expired: "Connexion expirée : reconnectez-vous pour publier.",
+      missing: "Reconnectez-vous avec Facebook pour pouvoir publier.",
+    },
   },
   connect: {
     title: "Relier un compte",
@@ -1356,6 +1362,28 @@ const fr = {
         whatsapp:
           "Catalogue Meta relié au compte WhatsApp Business (souvent le même).",
         tiktok: "Identifiant de la boutique TikTok Shop.",
+        token:
+          "D'ordinaire le propriétaire se connecte lui-même (page Boutique). Ce champ sert au support : jeton d'accès Meta de la boutique, chiffré, jamais affiché.",
+        channel:
+          "Chaîne WhatsApp de la boutique : identifiant (…@newsletter), code d'invitation ou lien. WhatsApp ne permet pas d'y publier par API : le propriétaire y poste à la main.",
+      },
+      token: "Jeton Meta de la boutique (secours)",
+      tokenSet: "Jeton enregistré",
+      tokenRemove: "Supprimer le jeton enregistré",
+      channel: "Chaîne WhatsApp",
+      profiles: "Autres réseaux",
+      profilesHint:
+        "Pages publiques de la boutique : un @identifiant ou un lien https vers le réseau. Gnango n'y publie pas : le propriétaire y poste à la main.",
+      profile: {
+        instagram: "Instagram",
+        facebook_page: "Page Facebook",
+        tiktok: "TikTok (compte)",
+        youtube: "YouTube",
+        x: "X",
+        linkedin: "LinkedIn",
+        snapchat: "Snapchat",
+        pinterest: "Pinterest",
+        telegram: "Telegram",
       },
       included: "Inclus dans l'offre",
       notIncluded: "Hors offre",

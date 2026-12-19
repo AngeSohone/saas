@@ -2,6 +2,7 @@ import type { ShopChannels, SocialChannel } from "@gnango/api-client";
 import { Globe, Link2Off, Music2, Share2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { locale } from "@/i18n";
 import { useToast } from "@/components/toast";
 import {
   Badge,
@@ -122,10 +123,42 @@ function Networks({ saved }: { saved: ShopChannels }) {
                 />
               ))}
             </ul>
+            {provider === "meta" && linked.length > 0 && (
+              <MetaConnection saved={saved} />
+            )}
           </section>
         );
       })}
     </div>
+  );
+}
+
+/** Whether Gnango can publish for this shop: the shop's own token from the sign-in, and when it ends. */
+function MetaConnection({ saved }: { saved: ShopChannels }) {
+  const { t } = useTranslation();
+  if (!saved.meta_token_set)
+    return (
+      <Badge tone="warning">{t("socialAccounts.connection.missing")}</Badge>
+    );
+  const ends = saved.meta_token_expires_at
+    ? new Date(saved.meta_token_expires_at)
+    : null;
+  if (!ends)
+    return (
+      <p className="text-sm text-muted">
+        {t("socialAccounts.connection.support")}
+      </p>
+    );
+  if (ends.getTime() <= Date.now())
+    return (
+      <Badge tone="warning">{t("socialAccounts.connection.expired")}</Badge>
+    );
+  return (
+    <p className="text-sm text-muted">
+      {t("socialAccounts.connection.active", {
+        date: ends.toLocaleDateString(locale()),
+      })}
+    </p>
   );
 }
 

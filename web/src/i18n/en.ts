@@ -119,7 +119,7 @@ const en: Messages = {
   },
   socialAccounts: {
     title: "The shop's social networks",
-    hint: "Sign in to Facebook and TikTok to link your business's catalogue and shop: this proves they are yours, and your products are published there with their payment link. Nothing is typed by hand and Gnango does not keep your access.",
+    hint: "Sign in to Facebook and TikTok to link your business's catalogue and shop: this proves they are yours, and your products are published there with their payment link. Nothing is typed by hand. Gnango keeps, encrypted and for your shop only, a token that lets it publish your products (about 60 days, renewed automatically): unlink the account to erase it.",
     network: {
       meta: "Facebook, Instagram and WhatsApp",
       tiktok: "TikTok Shop",
@@ -131,6 +131,12 @@ const en: Messages = {
     notLinked: "Not linked",
     unlink: "Unlink {{channel}}",
     unlinked: "Account unlinked",
+    connection: {
+      active: "Connection active until {{date}}, renewed automatically.",
+      support: "Connection set up by Gnango support.",
+      expired: "Connection expired: sign in again to publish.",
+      missing: "Sign in with Facebook again to be able to publish.",
+    },
   },
   connect: {
     title: "Link an account",
@@ -1334,6 +1340,28 @@ const en: Messages = {
         whatsapp:
           "Meta catalogue linked to the WhatsApp Business account (often the same).",
         tiktok: "TikTok Shop id.",
+        token:
+          "The owner normally signs in themselves (Shop page). This field is for support: the shop's Meta access token, encrypted and never shown.",
+        channel:
+          "The shop's WhatsApp Channel: id (…@newsletter), invite code or link. WhatsApp has no API to post in it: the owner posts by hand.",
+      },
+      token: "Shop's Meta token (support fallback)",
+      tokenSet: "Token stored",
+      tokenRemove: "Remove the stored token",
+      channel: "WhatsApp Channel",
+      profiles: "Other networks",
+      profilesHint:
+        "The shop's public pages: an @handle or an https link on the network. Gnango does not post there: the owner posts by hand.",
+      profile: {
+        instagram: "Instagram",
+        facebook_page: "Facebook Page",
+        tiktok: "TikTok (account)",
+        youtube: "YouTube",
+        x: "X",
+        linkedin: "LinkedIn",
+        snapchat: "Snapchat",
+        pinterest: "Pinterest",
+        telegram: "Telegram",
       },
       included: "In the plan",
       notIncluded: "Not in the plan",
