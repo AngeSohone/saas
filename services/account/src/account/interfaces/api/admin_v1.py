@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+from typing import Any
 from uuid import UUID
 
 from fastapi import BackgroundTasks, Depends, Request, Response
@@ -29,6 +31,8 @@ from account.interfaces.api.schemas import (
     SuspendIn,
     plan_catalogue,
 )
+
+log = logging.getLogger(__name__)
 
 router = api_router("v1", tags=["admin"])
 
@@ -150,6 +154,18 @@ def list_shops(
     return Response(body, media_type="application/json", headers={"Cache-Control": NO_STORE})
 
 
+def _invite_owner(mailer: Any, provisioner: Any, **mail: Any) -> None:
+    """Create the owner's sign-in account (when configured), then e-mail the invitation with its password.
+    A provisioning failure never blocks the invitation: the owner then needs an account made by hand."""
+    password = None
+    if provisioner.enabled:
+        try:
+            password = provisioner.provision(mail["to"])
+        except Exception:
+            log.exception("owner account not created")
+    mailer.send_invitation(**mail, temporary_password=password)
+
+
 @router.post(
     "/admin/shops",
     status_code=201,
@@ -176,7 +192,9 @@ def create_shop(
     link = f"{state.settings.web_app_url}/invitations/{invitation.token}"
     if state.mailer.enabled:
         background.add_task(
-            state.mailer.send_invitation,
+            _invite_owner,
+            state.mailer,
+            state.provisioner,
             to=str(body.owner_email),
             shop_name=overview.shop.name,
             role=invitation.role.value,

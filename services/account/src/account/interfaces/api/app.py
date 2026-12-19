@@ -11,6 +11,7 @@ from gnango_web.app import build_cache, build_token_verifier, create_app
 from gnango_web.telemetry import instrument_sqlalchemy
 from sqlalchemy import text
 
+from account.infrastructure.identity import KeycloakProvisioner, NoProvisioner
 from account.infrastructure.mailer import NoMailer, SmtpInvitationMailer
 from account.infrastructure.payments import NoGateway, SandboxGateway
 from account.infrastructure.secrets import FernetSecretBox
@@ -33,6 +34,17 @@ def build_mailer(settings: AccountSettings) -> Any:
     )
 
 
+def build_provisioner(settings: AccountSettings) -> Any:
+    if not (settings.keycloak_url and settings.keycloak_admin_client_secret):
+        return NoProvisioner()
+    return KeycloakProvisioner(
+        base_url=settings.keycloak_url,
+        realm=settings.keycloak_realm,
+        client_id=settings.keycloak_admin_client_id,
+        client_secret=settings.keycloak_admin_client_secret.get_secret_value(),
+    )
+
+
 def build_app(
     settings: AccountSettings | None = None,
     *,
@@ -43,6 +55,7 @@ def build_app(
     secret_box: Any = None,
     payment_gateway: Any = None,
     mailer: Any = None,
+    provisioner: Any = None,
 ) -> FastAPI:
     settings = settings or AccountSettings()
     readiness = []
@@ -67,6 +80,7 @@ def build_app(
             "clock": clock or SystemClock(),
             "secret_box": secret_box or FernetSecretBox(settings.encryption_keys),
             "mailer": mailer or build_mailer(settings),
+            "provisioner": provisioner or build_provisioner(settings),
             "payment_gateway": payment_gateway
             or (SandboxGateway(settings.web_app_url) if settings.payments_sandbox else NoGateway()),
         },

@@ -39,6 +39,14 @@ class AccountSettings(ServiceSettings):
     # starttls (port 587), ssl (implicit TLS, port 465) or none (dev relays such as Mailpit only).
     smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
 
+    # Sign-in accounts for invited owners: Keycloak Admin API through the `gnango-account` service account.
+    # Unset: nothing is created, the owner needs an account made by hand.
+    # Set: the invitation e-mail carries a temporary password, changed at first sign-in.
+    keycloak_url: str | None = None  # base URL reachable from this service, e.g. https://auth.gnango.com
+    keycloak_realm: str = "gnango"
+    keycloak_admin_client_id: str = "gnango-account"
+    keycloak_admin_client_secret: SecretStr | None = None
+
     @model_validator(mode="after")
     def _encryption_keys(self) -> AccountSettings:
         keys = self.encryption_keys

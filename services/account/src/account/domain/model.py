@@ -367,7 +367,7 @@ class Invitation(AggregateRoot):
         if now > self.expires_at:
             raise InvitationInvalid("invitation has expired")
         if not email_verified or _clean_email(email) != self.email:
-            raise PermissionDenied("sign in with the Google account the invitation was sent to")
+            raise PermissionDenied("sign in with the verified account the invitation was sent to")
         self.status = InvitationStatus.ACCEPTED
         self.accepted_by = user_id
 

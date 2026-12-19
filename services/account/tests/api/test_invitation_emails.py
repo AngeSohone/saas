@@ -106,3 +106,83 @@ def test_clear_smtp_is_refused_outside_dev():
             smtp_security="none",
             integrations_encryption_keys="x",
         )
+
+
+class FakeProvisioner:
+    enabled = True
+
+    def __init__(self, password: str | None = None, fail: bool = False) -> None:
+        self.calls: list[str] = []
+        self.password, self.fail = password, fail
+
+    def provision(self, email: str):
+        self.calls.append(email)
+        if self.fail:
+            raise RuntimeError("keycloak down")
+        return self.password
+
+
+def _client(tokens, mailer, provisioner):
+    settings = AccountSettings(jwt_issuer=ISSUER, jwt_audience=AUDIENCE, self_service_shops=True)
+    app = build_app(
+        settings,
+        uow_factory=InMemoryAccountUow(),
+        token_verifier=tokens.verifier(),
+        cache=InMemoryCache(),
+        clock=FixedClock(datetime(2026, 12, 4, tzinfo=UTC)),
+        mailer=mailer,
+        provisioner=provisioner,
+    )
+    return TestClient(app)
+
+
+def _open_shop(c, tokens):
+    admin = {"Authorization": f"Bearer {tokens.issue(ADMIN, realm_roles=['admin'])}"}
+    return c.post(
+        "/api/v1/admin/shops",
+        headers=admin,
+        json={"name": "Boutique Awa", "country": "SN", "owner_email": "awa@example.com"},
+    )
+
+
+def test_a_new_owner_gets_an_account_and_a_temporary_password_in_the_email(tokens, mailer):
+    prov = FakeProvisioner(password="Temp-Passw0rd-xyz")
+    with _client(tokens, mailer, prov) as c:
+        assert _open_shop(c, tokens).status_code == 201
+    assert prov.calls == ["awa@example.com"]
+    (mail,) = mailer.sent
+    assert mail["temporary_password"] == "Temp-Passw0rd-xyz"
+
+
+def test_an_owner_who_already_has_an_account_gets_no_password(tokens, mailer):
+    with _client(tokens, mailer, FakeProvisioner()) as c:
+        assert _open_shop(c, tokens).status_code == 201
+    assert mailer.sent[0]["temporary_password"] is None
+
+
+def test_a_keycloak_failure_does_not_block_the_invitation(tokens, mailer):
+    with _client(tokens, mailer, FakeProvisioner(fail=True)) as c:
+        assert _open_shop(c, tokens).status_code == 201
+    assert mailer.sent[0]["temporary_password"] is None
+
+
+def test_the_email_shows_the_password_only_when_there_is_one():
+    _, text, page = render(
+        "Awa", "owner", "https://x/y", "fr", 7, email="awa@example.com", temporary_password="Abc123def456ghi"
+    )
+    assert "Abc123def456ghi" in text and "Abc123def456ghi" in page and "awa@example.com" in text
+    _, text, page = render("Awa", "owner", "https://x/y", "fr", 7, email="awa@example.com")
+    assert "mot de passe temporaire" not in text and "temporaire" not in page
+
+
+def test_generated_passwords_meet_the_realm_policy():
+    from account.infrastructure.identity import temporary_password
+
+    for _ in range(50):
+        pw = temporary_password()
+        assert (
+            len(pw) >= 12
+            and any(c.isdigit() for c in pw)
+            and any(c.islower() for c in pw)
+            and any(c.isupper() for c in pw)
+        )

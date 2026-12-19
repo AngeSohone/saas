@@ -102,5 +102,24 @@ class InvitationMailer(Protocol):
     enabled: bool
 
     def send_invitation(
-        self, *, to: str, shop_name: str, role: str, link: str, language: str, expires_in_days: int
+        self,
+        *,
+        to: str,
+        shop_name: str,
+        role: str,
+        link: str,
+        language: str,
+        expires_in_days: int,
+        temporary_password: str | None = None,
     ) -> None: ...
+
+
+class IdentityProvisioner(Protocol):
+    """Creates the sign-in account of an invited person in the identity provider."""
+
+    enabled: bool
+
+    def provision(self, email: str) -> str | None:
+        """Create the account with a temporary password (to change at first sign-in) and return that
+        password; None when an account for this e-mail already exists. Raises on provider failure."""
+        ...

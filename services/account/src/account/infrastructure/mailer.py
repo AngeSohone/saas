@@ -23,6 +23,9 @@ TEXTS = {
         "cta": "Accepter l'invitation",
         "expires": "Ce lien est valable {days} jours et ne peut servir qu'une fois.",
         "ignore": "Vous n'attendiez pas cet e-mail ? Ignorez-le : rien ne se passera.",
+        "fallback": "Le bouton ne s'affiche pas ? Copiez ce lien dans votre navigateur :",
+        "login": "Votre compte Gnango a été créé. Connectez-vous avec {email} et ce mot de passe temporaire :",
+        "change": "Il vous sera demandé de le changer à la première connexion. Ne le partagez pas.",
     },
     "en": {
         "subject": "You are invited to join {shop} on Gnango",
@@ -31,24 +34,72 @@ TEXTS = {
         "cta": "Accept the invitation",
         "expires": "This link is valid for {days} days and can be used once.",
         "ignore": "Not expecting this email? Ignore it: nothing will happen.",
+        "fallback": "The button does not show? Copy this link into your browser:",
+        "login": "Your Gnango account has been created. Sign in with {email} and this temporary password:",
+        "change": "You will be asked to change it the first time you sign in. Do not share it.",
     },
 }
 
 
-def render(shop_name: str, role: str, link: str, language: str, days: int) -> tuple[str, str, str]:
-    """(subject, text, html)."""
+INK, MUTED, LINE, CANVAS = "#1B1F1D", "#5D6762", "#DDE3E0", "#F6F8F7"
+BRAND, BRAND_SOFT = "#74c69d", "#e3f6ea"
+FONT = "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif"  # no quotes: used in '...' attributes
+
+
+def render(
+    shop_name: str,
+    role: str,
+    link: str,
+    language: str,
+    days: int,
+    *,
+    email: str = "",
+    temporary_password: str | None = None,
+) -> tuple[str, str, str]:
+    """(subject, text, html). The HTML is table-based with inline styles so mail clients render it alike."""
     lang = language if language in TEXTS else "fr"
     t = TEXTS[lang]
     fields = {"shop": shop_name, "role": ROLES[lang].get(role, role), "days": days}
     subject, title = t["subject"].format(**fields), t["title"].format(**fields)
     body, expires = t["body"].format(**fields), t["expires"].format(**fields)
-    text = f"{body}\n\n{t['cta']}: {link}\n\n{expires}\n{t['ignore']}\n"
+    login = t["login"].format(email=email)
+    text_login = f"{login}\n{temporary_password}\n{t['change']}\n\n" if temporary_password else ""
+    text = f"{body}\n\n{text_login}{t['cta']}: {link}\n\n{expires}\n{t['ignore']}\n"
+
     e = html.escape
+    credentials = ""
+    if temporary_password:
+        credentials = (
+            f"<tr><td style='padding:0 32px 8px;font:14px/1.6 {FONT};color:{MUTED}'>{e(login)}</td></tr>"
+            f"<tr><td style='padding:0 32px 8px'><table role='presentation' cellpadding='0' cellspacing='0' width='100%'>"
+            f"<tr><td align='center' style='background:{BRAND_SOFT};border:1px dashed {BRAND};border-radius:10px;"
+            f"padding:14px 16px;font:600 20px/1.2 SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:1px;"
+            f"color:{INK}'>{e(temporary_password)}</td></tr></table></td></tr>"
+            f"<tr><td style='padding:0 32px 20px;font:12px/1.5 {FONT};color:{MUTED}'>{e(t['change'])}</td></tr>"
+        )
     page = (
-        "<div style='font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1f2933'>"
-        f"<h2 style='margin:0 0 8px'>{e(title)}</h2><p>{e(body)}</p>"
-        f"<p><a href='{e(link, quote=True)}' style='background:#1f6f5c;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none'>{e(t['cta'])}</a></p>"
-        f"<p style='color:#555'>{e(expires)}</p><p style='color:#777;font-size:12px'>{e(t['ignore'])}</p></div>"
+        "<!doctype html><html><body style='margin:0;padding:0;background:" + CANVAS + "'>"
+        f"<div style='display:none;max-height:0;overflow:hidden;opacity:0'>{e(body)}</div>"
+        f"<table role='presentation' width='100%' cellpadding='0' cellspacing='0' style='background:{CANVAS};padding:24px 12px'>"
+        "<tr><td align='center'>"
+        f"<table role='presentation' width='560' cellpadding='0' cellspacing='0' style='max-width:560px;width:100%;"
+        f"background:#fff;border:1px solid {LINE};border-radius:16px;overflow:hidden'>"
+        f"<tr><td style='background:{INK};padding:22px 32px;font:700 22px/1 {FONT};color:{BRAND};letter-spacing:.5px'>"
+        "Gnango</td></tr>"
+        f"<tr><td style='padding:28px 32px 8px;font:700 22px/1.3 {FONT};color:{INK}'>{e(title)}</td></tr>"
+        f"<tr><td style='padding:0 32px 20px;font:15px/1.6 {FONT};color:{INK}'>{e(body)}</td></tr>"
+        f"{credentials}"
+        f"<tr><td align='left' style='padding:4px 32px 24px'><a href='{e(link, quote=True)}' "
+        f"style='display:inline-block;background:{BRAND};color:{INK};font:700 15px/1 {FONT};text-decoration:none;"
+        f"padding:14px 26px;border-radius:10px'>{e(t['cta'])}</a></td></tr>"
+        f"<tr><td style='padding:0 32px 8px;font:13px/1.6 {FONT};color:{MUTED}'>{e(expires)}</td></tr>"
+        f"<tr><td style='padding:0 32px 24px;font:12px/1.6 {FONT};color:{MUTED}'>{e(t['fallback'])}<br>"
+        f"<a href='{e(link, quote=True)}' style='color:{MUTED};word-break:break-all'>{e(link)}</a></td></tr>"
+        f"<tr><td style='border-top:1px solid {LINE};padding:16px 32px;font:12px/1.6 {FONT};color:{MUTED}'>"
+        f"{e(t['ignore'])}</td></tr>"
+        "</table>"
+        f"<div style='font:11px/1.6 {FONT};color:{MUTED};padding:14px'>Gnango · gnango.com</div>"
+        "</td></tr></table></body></html>"
     )
     return subject, text, page
 
@@ -70,9 +121,19 @@ class SmtpInvitationMailer:
         self._sender, self._security = sender, security
 
     def send_invitation(
-        self, *, to: str, shop_name: str, role: str, link: str, language: str, expires_in_days: int
+        self,
+        *,
+        to: str,
+        shop_name: str,
+        role: str,
+        link: str,
+        language: str,
+        expires_in_days: int,
+        temporary_password: str | None = None,
     ) -> None:
-        subject, text, body = render(shop_name, role, link, language, expires_in_days)
+        subject, text, body = render(
+            shop_name, role, link, language, expires_in_days, email=to, temporary_password=temporary_password
+        )
         message = EmailMessage()
         _, address = parseaddr(self._sender)
         message["From"] = formataddr(("Gnango", address))
@@ -105,6 +166,14 @@ class NoMailer:
     enabled = False
 
     def send_invitation(
-        self, *, to: str, shop_name: str, role: str, link: str, language: str, expires_in_days: int
+        self,
+        *,
+        to: str,
+        shop_name: str,
+        role: str,
+        link: str,
+        language: str,
+        expires_in_days: int,
+        temporary_password: str | None = None,
     ) -> None:
         log.warning("invitation email not sent: SMTP is not configured")
