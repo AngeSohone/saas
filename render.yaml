@@ -58,7 +58,7 @@ services:
     dockerContext: .
     region: frankfurt
     plan: standard             # about 1 to 2 GB of RAM
-    healthCheckPath: /health/ready   # served on the management port 9000 by Keycloak 26: if Render's check fails, use /realms/gnango instead
+    healthCheckPath: /realms/gnango   # Keycloak serves /health/ready on the management port 9000, not on the public port
     envVars:
       - { key: PORT, value: "8080" }
       - { key: KC_HOSTNAME, value: https://auth.gnango.com }
@@ -103,7 +103,6 @@ services:
     region: frankfurt
     plan: starter
     preDeployCommand: gnango-account migrate
-    healthCheckPath: /health
     envVars:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: account }
@@ -149,7 +148,6 @@ services:
     region: frankfurt
     plan: starter
     preDeployCommand: gnango-catalog migrate
-    healthCheckPath: /health
     disk: { name: media, mountPath: /data/media, sizeGB: 5 }   # photos: ties catalog-api to ONE instance until the S3 adapter exists
     envVars:
       - fromGroup: gnango-shared
@@ -184,7 +182,6 @@ services:
     region: frankfurt
     plan: starter
     preDeployCommand: gnango-inventory migrate
-    healthCheckPath: /health
     envVars:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: inventory }
@@ -214,7 +211,6 @@ services:
     region: frankfurt
     plan: starter
     preDeployCommand: gnango-marketing migrate
-    healthCheckPath: /health
     envVars:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: marketing }
@@ -256,7 +252,6 @@ services:
     region: frankfurt
     plan: starter
     preDeployCommand: gnango-sales migrate
-    healthCheckPath: /health
     envVars:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: sales }
