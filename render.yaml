@@ -1,5 +1,5 @@
 # Render Blueprint for Gnango. NOT tested on Render yet: read deploy-render.md first.
-# Replace example.com by your domain, and fill every `sync: false` variable in the dashboard (never in this file).
+# Domain: gnango.com. Fill every `sync: false` variable in the dashboard (never in this file).
 # Render creates the services in one region: keep them all in the same one (private network).
 #
 # Build context is the repo root (gnango/). If you keep the monorepo above it, set rootDir: gnango on every service.
@@ -18,11 +18,11 @@ envVarGroups:
       - { key: LOG_LEVEL, value: INFO }
       - { key: BROKER, value: postgres }
       - { key: EVENTS_DATABASE_URL, sync: false }   # postgresql+psycopg://events:<password>@<internal-host>:5432/events
-      - { key: JWT_ISSUER, value: https://auth.example.com/realms/gnango }
+      - { key: JWT_ISSUER, value: https://auth.gnango.com/realms/gnango }
       - { key: JWKS_URL, value: http://keycloak:8080/realms/gnango/protocol/openid-connect/certs }
-      - { key: CORS_ORIGINS, value: '["https://app.example.com"]' }
-      - { key: CORS_ORIGIN_REGEX, value: '^https://([a-z0-9-]+\.)?example\.com$' }
-      - { key: WEB_APP_URL, value: https://app.example.com }
+      - { key: CORS_ORIGINS, value: '["https://app.gnango.com"]' }
+      - { key: CORS_ORIGIN_REGEX, value: '^https://([a-z0-9-]+\.)?gnango\.com$' }
+      - { key: WEB_APP_URL, value: https://app.gnango.com }
       - { key: OTEL_EXPORTER_OTLP_ENDPOINT, sync: false }
 
 services:
@@ -33,7 +33,7 @@ services:
     maxmemoryPolicy: allkeys-lru
     ipAllowList: []            # internal only
 
-  # --- public: the gateway (api.example.com) and Keycloak (auth.example.com) -----------------------------
+  # --- public: the gateway (api.gnango.com) and Keycloak (auth.gnango.com) -----------------------------
   - type: web
     name: gateway
     runtime: docker
@@ -43,13 +43,13 @@ services:
     plan: starter
     healthCheckPath: /health
     envVars:
-      - { key: CORS_ORIGIN_REGEX, value: '^https://([a-z0-9-]+\.)?example\.com$' }
+      - { key: CORS_ORIGIN_REGEX, value: '^https://([a-z0-9-]+\.)?gnango\.com$' }
       - { key: ACCOUNT_UPSTREAM, value: "account-api:8000" }
       - { key: CATALOG_UPSTREAM, value: "catalog-api:8000" }
       - { key: INVENTORY_UPSTREAM, value: "inventory-api:8000" }
       - { key: MARKETING_UPSTREAM, value: "marketing-api:8000" }
       - { key: SALES_UPSTREAM, value: "sales-api:8000" }
-    domains: [api.example.com]
+    domains: [api.gnango.com]
 
   - type: web
     name: keycloak
@@ -61,19 +61,19 @@ services:
     healthCheckPath: /health/ready   # served on the management port 9000 by Keycloak 26: if Render's check fails, use /realms/gnango instead
     envVars:
       - { key: PORT, value: "8080" }
-      - { key: KC_HOSTNAME, value: https://auth.example.com }
+      - { key: KC_HOSTNAME, value: https://auth.gnango.com }
       - { key: KC_DB_URL, sync: false }          # jdbc:postgresql://<internal-host>:5432/keycloak
       - { key: KC_DB_USERNAME, value: keycloak }
       - { key: KC_DB_PASSWORD, sync: false }
       - { key: KC_BOOTSTRAP_ADMIN_USERNAME, value: bootstrap-admin }
       - { key: KC_BOOTSTRAP_ADMIN_PASSWORD, sync: false }   # temporary admin: replace it with a real one, then delete it
-      - { key: WEB_ORIGIN, value: https://app.example.com }
-      - { key: SMTP_HOST, sync: false }
+      - { key: WEB_ORIGIN, value: https://app.gnango.com }
+      - { key: SMTP_HOST, value: ssl0.ovh.net }   # OVH MX Plan; Email Pro: pro1.mail.ovh.net (check your offer)
       - { key: SMTP_PORT, value: "587" }
-      - { key: SMTP_FROM, sync: false }
+      - { key: SMTP_FROM, value: no-reply@gnango.com }
       - { key: SMTP_USERNAME, sync: false }
       - { key: SMTP_PASSWORD, sync: false }
-    domains: [auth.example.com]
+    domains: [auth.gnango.com]
 
   # --- web back office (static) ---------------------------------------------------------------------------
   - type: web
@@ -82,17 +82,17 @@ services:
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @gnango/web build
     staticPublishPath: ./web/dist
     envVars:
-      - { key: VITE_OIDC_AUTHORITY, value: https://auth.example.com/realms/gnango }
+      - { key: VITE_OIDC_AUTHORITY, value: https://auth.gnango.com/realms/gnango }
       - { key: VITE_OIDC_CLIENT_ID, value: gnango-web }
-      - { key: VITE_API_BASE_URL, value: https://api.example.com }
-      - { key: VITE_SHOP_DOMAIN, value: example.com }
+      - { key: VITE_API_BASE_URL, value: https://api.gnango.com }
+      - { key: VITE_SHOP_DOMAIN, value: gnango.com }
     routes:
       - { type: rewrite, source: /*, destination: /index.html }
     headers:
       - { path: /*, name: X-Content-Type-Options, value: nosniff }
       - { path: /*, name: Referrer-Policy, value: strict-origin-when-cross-origin }
       - { path: /*, name: Strict-Transport-Security, value: max-age=31536000 }
-    domains: [app.example.com, "*.example.com"]
+    domains: [app.gnango.com, "*.gnango.com"]
 
   # --- account -----------------------------------------------------------------------------------
   - type: pserv
@@ -108,12 +108,12 @@ services:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: account }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://account:<password>@<internal-host>:5432/account
-      - { key: SMTP_HOST, sync: false }
+      - { key: SMTP_HOST, value: ssl0.ovh.net }   # OVH MX Plan; Email Pro: pro1.mail.ovh.net (check your offer)
       - { key: SMTP_PORT, value: "587" }
       - { key: SMTP_SECURITY, value: "starttls" }
       - { key: SMTP_USERNAME, sync: false }
       - { key: SMTP_PASSWORD, sync: false }
-      - { key: SMTP_SENDER, sync: false }
+      - { key: SMTP_SENDER, value: "Gnango <no-reply@gnango.com>" }   # must be the mailbox of SMTP_USERNAME (OVH rejects other senders)
       - { key: INTEGRATIONS_ENCRYPTION_KEYS, sync: false }
       - { key: PORTFOLIO_LINK_SECRET, sync: false }
       - { key: PORTFOLIO_CALENDLY_URL, sync: false }
@@ -131,12 +131,12 @@ services:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: account }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://account:<password>@<internal-host>:5432/account
-      - { key: SMTP_HOST, sync: false }
+      - { key: SMTP_HOST, value: ssl0.ovh.net }   # OVH MX Plan; Email Pro: pro1.mail.ovh.net (check your offer)
       - { key: SMTP_PORT, value: "587" }
       - { key: SMTP_SECURITY, value: "starttls" }
       - { key: SMTP_USERNAME, sync: false }
       - { key: SMTP_PASSWORD, sync: false }
-      - { key: SMTP_SENDER, sync: false }
+      - { key: SMTP_SENDER, value: "Gnango <no-reply@gnango.com>" }   # must be the mailbox of SMTP_USERNAME (OVH rejects other senders)
       - { key: INTEGRATIONS_ENCRYPTION_KEYS, sync: false }
       - { key: REDIS_URL, fromService: { type: keyvalue, name: gnango-redis, property: connectionString } }
 
@@ -156,7 +156,7 @@ services:
       - { key: SERVICE, value: catalog }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://catalog:<password>@<internal-host>:5432/catalog
       - { key: MEDIA_DIR, value: "/data/media" }
-      - { key: MEDIA_PUBLIC_URL, value: "https://api.example.com/media" }
+      - { key: MEDIA_PUBLIC_URL, value: "https://api.gnango.com/media" }
       - { key: REDIS_URL, fromService: { type: keyvalue, name: gnango-redis, property: connectionString } }
 
   - type: worker
@@ -172,7 +172,7 @@ services:
       - { key: SERVICE, value: catalog }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://catalog:<password>@<internal-host>:5432/catalog
       - { key: MEDIA_DIR, value: "/data/media" }
-      - { key: MEDIA_PUBLIC_URL, value: "https://api.example.com/media" }
+      - { key: MEDIA_PUBLIC_URL, value: "https://api.gnango.com/media" }
       - { key: REDIS_URL, fromService: { type: keyvalue, name: gnango-redis, property: connectionString } }
 
   # --- inventory ---------------------------------------------------------------------------------
@@ -261,9 +261,9 @@ services:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: sales }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://sales:<password>@<internal-host>:5432/sales
-      - { key: SHOP_DOMAIN, value: "example.com" }
-      - { key: SHOP_URL_TEMPLATE, value: "https://{slug}.example.com" }
-      - { key: PUBLIC_API_URL, value: "https://api.example.com" }
+      - { key: SHOP_DOMAIN, value: "gnango.com" }
+      - { key: SHOP_URL_TEMPLATE, value: "https://{slug}.gnango.com" }
+      - { key: PUBLIC_API_URL, value: "https://api.gnango.com" }
       - { key: STRIPE_SECRET_KEY, sync: false }
       - { key: STRIPE_WEBHOOK_SECRET, sync: false }
       - { key: SPI_CLIENT_SECRET, sync: false }
@@ -271,11 +271,11 @@ services:
       - { key: WHATSAPP_ACCESS_TOKEN, sync: false }
       - { key: WHATSAPP_APP_SECRET, sync: false }
       - { key: WHATSAPP_VERIFY_TOKEN, sync: false }
-      - { key: SMTP_HOST, sync: false }
+      - { key: SMTP_HOST, value: ssl0.ovh.net }   # OVH MX Plan; Email Pro: pro1.mail.ovh.net (check your offer)
       - { key: SMTP_PORT, value: "587" }
       - { key: SMTP_USERNAME, sync: false }
       - { key: SMTP_PASSWORD, sync: false }
-      - { key: SMTP_SENDER, sync: false }
+      - { key: SMTP_SENDER, value: "Gnango <no-reply@gnango.com>" }   # must be the mailbox of SMTP_USERNAME (OVH rejects other senders)
       - { key: REDIS_URL, fromService: { type: keyvalue, name: gnango-redis, property: connectionString } }
 
   - type: worker
@@ -290,9 +290,9 @@ services:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: sales }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://sales:<password>@<internal-host>:5432/sales
-      - { key: SHOP_DOMAIN, value: "example.com" }
-      - { key: SHOP_URL_TEMPLATE, value: "https://{slug}.example.com" }
-      - { key: PUBLIC_API_URL, value: "https://api.example.com" }
+      - { key: SHOP_DOMAIN, value: "gnango.com" }
+      - { key: SHOP_URL_TEMPLATE, value: "https://{slug}.gnango.com" }
+      - { key: PUBLIC_API_URL, value: "https://api.gnango.com" }
       - { key: STRIPE_SECRET_KEY, sync: false }
       - { key: STRIPE_WEBHOOK_SECRET, sync: false }
       - { key: SPI_CLIENT_SECRET, sync: false }
@@ -300,9 +300,9 @@ services:
       - { key: WHATSAPP_ACCESS_TOKEN, sync: false }
       - { key: WHATSAPP_APP_SECRET, sync: false }
       - { key: WHATSAPP_VERIFY_TOKEN, sync: false }
-      - { key: SMTP_HOST, sync: false }
+      - { key: SMTP_HOST, value: ssl0.ovh.net }   # OVH MX Plan; Email Pro: pro1.mail.ovh.net (check your offer)
       - { key: SMTP_PORT, value: "587" }
       - { key: SMTP_USERNAME, sync: false }
       - { key: SMTP_PASSWORD, sync: false }
-      - { key: SMTP_SENDER, sync: false }
+      - { key: SMTP_SENDER, value: "Gnango <no-reply@gnango.com>" }   # must be the mailbox of SMTP_USERNAME (OVH rejects other senders)
       - { key: REDIS_URL, fromService: { type: keyvalue, name: gnango-redis, property: connectionString } }
