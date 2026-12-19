@@ -205,6 +205,7 @@ class SqlProducts:
             images=list(r.images),
             video=r.video,
             active=r.active,
+            published=r.published,
             variants={
                 UUID(k): VariantInfo(
                     sku=v.get("sku", ""),
@@ -229,7 +230,11 @@ class SqlProducts:
     def on_sale(self, shop_id: UUID, limit: int) -> list[ProductRef]:
         rows = self._s.exec(
             select(ProductRefRow)
-            .where(ProductRefRow.shop_id == shop_id, col(ProductRefRow.active).is_(True))
+            .where(
+                ProductRefRow.shop_id == shop_id,
+                col(ProductRefRow.active).is_(True),
+                col(ProductRefRow.published).is_(True),
+            )
             .order_by(func.lower(ProductRefRow.name))
         ).all()
         return [self._of(r) for r in rows if r.variants][:limit]
@@ -242,6 +247,7 @@ class SqlProducts:
         row.category_id = p.category_id
         row.images, row.active, row.version = list(p.images), p.active, p.version
         row.video = p.video
+        row.published = p.published
         row.tax_rate = p.tax_rate
         row.variants = {
             str(k): {"sku": v.sku, "attributes": v.attributes, "prices": [m.as_dict() for m in v.prices]}

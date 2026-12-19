@@ -196,6 +196,7 @@ class ProductRef:
     images: list[str] = field(default_factory=list)
     video: str | None = None  # the product's clip (15 s at most), shown on the storefront
     active: bool = True
+    published: bool = True  # shown in the public catalogue (the payment link works either way)
     variants: dict[UUID, VariantInfo] = field(default_factory=dict)
     version: int = 0
     tax_rate: Decimal | None = None  # the product's own VAT (%); None: the shop's rate applies

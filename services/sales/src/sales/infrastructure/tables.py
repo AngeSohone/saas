@@ -53,6 +53,7 @@ class ProductRefRow(Timestamped, Table, table=True):
     images: list[str] = Field(default_factory=list, sa_type=JSON)
     video: str | None = Field(default=None, max_length=512)
     active: bool = True
+    published: bool = Field(default=True, sa_column_kwargs={"server_default": "true"})
     variants: dict[str, Any] = Field(default_factory=dict, sa_type=JSON)
     version: int = 0
     tax_rate: Decimal | None = Field(default=None, sa_type=Numeric(5, 2))

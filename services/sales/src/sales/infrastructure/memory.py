@@ -104,7 +104,11 @@ class MemProducts:
         self._st.products[product.product_id] = copy.deepcopy(product)
 
     def on_sale(self, shop_id: UUID, limit: int) -> list[ProductRef]:
-        found = [p for p in self._st.products.values() if p.shop_id == shop_id and p.active and p.variants]
+        found = [
+            p
+            for p in self._st.products.values()
+            if p.shop_id == shop_id and p.active and p.published and p.variants
+        ]
         return copy.deepcopy(sorted(found, key=lambda p: p.name.lower())[:limit])
 
 

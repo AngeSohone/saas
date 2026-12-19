@@ -149,6 +149,7 @@ class OnProductChanged(_Consumer):
                 images=list(data.get("images") or []),
                 video=data.get("video"),
                 active=bool(data.get("active", True)),
+                published=bool(data.get("published", True)),
                 variants={
                     UUID(v["variant_id"]): VariantInfo(
                         sku=v.get("sku", ""),

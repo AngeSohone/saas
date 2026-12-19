@@ -969,3 +969,29 @@ def test_a_shops_subdomain_opens_its_catalogue_and_is_the_link_that_is_shared(to
         )
     )
     assert f"/c/{SHOP}" in plain.get(f"/api/v1/public/share/{SHOP}").text
+
+
+def test_an_unpublished_product_is_not_in_the_catalogue_but_keeps_its_payment_page(client, uow):
+    def announce(published):
+        OnProductChanged(uow)(
+            ev(
+                "catalog.product.updated.v1",
+                {"name": "Wax", "active": True, "published": published, "variants": [
+                    {"variant_id": str(VARIANT), "prices": [{"amount": 15000, "currency": "XOF"}]}
+                 ],
+                },
+                PRODUCT,
+            )
+        )  # fmt: skip
+
+    def listed():
+        items = client.get(f"/api/v1/public/shops/{SHOP}/catalog").json()["items"]
+        return any(i["product_id"] == str(PRODUCT) for i in items)
+
+    announce(False)
+    assert not listed()
+    assert (
+        client.get(f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}").status_code == 200
+    )  # link still works
+    announce(True)
+    assert listed()
