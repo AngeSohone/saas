@@ -158,3 +158,13 @@ def test_the_owner_makes_a_category_with_its_type_and_unknown_types_are_refused(
         OWNER, cat.id, name="Sacs", expected_version=cat.version, product_type="shoes"
     )
     assert renamed.product_type == "shoes"
+
+
+def test_the_cache_keeps_the_product_video(uow):
+    product = create(uow)
+    cache = KeyValueProductCache(InMemoryCache())
+    url = "https://api.example.com/media/products/a/b.mp4"
+    uc.UpdateProduct(uow, cache)(OWNER, product.id, expected_version=1, video=url)
+    get = uc.GetProduct(uow, cache)
+    get(OWNER, product.id)  # now cached
+    assert get(OWNER, product.id).video == url  # served from the cache
