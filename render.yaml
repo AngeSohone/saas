@@ -17,7 +17,7 @@ envVarGroups:
       - { key: PORT, value: "8000" }
       - { key: LOG_LEVEL, value: INFO }
       - { key: BROKER, value: postgres }
-      - { key: EVENTS_DATABASE_URL, sync: false }   # postgresql+psycopg://events:<password>@<internal-host>:5432/events
+      # EVENTS_DATABASE_URL is set on each service below: Render does not fill `sync: false` values of an env group
       - { key: JWT_ISSUER, value: https://auth.gnango.com/realms/gnango }
       - { key: JWKS_URL, value: http://keycloak:8080/realms/gnango/protocol/openid-connect/certs }
       - { key: CORS_ORIGINS, value: '["https://app.gnango.com"]' }
@@ -108,6 +108,7 @@ services:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: account }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://account:<password>@<internal-host>:5432/account
+      - { key: EVENTS_DATABASE_URL, sync: false }   # postgresql+psycopg://events:<password>@<internal-host>:5432/events
       - { key: SMTP_HOST, value: ssl0.ovh.net }   # OVH MX Plan; Email Pro: pro1.mail.ovh.net (check your offer)
       - { key: SMTP_PORT, value: "587" }
       - { key: SMTP_SECURITY, value: "starttls" }
@@ -131,6 +132,7 @@ services:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: account }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://account:<password>@<internal-host>:5432/account
+      - { key: EVENTS_DATABASE_URL, sync: false }   # postgresql+psycopg://events:<password>@<internal-host>:5432/events
       - { key: SMTP_HOST, value: ssl0.ovh.net }   # OVH MX Plan; Email Pro: pro1.mail.ovh.net (check your offer)
       - { key: SMTP_PORT, value: "587" }
       - { key: SMTP_SECURITY, value: "starttls" }
@@ -154,6 +156,7 @@ services:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: catalog }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://catalog:<password>@<internal-host>:5432/catalog
+      - { key: EVENTS_DATABASE_URL, sync: false }   # postgresql+psycopg://events:<password>@<internal-host>:5432/events
       - { key: MEDIA_DIR, value: "/data/media" }
       - { key: MEDIA_PUBLIC_URL, value: "https://api.gnango.com/media" }
       - { key: REDIS_URL, fromService: { type: keyvalue, name: gnango-redis, property: connectionString } }
@@ -170,6 +173,7 @@ services:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: catalog }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://catalog:<password>@<internal-host>:5432/catalog
+      - { key: EVENTS_DATABASE_URL, sync: false }   # postgresql+psycopg://events:<password>@<internal-host>:5432/events
       - { key: MEDIA_DIR, value: "/data/media" }
       - { key: MEDIA_PUBLIC_URL, value: "https://api.gnango.com/media" }
       - { key: REDIS_URL, fromService: { type: keyvalue, name: gnango-redis, property: connectionString } }
@@ -187,6 +191,7 @@ services:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: inventory }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://inventory:<password>@<internal-host>:5432/inventory
+      - { key: EVENTS_DATABASE_URL, sync: false }   # postgresql+psycopg://events:<password>@<internal-host>:5432/events
       - { key: REDIS_URL, fromService: { type: keyvalue, name: gnango-redis, property: connectionString } }
 
   - type: worker
@@ -201,6 +206,7 @@ services:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: inventory }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://inventory:<password>@<internal-host>:5432/inventory
+      - { key: EVENTS_DATABASE_URL, sync: false }   # postgresql+psycopg://events:<password>@<internal-host>:5432/events
       - { key: REDIS_URL, fromService: { type: keyvalue, name: gnango-redis, property: connectionString } }
 
   # --- marketing ---------------------------------------------------------------------------------
@@ -216,6 +222,7 @@ services:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: marketing }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://marketing:<password>@<internal-host>:5432/marketing
+      - { key: EVENTS_DATABASE_URL, sync: false }   # postgresql+psycopg://events:<password>@<internal-host>:5432/events
       - { key: SOCIAL_ENCRYPTION_KEYS, sync: false }
       - { key: SOCIAL_STATE_KEY, sync: false }
       - { key: META_APP_ID, sync: false }
@@ -236,6 +243,7 @@ services:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: marketing }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://marketing:<password>@<internal-host>:5432/marketing
+      - { key: EVENTS_DATABASE_URL, sync: false }   # postgresql+psycopg://events:<password>@<internal-host>:5432/events
       - { key: SOCIAL_ENCRYPTION_KEYS, sync: false }
       - { key: SOCIAL_STATE_KEY, sync: false }
       - { key: META_APP_ID, sync: false }
@@ -257,6 +265,7 @@ services:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: sales }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://sales:<password>@<internal-host>:5432/sales
+      - { key: EVENTS_DATABASE_URL, sync: false }   # postgresql+psycopg://events:<password>@<internal-host>:5432/events
       - { key: SHOP_DOMAIN, value: "gnango.com" }
       - { key: SHOP_URL_TEMPLATE, value: "https://{slug}.gnango.com" }
       - { key: PUBLIC_API_URL, value: "https://api.gnango.com" }
@@ -286,6 +295,7 @@ services:
       - fromGroup: gnango-shared
       - { key: SERVICE, value: sales }
       - { key: DATABASE_URL, sync: false }   # postgresql+psycopg://sales:<password>@<internal-host>:5432/sales
+      - { key: EVENTS_DATABASE_URL, sync: false }   # postgresql+psycopg://events:<password>@<internal-host>:5432/events
       - { key: SHOP_DOMAIN, value: "gnango.com" }
       - { key: SHOP_URL_TEMPLATE, value: "https://{slug}.gnango.com" }
       - { key: PUBLIC_API_URL, value: "https://api.gnango.com" }
