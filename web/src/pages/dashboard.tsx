@@ -1,3 +1,4 @@
+import { ProductReviewsAdmin } from "@/components/product-reviews-admin";
 import { formatMoney } from "@gnango/api-client";
 import { Link, Navigate } from "@tanstack/react-router";
 import { AlertTriangle, Package, Plus, Truck } from "lucide-react";
@@ -148,6 +149,9 @@ function ShopDashboard() {
           </Card>
         </div>
       )}
+      <div className="mt-6">
+        <ProductReviewsAdmin />
+      </div>
     </>
   );
 }

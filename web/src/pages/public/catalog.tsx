@@ -1,3 +1,5 @@
+import { ShopReviews } from "@/components/product-reviews";
+import { Stars } from "@/components/stars";
 import { formatMoney } from "@gnango/api-client";
 import { Link } from "@tanstack/react-router";
 import { Check, ImageOff, ShoppingCart } from "lucide-react";
@@ -101,6 +103,14 @@ export function CatalogPage({
         <div>
           <h1 className="font-display text-2xl font-semibold">{shop.name}</h1>
           <p className="text-sm text-muted">{t("catalogPage.subtitle")}</p>
+          {data.rating != null && data.review_count > 0 && (
+            <p className="mt-1 flex items-center gap-1 text-xs text-muted">
+              <Stars value={data.rating} />
+              <span>
+                {data.rating.toFixed(1)} ({t("reviews.count", { count: data.review_count })})
+              </span>
+            </p>
+          )}
         </div>
       </header>
       <div
@@ -329,6 +339,12 @@ export function CatalogPage({
                             </p>
                           );
                         })()}
+                        {item.rating != null && item.review_count > 0 && (
+                          <p className="flex items-center gap-1 text-xs text-muted">
+                            <Stars value={item.rating} />
+                            <span>({item.review_count})</span>
+                          </p>
+                        )}
                         {!item.available && (
                           <Badge>{t("catalogPage.soldOut")}</Badge>
                         )}
@@ -418,6 +434,7 @@ export function CatalogPage({
           )}
         </div>
       </div>
+      <ShopReviews shopId={shopId} />
     </div>
   );
 }

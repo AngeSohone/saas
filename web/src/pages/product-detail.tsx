@@ -1,9 +1,10 @@
 import { formatMoney, type Product, type Variant } from "@gnango/api-client";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Archive, Pencil, Printer } from "lucide-react";
+import { Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { ProductPhotos } from "@/components/product-photos";
+import { ProductReviewsAdmin } from "@/components/product-reviews-admin";
 import { ProductVideo } from "@/components/product-video";
 import { ProductSocialCard } from "@/components/social-publish";
 import { useToast } from "@/components/toast";
@@ -11,6 +12,7 @@ import { Badge, Button, Card, CardTitle, ErrorBanner, PageHeader, Spinner, Table
 import { locale } from "@/i18n";
 import {
   useArchiveProduct,
+  useUpdateProduct,
   useCategories,
   useLocations,
   useProduct,
@@ -30,6 +32,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
   const shop = useShop();
   const product = useProduct(productId);
   const archive = useArchiveProduct(product.data);
+  const restore = useUpdateProduct(product.data);
   const categories = useCategories();
   const providerNames = useProviderNames();
 
@@ -60,14 +63,24 @@ export function ProductDetailPage({ productId }: { productId: string }) {
                     if (!confirm(t("products.archiveConfirm"))) return;
                     archive.mutate(undefined, {
                       onSuccess: () => {
-                        toast(t("products.updated"));
+                        toast(t("products.deleted"));
                         void navigate({ to: "/products" });
                       },
                     });
                   }}
                 >
-                  <Archive className="size-4" aria-hidden />
-                  {t("common.archive")}
+                  <Trash2 className="size-4" aria-hidden />
+                  {t("common.delete")}
+                </Button>
+              )}
+              {!p.active && (
+                <Button
+                  variant="secondary"
+                  loading={restore.isPending}
+                  onClick={() => restore.mutate({ active: true }, { onSuccess: () => toast(t("products.restored")) })}
+                >
+                  <RotateCcw className="size-4" aria-hidden />
+                  {t("products.restore")}
                 </Button>
               )}
             </>
@@ -94,6 +107,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
           <ProductPayLink productId={p.id} name={p.name} variants={p.variants.filter((v) => v.active)} />
         )}
         <ProductSocialCard product={p} />
+        <ProductReviewsAdmin productId={p.id} />
         {p.variants.map((v) => (
           <VariantCard key={v.id} product={p} variant={v} providerNames={providerNames} />
         ))}

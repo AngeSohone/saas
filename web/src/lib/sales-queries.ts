@@ -599,3 +599,104 @@ export function useCourierDelivery(token: string) {
         : false,
   });
 }
+
+
+// --- reviews ----------------------------------------------------------------------------------------------
+/** The review page of a paid order (the link in the invitation email). */
+export function useReviewForm(token: string) {
+  return useQuery({
+    queryKey: ["public", "review", token],
+    retry: false,
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/public/orders/{token}/reviews", {
+          params: { path: { token } },
+        }),
+      ),
+  });
+}
+
+export function useSubmitReview(token: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { productId: string; rating: number; comment: string }) =>
+      unwrap(
+        api.sales.PUT("/api/v1/public/orders/{token}/reviews/{product_id}", {
+          params: { path: { token, product_id: v.productId } },
+          body: { rating: v.rating, comment: v.comment.trim() || null },
+        }),
+      ),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["public", "review", token] }),
+  });
+}
+
+export function useSubmitShopReview(token: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { rating: number; comment: string }) =>
+      unwrap(
+        api.sales.PUT("/api/v1/public/orders/{token}/shop-review", {
+          params: { path: { token } },
+          body: { rating: v.rating, comment: v.comment.trim() || null },
+        }),
+      ),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["public", "review", token] }),
+  });
+}
+
+/** What customers say about the shop itself, on its public catalogue. */
+export function useShopPublicReviews(shopId: string) {
+  return useQuery({
+    queryKey: ["public", "shop-reviews", shopId],
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/public/shops/{shop_id}/reviews", {
+          params: { path: { shop_id: shopId } },
+        }),
+      ),
+  });
+}
+
+/** What customers say about a product, on its public page. */
+export function useProductReviews(shopId: string, productId: string) {
+  return useQuery({
+    queryKey: ["public", "product-reviews", shopId, productId],
+    queryFn: () =>
+      unwrap(
+        api.sales.GET(
+          "/api/v1/public/shops/{shop_id}/products/{product_id}/reviews",
+          { params: { path: { shop_id: shopId, product_id: productId } } },
+        ),
+      ),
+  });
+}
+
+/** Back-office: the reviews of a product (hidden ones included). */
+export function useShopReviews(productId?: string) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("reviews", productId ?? "all"),
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/reviews", {
+          params: { query: { product_id: productId } },
+        }),
+      ),
+  });
+}
+
+export function useHideReview() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (v: { id: string; hidden: boolean }) =>
+      unwrap(
+        api.sales.PATCH("/api/v1/reviews/{review_id}", {
+          params: { path: { review_id: v.id } },
+          body: { hidden: v.hidden },
+        }),
+      ),
+    onSuccess: () => invalidate("reviews"),
+  });
+}

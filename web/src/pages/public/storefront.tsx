@@ -1,3 +1,4 @@
+import { ProductReviews } from "@/components/product-reviews";
 import {
   formatMoney,
   newUuid,
@@ -65,7 +66,14 @@ export function StorefrontPage({
   const page = useStorefront(shopId, productId);
   if (page.isLoading) return <PageLoader />;
   if (!page.data) return <PublicNotFound />;
-  return <ProductOrder page={page.data} search={search} />;
+  return (
+    <>
+      <ProductOrder page={page.data} search={search} />
+      <div className="mt-6">
+        <ProductReviews shopId={shopId} productId={productId} />
+      </div>
+    </>
+  );
 }
 
 function ProductOrder({

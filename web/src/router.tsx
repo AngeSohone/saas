@@ -39,6 +39,7 @@ import { CatalogPage } from "@/pages/public/catalog";
 import { CourierPage } from "@/pages/public/courier";
 import { OrderStatusPage, SalesSandboxPage } from "@/pages/public/order";
 import { ReceiptPage } from "@/pages/public/receipt";
+import { ReviewPage } from "@/pages/public/review";
 import {
   type StorefrontSearch,
   StorefrontPage,
@@ -291,6 +292,14 @@ const receiptRoute = createRoute({
     return <ReceiptPage token={token} />;
   },
 });
+const reviewRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/review/$token",
+  component: function Review() {
+    const { token } = reviewRoute.useParams();
+    return <ReviewPage token={token} />;
+  },
+});
 const connectRoute = createRoute({
   getParentRoute: () => root,
   path: "/connect/callback",
@@ -328,6 +337,7 @@ const routeTree = root.addChildren([
   catalogRoute,
   cartRoute,
   receiptRoute,
+  reviewRoute,
   route("/", DashboardPage),
   route("/getting-started", GettingStartedPage),
   route("/products", ProductsPage),
