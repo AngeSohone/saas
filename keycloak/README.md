@@ -12,7 +12,7 @@ All three add the `gnango-api` audience that the services require.
 
 **Test users** (password `gnango-dev`): `user-test@example.com` (create a shop to become its owner), `moussa@example.com` (invite him as a vendor). User ids are pinned in the realm file so shop memberships survive a re-import.
 
-**Platform admin:** `admin@exemple.com` / `admin-gnandev`, realm role `admin`. Opens the platform console of the web app (payment and social-network integrations). In a real realm admins must use OTP/WebAuthn (docs/architecture/security.md).
+**Platform admin:** `admin@gnango.com` / `gnango-admin`, realm role `admin`. Opens the platform console of the web app (payment and social-network integrations). In a real realm admins must use OTP/WebAuthn (docs/architecture/security.md).
 
 **Login theme:** `themes/gnango` (mounted into the container) restyles Keycloak's pages with the Gnango logo, fonts (Poppins, Inter, self-hosted) and colours from `packages/ui-tokens`.
 

@@ -63,7 +63,7 @@ Lists show 10 rows per page. Errors appear as short notifications without techni
 - Per shop: plan and period, feature overrides, suspend or lift, record a payment, validate the owner's SPI merchant id or Stripe account (online payment opens only then), and **Réseaux sociaux**: the same catalogue / TikTok shop ids, typed by support (this drops the sign-in proof of a changed id); Gnango's platform credentials publish into them.
 - *Intégrations*: platform credentials for Stripe, SPI, Meta, WhatsApp and TikTok Shop, encrypted at rest and never returned by the API.
 
-Dev accounts: owner `user-test@example.com` / `gnango-dev`, admin `admin@exemple.com` / `admin-gnandev`.
+Dev accounts: owner `user-test@example.com` / `gnango-dev`, admin `admin@gnango.com` / `gnango-admin`.
 
 ```bash
 make up            # services, Keycloak, Postgres, RabbitMQ

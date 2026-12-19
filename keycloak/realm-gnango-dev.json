@@ -196,8 +196,8 @@
     },
     {
       "id": "0b9f2a64-5c1e-4c2a-9d3e-6a1d2f7c8e01",
-      "username": "admin@exemple.com",
-      "email": "admin@exemple.com",
+      "username": "admin@gnango.com",
+      "email": "admin@gnango.com",
       "emailVerified": true,
       "enabled": true,
       "firstName": "Admin",
@@ -205,7 +205,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "admin-gnandev",
+          "value": "gnango-admin",
           "temporary": false
         }
       ],
