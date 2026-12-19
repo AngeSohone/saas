@@ -87,6 +87,7 @@ services:
       - { key: VITE_OIDC_AUTHORITY, value: https://auth.gnango.com/realms/gnango }
       - { key: VITE_OIDC_CLIENT_ID, value: gnango-web }
       - { key: VITE_API_BASE_URL, value: https://api.gnango.com }
+      - { key: VITE_SSO_PROVIDERS, value: "google,yahoo" }   # buttons shown once scripts/keycloak_sso.py has enabled them
       - { key: VITE_SHOP_DOMAIN, value: gnango.com }
     routes:
       - { type: rewrite, source: /*, destination: /index.html }

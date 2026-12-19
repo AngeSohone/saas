@@ -678,6 +678,8 @@ const en: Messages = {
     title: "Welcome to Gnango",
     subtitle: "Manage your stock, supplies and suppliers in one place.",
     google: "Continue with Google",
+    yahoo: "Continue with Yahoo",
+    or: "or",
     email: "Sign in with email",
     redirecting: "Signing in…",
   },

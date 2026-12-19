@@ -80,7 +80,7 @@ export async function getAccessToken(): Promise<string | null> {
 interface AuthState {
   status: "loading" | "signedOut" | "signedIn";
   user: User | null;
-  login: (options?: { idpHint?: "google"; returnTo?: string }) => Promise<void>;
+  login: (options?: { idpHint?: "google" | "yahoo"; returnTo?: string }) => Promise<void>;
   logout: () => Promise<void>;
   /** The last sign-in failure (callback refused, Keycloak unreachable…), cleared by `login`. */
   error: AuthErrorKind | null;

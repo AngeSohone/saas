@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/auth/auth";
 import { Button } from "@/components/ui";
+import { config } from "@/config";
 
 function GoogleIcon() {
   return (
@@ -16,14 +17,25 @@ function GoogleIcon() {
   );
 }
 
+function YahooIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" aria-hidden>
+      <path fill="#6001D2" d="M13.1 21.5h-3.4l.1-6.2L4.3 3.5h3.9l3.4 6.3 3.2-6.3h3.9l-5.6 11.7zM18.9 13.1l-2.5-.1 3.7-8.5 2.5.1z" />
+    </svg>
+  );
+}
+
+const ICONS = { google: <GoogleIcon />, yahoo: <YahooIcon /> };
+
 /**
- * Sign-in. Google is offered only to someone following an invitation link (/invitations/<token>):
- * accounts are created by invitation; everyone else signs in with their e-mail (Keycloak form).
+ * Sign-in. The e-mail and password form (Keycloak) always works. The providers switched on in Keycloak
+ * (config.ssoProviders: Google, Yahoo) are offered beside it: accounts are created by an administrator or by
+ * an invitation, and a provider signs in to the account that has the same e-mail.
  */
 export function LoginPage() {
   const { t } = useTranslation();
   const { login, error } = useAuth();
-  const [pending, setPending] = useState<"google" | "email" | null>(null);
+  const [pending, setPending] = useState<"google" | "yahoo" | "email" | null>(null);
   const invited = window.location.pathname.startsWith("/invitations/");
 
   return (
@@ -55,21 +67,25 @@ export function LoginPage() {
           </div>
         )}
         <div className="mt-8 flex flex-col gap-3">
-          {invited && (
+          {config.ssoProviders.map((provider) => (
             <Button
+              key={provider}
               variant="secondary"
-              loading={pending === "google"}
+              loading={pending === provider}
               onClick={() => {
-                setPending("google");
-                void login({ idpHint: "google" }).catch(() => setPending(null));
+                setPending(provider);
+                void login({ idpHint: provider }).catch(() => setPending(null));
               }}
             >
-              <GoogleIcon />
-              {t("auth.google")}
+              {ICONS[provider]}
+              {t(`auth.${provider}`)}
             </Button>
+          ))}
+          {config.ssoProviders.length > 0 && (
+            <p className="text-center text-xs uppercase tracking-wide text-muted">{t("auth.or")}</p>
           )}
           <Button
-            variant={invited ? "ghost" : "primary"}
+            variant="primary"
             loading={pending === "email"}
             onClick={() => {
               setPending("email");

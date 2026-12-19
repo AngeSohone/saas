@@ -688,6 +688,8 @@ const fr = {
     subtitle:
       "Gérez votre stock, vos approvisionnements et vos fournisseurs depuis un seul endroit.",
     google: "Continuer avec Google",
+    yahoo: "Continuer avec Yahoo",
+    or: "ou",
     email: "Se connecter avec un e-mail",
     redirecting: "Connexion en cours…",
   },
