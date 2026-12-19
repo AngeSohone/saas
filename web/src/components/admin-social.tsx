@@ -22,17 +22,8 @@ const FIELDS = [
   ["tiktok_shop_id", "tiktok"],
 ] as const;
 
-const PROFILE_NETWORKS = [
-  "instagram",
-  "facebook_page",
-  "tiktok",
-  "youtube",
-  "x",
-  "linkedin",
-  "snapchat",
-  "pinterest",
-  "telegram",
-] as const;
+// the shop's channels are limited to WhatsApp, Facebook Shop, TikTok Shop and Instagram
+const PROFILE_NETWORKS = ["instagram"] as const;
 
 /** Admin (support): the shop's Meta catalogues and TikTok Shop; Gnango's platform credentials publish to them. */
 export function SocialChannelsCard({ shopId }: { shopId: string }) {
