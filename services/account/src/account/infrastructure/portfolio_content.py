@@ -366,7 +366,7 @@ I18N: dict[str, dict[str, Any]] = {
 }
 
 DATA: dict[str, Any] = {
-    "linkedin": "https://www.linkedin.com/in/angesohone",
+    "linkedin": "https://www.linkedin.com/in/ange-sohone/",
     "heroTech": ["Google ADK", "MCP", "Airflow", "Scrapy", "FastAPI", "Claude Code"],
     "core": [
         "Python",
