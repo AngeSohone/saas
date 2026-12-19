@@ -7,6 +7,7 @@ import {
   type Integration,
   type AdminShop,
   type Plan,
+  type PlanUpdate,
   type RecordPayment,
   type SuspensionReason,
   type SocialProvider,
@@ -753,6 +754,21 @@ export function usePlans() {
     queryKey: ["admin", "plans"],
     staleTime: Infinity,
     queryFn: () => unwrap(api.account.GET("/api/v1/admin/plans")),
+  });
+}
+
+export function useUpdatePlan(plan: Plan) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: PlanUpdate) =>
+      unwrap(
+        api.account.PUT("/api/v1/admin/plans/{plan}", {
+          params: { path: { plan } },
+          body,
+        }),
+      ),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["admin", "plans"] }),
   });
 }
 

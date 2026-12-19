@@ -16,6 +16,7 @@ import {
   Menu,
   Package,
   Plug,
+  Tag,
   CreditCard,
   Store,
   Settings,
@@ -231,6 +232,7 @@ export function AppShell() {
       icon: Contact,
       admin: true,
     },
+    { to: "/admin/plans", label: t("nav.adminPlans"), icon: Tag, admin: true },
     {
       to: "/admin/integrations",
       label: t("nav.integrations"),

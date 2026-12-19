@@ -1,6 +1,7 @@
 import {
   type AdminShop,
   type Feature,
+  formatMoney,
   type PaymentMethod,
   type Plan,
   type PlanInfo,
@@ -304,6 +305,18 @@ function PlanCard({ shop }: { shop: AdminShop }) {
                 </div>
                 {info && (
                   <div className="mt-1 text-xs text-muted">
+                    {(() => {
+                      const own = (info.prices ?? []).find(
+                        (m) => m.currency === shop.currency,
+                      );
+                      return own ? (
+                        <div className="mb-1 text-sm font-semibold text-ink">
+                          {t("admin.plansPage.monthly", {
+                            price: formatMoney(own, locale()),
+                          })}
+                        </div>
+                      ) : null;
+                    })()}
                     {t("admin.subscription.limits", {
                       users: limit(info.max_users),
                       products: limit(info.max_products),
