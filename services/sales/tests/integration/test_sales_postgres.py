@@ -14,7 +14,7 @@ from gnango_testing.containers import service_database
 from sales.application import customers as cu
 from sales.application import orders as od
 from sales.application import projections as pj
-from sales.domain.model import Channel, OrderStatus, PaymentMethod
+from sales.domain.model import Channel, DeliveryAddress, OrderStatus, PaymentMethod
 from sales.infrastructure.gateways import SandboxGateway
 from sales.infrastructure.sql import sql_uow_factory
 from sales.interfaces.cli import MIGRATIONS
@@ -24,6 +24,7 @@ pytestmark = pytest.mark.integration
 NOW = datetime(2026, 12, 6, 9, tzinfo=UTC)
 CLOCK = FixedClock(NOW)
 GATEWAY = SandboxGateway("http://web")
+ADDRESS = DeliveryAddress(line="Rue 12", city="Abidjan")
 
 
 @pytest.fixture(scope="module")
@@ -103,6 +104,7 @@ def test_orders_payments_sales_and_receipts_persist(engine):
         name="Awa",
         channel=Channel.TIKTOK,
         social_handle="@awa",
+        delivery=ADDRESS,
     )
     second = od.PlaceOrder(uow, GATEWAY, CLOCK)(
         shop,
@@ -112,6 +114,7 @@ def test_orders_payments_sales_and_receipts_persist(engine):
         name="Awa",
         channel=Channel.WHATSAPP,
         social_handle=None,
+        delivery=ADDRESS,
     )
     assert (order.number, second.number) == ("C-000001", "C-000002")
     pj.OnReservation(uow)(
@@ -149,3 +152,56 @@ def test_orders_payments_sales_and_receipts_persist(engine):
         "sales.customer.changed.v1",
     ):
         assert expected in types
+
+
+def test_reviews_and_invitations_persist(engine):
+    from sales.application import reviews as rv
+
+    class Mailer:
+        def __init__(self):
+            self.sent = []
+
+        def send_review_invitation(self, *, order, shop, products, review_url):
+            self.sent.append((order.number, tuple(products), review_url))
+
+    uow = sql_uow_factory(engine)
+    shop, product, variant, ev = _shop(uow, "Boutique Review")
+    pj.OnShopChanged(uow)(ev("account.shop.updated.v1", {"country": "FR", "market": "europe"}))
+    pj.OnSubscriptionChanged(uow)(
+        ev(
+            "account.subscription.changed.v1",
+            {"status": "active", "features": ["payments.stripe"], "stripe_account_id": "acct_1Fr"},
+        )
+    )
+    order = od.PlaceOrder(uow, GATEWAY, CLOCK)(
+        shop, variant_id=variant, quantity=1, phone="+33612345678", name="Camille Durand",
+        channel=Channel.WEB, delivery=ADDRESS, email="camille@example.com",
+    )  # fmt: skip
+    pj.OnReservation(uow)(
+        ev(
+            "inventory.reservation.held.v1",
+            {"reference": str(order.id), "expires_at": (NOW + timedelta(minutes=20)).isoformat()},
+        )
+    )
+    payment = od.StartPayment(uow, GATEWAY, CLOCK)(order.token, PaymentMethod.CARD)
+    od.SandboxOutcome(uow, od.ConfirmPayment(uow, CLOCK))(order.token, payment.id, paid=True)
+
+    submit = rv.SubmitReview(uow, CLOCK)
+    submit(order.token, product, 5, "Superbe")
+    submit(order.token, product, 4, None)  # edited, not duplicated
+    page = rv.ListProductReviews(uow)(shop, product)
+    assert page.summary.count == 1 and page.summary.average == 4.0
+    assert page.reviews[0].author == "Camille D."
+    form = rv.GetReviewForm(uow)(order.token)
+    assert form.items[0].review is not None and form.items[0].review.rating == 4
+
+    owner = Actor.for_role(new_id(), shop, Role.OWNER)
+    review = rv.ListReviews(uow)(owner)[0][0]
+    rv.HideReview(uow)(owner, review.id, True)
+    assert rv.ListProductReviews(uow)(shop, product).summary.count == 0
+
+    mailer = Mailer()
+    later = FixedClock(NOW + timedelta(days=30))
+    invite = rv.InviteReviewers(uow, mailer, later, "https://app.example")
+    assert invite() >= 1 and invite() == 0
+    assert any(url == f"https://app.example/review/{order.token}" for _, _, url in mailer.sent)

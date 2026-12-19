@@ -22,6 +22,8 @@ from sales.domain.model import (
     Payment,
     PaymentStatus,
     ProductRef,
+    Review,
+    ReviewSummary,
     Sale,
     ShopProfile,
 )
@@ -37,6 +39,7 @@ class _Store:
     orders: dict[UUID, Order] = field(default_factory=dict)
     payments: dict[UUID, Payment] = field(default_factory=dict)
     sales: dict[UUID, Sale] = field(default_factory=dict)
+    reviews: dict[UUID, Review] = field(default_factory=dict)
     counters: dict[tuple[UUID, str], int] = field(default_factory=dict)
 
 
@@ -184,6 +187,42 @@ class MemCustomers(_Scoped):
         return _page(items, after, limit)
 
 
+class MemReviews:
+    def __init__(self, store: _Store, shop_id: UUID | None) -> None:
+        self._st, self._shop = store, shop_id
+
+    def _mine(self) -> list[Review]:
+        return [r for r in self._st.reviews.values() if self._shop is None or r.shop_id == self._shop]
+
+    def get(self, review_id: UUID) -> Review | None:
+        return next((copy.deepcopy(r) for r in self._mine() if r.id == review_id), None)
+
+    def for_order_product(self, order_id: UUID, product_id: UUID) -> Review | None:
+        found = next((r for r in self._mine() if r.order_id == order_id and r.product_id == product_id), None)
+        return copy.deepcopy(found)
+
+    def for_order(self, order_id: UUID) -> list[Review]:
+        return [copy.deepcopy(r) for r in self._mine() if r.order_id == order_id]
+
+    def upsert(self, review: Review) -> None:
+        self._st.reviews[review.id] = copy.deepcopy(review)
+
+    def for_product(self, product_id: UUID, *, visible_only: bool, limit: int) -> list[Review]:
+        found = [r for r in self._mine() if r.product_id == product_id and not (visible_only and r.hidden)]
+        return copy.deepcopy(sorted(found, key=lambda r: r.created_at, reverse=True)[:limit])
+
+    def recent(self, *, limit: int) -> list[Review]:
+        return copy.deepcopy(sorted(self._mine(), key=lambda r: r.created_at, reverse=True)[:limit])
+
+    def summaries(self, product_ids: list[UUID]) -> dict[UUID, ReviewSummary]:
+        out: dict[UUID, ReviewSummary] = {}
+        for pid in product_ids:
+            ratings = [r.rating for r in self._mine() if r.product_id == pid and not r.hidden]
+            if ratings:
+                out[pid] = ReviewSummary(len(ratings), round(sum(ratings) / len(ratings), 1))
+        return out
+
+
 class MemOrders(_Scoped):
     def get(self, order_id: UUID, *, for_update: bool = False) -> Order | None:
         return self._one(self._st.orders, order_id)
@@ -219,6 +258,17 @@ class MemOrders(_Scoped):
             and (customer_id is None or o.buyer.customer_id == customer_id)
         ]
         return _page(items, after, limit)
+
+    def due_for_review(self, before: datetime, limit: int) -> list[Order]:
+        due = [
+            o
+            for o in self._mine(self._st.orders)
+            if o.status is OrderStatus.PAID
+            and o.review_invited_at is None
+            and (o.delivered_at or o.shipped_at or o.paid_at or before) <= before
+        ]
+        key = lambda o: o.delivered_at or o.shipped_at or o.paid_at or before  # noqa: E731
+        return [copy.deepcopy(o) for o in sorted(due, key=key)][:limit]
 
     def overdue(self, now: datetime, limit: int) -> list[Order]:
         due = [
@@ -304,6 +354,7 @@ class InMemorySalesUow(InMemoryUnitOfWork):
         self.availability = MemAvailability(st, shop)
         self.customers, self.orders = MemCustomers(st, shop), MemOrders(st, shop)
         self.payments, self.sales = MemPayments(st, shop), MemSales(st, shop)
+        self.reviews = MemReviews(st, shop)
         return [self.customers, self.orders, self.payments, self.sales]
 
     def commit(self) -> None:

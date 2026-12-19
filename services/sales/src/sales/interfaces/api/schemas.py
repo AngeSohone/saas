@@ -8,6 +8,7 @@ from gnango_web.schemas import MoneyModel
 from pydantic import BaseModel, Field
 
 from sales.application.orders import MAX_ONLINE_UNITS, Catalog, OrderView, Storefront
+from sales.application.reviews import ProductReviews, ReviewForm
 from sales.domain.model import (
     Buyer,
     Channel,
@@ -21,6 +22,7 @@ from sales.domain.model import (
     Payment,
     PaymentMethod,
     PaymentStatus,
+    Review,
     Sale,
     ShopProfile,
     WhatsAppConsent,
@@ -448,6 +450,8 @@ class CatalogItemOut(BaseModel):
     several_prices: bool = Field(False, description="The variants do not all cost the same")
     available: bool
     category_id: UUID | None = None
+    rating: float | None = Field(None, description="Average of the visible reviews (1 to 5)")
+    review_count: int = 0
 
 
 class CatalogCategoryOut(BaseModel):
@@ -463,6 +467,8 @@ class CatalogOut(BaseModel):
         default_factory=list, description="Categories holding at least one item (and their parents)"
     )
     methods: list[PaymentMethod] = Field(description="Online payment methods of the shop's market")
+    rating: float | None = Field(None, description="Average of the visible reviews of the shop (1 to 5)")
+    review_count: int = 0
     max_units: int = Field(MAX_ONLINE_UNITS, description="Units per online order (the cart's limit)")
     delivery_fee: MoneyModel | None = Field(None, description="Charged on top of the products, unless free")
     free_delivery_from: MoneyModel | None = Field(
@@ -491,6 +497,8 @@ class CatalogOut(BaseModel):
                     several_prices=len(prices) > 1,
                     available=i.available,
                     category_id=i.category.category_id if i.category else None,
+                    rating=i.reviews.average if i.reviews else None,
+                    review_count=i.reviews.count if i.reviews else 0,
                     variants=[
                         VariantPublicOut(
                             variant_id=v.variant_id,
@@ -503,6 +511,8 @@ class CatalogOut(BaseModel):
                 )
             )
         return cls(
+            rating=c.reviews.average if c.reviews else None,
+            review_count=c.reviews.count if c.reviews else 0,
             shop=ShopPublicOut(
                 id=c.shop.shop_id,
                 name=c.shop.name,
@@ -754,3 +764,94 @@ class SandboxIn(BaseModel):
 class ReceiptOut(BaseModel):
     shop: ShopPublicOut
     sale: SaleOut
+
+
+# --- reviews ---------------------------------------------------------------------------------------------
+class ReviewIn(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    comment: str | None = Field(default=None, max_length=1000)
+
+
+class ReviewOut(BaseModel):
+    id: UUID
+    author: str
+    rating: int
+    comment: str | None
+    created_at: datetime
+
+    @classmethod
+    def of(cls, r: Review) -> ReviewOut:
+        return cls(id=r.id, author=r.author, rating=r.rating, comment=r.comment, created_at=r.created_at)
+
+
+class ProductReviewsOut(BaseModel):
+    count: int
+    average: float | None = Field(None, description="1 to 5, one decimal; null without review")
+    reviews: list[ReviewOut]
+
+    @classmethod
+    def of(cls, p: ProductReviews) -> ProductReviewsOut:
+        return cls(
+            count=p.summary.count, average=p.summary.average, reviews=[ReviewOut.of(r) for r in p.reviews]
+        )
+
+
+class ReviewItemOut(BaseModel):
+    product_id: UUID
+    name: str
+    image: str | None
+    review: ReviewOut | None = None
+
+
+class ReviewFormOut(BaseModel):
+    shop: ShopPublicOut
+    order_number: str
+    items: list[ReviewItemOut]
+    shop_review: ReviewOut | None = None
+
+    @classmethod
+    def of(cls, f: ReviewForm) -> ReviewFormOut:
+        return cls(
+            shop=ShopPublicOut(
+                id=f.shop.shop_id,
+                name=f.shop.name,
+                currency=f.shop.currency.value if f.shop.currency else None,
+                country=f.shop.country,
+                logo=f.shop.logo,
+            ),
+            order_number=f.order.number,
+            shop_review=ReviewOut.of(f.shop_review) if f.shop_review else None,
+            items=[
+                ReviewItemOut(
+                    product_id=i.product_id,
+                    name=i.name,
+                    image=i.image,
+                    review=ReviewOut.of(i.review) if i.review else None,
+                )
+                for i in f.items
+            ],
+        )
+
+
+class ShopReviewOut(ReviewOut):
+    product_id: UUID
+    product_name: str = Field(description="Empty: a review of the shop itself")
+    hidden: bool
+
+    @classmethod
+    def of_review(cls, r: Review, product_name: str) -> ShopReviewOut:
+        return cls(
+            **ReviewOut.of(r).model_dump(),
+            product_id=r.product_id,
+            product_name=product_name,
+            hidden=r.hidden,
+        )
+
+
+class ReviewHideIn(BaseModel):
+    hidden: bool
+
+
+class ReviewHideOut(BaseModel):
+    id: UUID
+    hidden: bool

@@ -29,6 +29,8 @@ from sales.domain.model import (
     PaymentMethod,
     PaymentStatus,
     ProductRef,
+    Review,
+    ReviewSummary,
     Sale,
     ShopProfile,
     VariantInfo,
@@ -42,6 +44,7 @@ from sales.infrastructure.tables import (
     OrderRow,
     PaymentRow,
     ProductRefRow,
+    ReviewRow,
     SaleRow,
     ShopProfileRow,
     VariantRefRow,
@@ -420,6 +423,7 @@ def _order(r: OrderRow) -> Order:
         tracking_url=r.tracking_url,
         shipped_at=r.shipped_at,
         delivered_at=r.delivered_at,
+        review_invited_at=r.review_invited_at,
         delivery_tax_rate=r.delivery_tax_rate,
         version=r.version,
     )
@@ -479,6 +483,7 @@ class SqlOrders(TrackingRepository):
         row.language, row.carrier = o.language, o.carrier
         row.tracking_code, row.tracking_url, row.shipped_at = o.tracking_code, o.tracking_url, o.shipped_at
         row.delivered_at = o.delivered_at
+        row.review_invited_at = o.review_invited_at
         row.version = o.version
         self._s.add(row)
 
@@ -511,6 +516,85 @@ class SqlOrders(TrackingRepository):
             .limit(limit)
         )
         return [_order(r) for r in self._s.exec(stmt).all()]
+
+    def due_for_review(self, before: datetime, limit: int) -> list[Order]:
+        ready = func.coalesce(OrderRow.delivered_at, OrderRow.shipped_at, OrderRow.paid_at)
+        stmt = (
+            select(OrderRow)
+            .where(OrderRow.status == OrderStatus.PAID.value, col(OrderRow.review_invited_at).is_(None))
+            .where(ready <= before)
+            .order_by(ready)
+            .limit(limit)
+        )
+        return [_order(r) for r in self._s.exec(stmt).all()]
+
+
+def _review(r: ReviewRow) -> Review:
+    return Review(
+        id=r.id,
+        shop_id=r.shop_id,
+        product_id=r.product_id,
+        order_id=r.order_id,
+        author=r.author,
+        rating=r.rating,
+        comment=r.comment,
+        created_at=r.created_at,
+        hidden=r.hidden,
+    )
+
+
+class SqlReviews:
+    def __init__(self, s: Session) -> None:
+        self._s = s
+
+    def get(self, review_id: UUID) -> Review | None:
+        row = self._s.get(ReviewRow, review_id)
+        return _review(row) if row else None
+
+    def for_order_product(self, order_id: UUID, product_id: UUID) -> Review | None:
+        row = self._s.exec(
+            select(ReviewRow).where(ReviewRow.order_id == order_id, ReviewRow.product_id == product_id)
+        ).first()
+        return _review(row) if row else None
+
+    def for_order(self, order_id: UUID) -> list[Review]:
+        rows = self._s.exec(select(ReviewRow).where(ReviewRow.order_id == order_id)).all()
+        return [_review(r) for r in rows]
+
+    def upsert(self, review: Review) -> None:
+        row = self._s.get(ReviewRow, review.id) or ReviewRow(
+            id=review.id,
+            shop_id=review.shop_id,
+            product_id=review.product_id,
+            order_id=review.order_id,
+            author=review.author,
+            rating=review.rating,
+            created_at=review.created_at,
+        )
+        row.rating, row.comment, row.hidden = review.rating, review.comment, review.hidden
+        self._s.add(row)
+        self._s.flush()
+
+    def for_product(self, product_id: UUID, *, visible_only: bool, limit: int) -> list[Review]:
+        stmt = select(ReviewRow).where(ReviewRow.product_id == product_id)
+        if visible_only:
+            stmt = stmt.where(col(ReviewRow.hidden).is_(False))
+        rows = self._s.exec(stmt.order_by(col(ReviewRow.created_at).desc()).limit(limit)).all()
+        return [_review(r) for r in rows]
+
+    def recent(self, *, limit: int) -> list[Review]:
+        rows = self._s.exec(select(ReviewRow).order_by(col(ReviewRow.created_at).desc()).limit(limit)).all()
+        return [_review(r) for r in rows]
+
+    def summaries(self, product_ids: list[UUID]) -> dict[UUID, ReviewSummary]:
+        if not product_ids:
+            return {}
+        rows = self._s.exec(
+            select(ReviewRow.product_id, func.count(), func.avg(ReviewRow.rating))
+            .where(col(ReviewRow.product_id).in_(product_ids), col(ReviewRow.hidden).is_(False))
+            .group_by(col(ReviewRow.product_id))
+        ).all()
+        return {pid: ReviewSummary(int(n), round(float(avg), 1)) for pid, n, avg in rows}
 
 
 def _payment(r: PaymentRow) -> Payment:
@@ -689,6 +773,7 @@ class SqlSalesUow(SqlUnitOfWork):
         self.availability = SqlAvailability(session, self._shop_id)
         self.customers, self.orders = SqlCustomers(session), SqlOrders(session)
         self.payments, self.sales = SqlPayments(session), SqlSales(session)
+        self.reviews = SqlReviews(session)
         self.counters = SqlCounters(session)
         return [self.customers, self.orders, self.payments, self.sales]
 

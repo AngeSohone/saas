@@ -15,6 +15,8 @@ from sales.domain.model import (
     PaymentMethod,
     PaymentStatus,
     ProductRef,
+    Review,
+    ReviewSummary,
     Sale,
     ShopProfile,
 )
@@ -88,6 +90,29 @@ class OrderRepository(Protocol):
         """Open orders past their payment deadline (system unit of work: of every shop)."""
         ...
 
+    def due_for_review(self, before: datetime, limit: int) -> list[Order]:
+        """Paid orders not yet invited to review whose delivery (or payment) is older than `before`
+        (system unit of work: of every shop)."""
+        ...
+
+
+class ReviewRepository(Protocol):
+    def get(self, review_id: UUID) -> Review | None: ...
+    def for_order_product(self, order_id: UUID, product_id: UUID) -> Review | None: ...
+    def for_order(self, order_id: UUID) -> list[Review]: ...
+    def upsert(self, review: Review) -> None: ...
+    def for_product(self, product_id: UUID, *, visible_only: bool, limit: int) -> list[Review]:
+        """Newest first."""
+        ...
+
+    def recent(self, *, limit: int) -> list[Review]:
+        """The shop's reviews of every product, newest first (back-office)."""
+        ...
+
+    def summaries(self, product_ids: list[UUID]) -> dict[UUID, ReviewSummary]:
+        """Visible reviews only."""
+        ...
+
 
 class PaymentRepository(Protocol):
     def get(self, payment_id: UUID, *, for_update: bool = False) -> Payment | None: ...
@@ -122,6 +147,7 @@ class SalesUnitOfWork(Protocol):
     orders: OrderRepository
     payments: PaymentRepository
     sales: SaleRepository
+    reviews: ReviewRepository
     counters: Counters
 
     def __enter__(self) -> Self: ...
@@ -170,6 +196,9 @@ class OrderMailer(Protocol):
 
     def send_received(self, *, order: Order, shop: ShopProfile, status_url: str) -> None: ...
     def send_shipped(self, *, order: Order, shop: ShopProfile, status_url: str) -> None: ...
+    def send_review_invitation(
+        self, *, order: Order, shop: ShopProfile, products: list[str], review_url: str
+    ) -> None: ...
 
 
 class ReceiptRenderer(Protocol):

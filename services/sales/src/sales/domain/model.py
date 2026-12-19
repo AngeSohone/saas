@@ -16,7 +16,7 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID, uuid5
 
-from gnango_kernel.errors import DomainError
+from gnango_kernel.errors import DomainError, NotFound
 from gnango_kernel.events import AggregateRoot
 from gnango_kernel.ids import new_id
 from gnango_kernel.markets import Market
@@ -588,6 +588,9 @@ class Order(AggregateRoot):
     tracking_url: str | None = None
     shipped_at: datetime | None = None
     delivered_at: datetime | None = None  # the courier handed the order over (and, for cash, took the money)
+    review_invited_at: datetime | None = (
+        None  # the invitation to review the products was handled (sent or skipped)
+    )
     version: int = 1
 
     @property
@@ -955,3 +958,74 @@ def order_number(n: int) -> str:
 
 def receipt_number(year: int, n: int) -> str:
     return f"{year}-{n:06d}"
+
+
+# --- reviews ---------------------------------------------------------------------------------------------
+MAX_COMMENT = 1000
+
+
+def public_name(name: str) -> str:
+    """`Awa Kouassi` -> `Awa K.`: a review shows the first name and the initial of the last one."""
+    parts = name.split()
+    if not parts:
+        return "—"
+    return parts[0][:30] if len(parts) == 1 else f"{parts[0][:30]} {parts[-1][0].upper()}."
+
+
+@dataclass
+class Review:
+    """What a customer who paid thinks of a product, or of the shop itself (`product_id` is then the
+    shop's id): one per order and subject (they may edit it)."""
+
+    id: UUID
+    shop_id: UUID
+    product_id: UUID
+    order_id: UUID
+    author: str
+    rating: int
+    comment: str | None
+    created_at: datetime
+    hidden: bool = False  # the shop owner removed it from the public page
+
+    @classmethod
+    def write(
+        cls, *, order: Order, product_id: UUID, rating: int, comment: str | None, now: datetime
+    ) -> Review:
+        if order.status is not OrderStatus.PAID:
+            raise DomainError("only a paid order can be reviewed", code="ORDER_NOT_PAID")
+        if product_id != order.shop_id and all(line.product_id != product_id for line in order.lines):
+            raise NotFound("this product is not in the order")
+        text = _check_review(rating, comment)
+        return cls(
+            id=new_id(),
+            shop_id=order.shop_id,
+            product_id=product_id,
+            order_id=order.id,
+            author=public_name(order.buyer.name),
+            rating=rating,
+            comment=text,
+            created_at=now,
+        )
+
+    @property
+    def is_shop_review(self) -> bool:
+        return self.product_id == self.shop_id
+
+    def edit(self, rating: int, comment: str | None) -> None:
+        self.comment = _check_review(rating, comment)
+        self.rating = rating
+
+
+def _check_review(rating: int, comment: str | None) -> str | None:
+    if not 1 <= rating <= 5:
+        raise DomainError("the rating is from 1 to 5", code="INVALID_RATING")
+    text = (comment or "").strip() or None
+    if text and len(text) > MAX_COMMENT:
+        raise DomainError(f"the comment is at most {MAX_COMMENT} characters", code="COMMENT_TOO_LONG")
+    return text
+
+
+@dataclass(frozen=True)
+class ReviewSummary:
+    count: int
+    average: float | None  # 1 to 5, one decimal

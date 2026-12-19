@@ -26,6 +26,7 @@ from gnango_web.idempotency import IdempotencyGuard, idempotency_key
 from gnango_web.versioning import api_router
 
 from sales.application import orders as od
+from sales.application import reviews as rv
 from sales.application.spi_events import HandleSpiNotification
 from sales.application.stripe_events import HandleStripeEvent
 from sales.application.whatsapp_consent import HandleWhatsAppReplies
@@ -38,8 +39,12 @@ from sales.interfaces.api.schemas import (
     PayIn,
     PaymentOut,
     PlaceOrderIn,
+    ProductReviewsOut,
     PublicOrderOut,
     ReceiptOut,
+    ReviewFormOut,
+    ReviewIn,
+    ReviewOut,
     SaleOut,
     SandboxIn,
     ShopPublicOut,
@@ -509,4 +514,56 @@ def receipt_pdf(token: str, request: Request) -> Response:
             "Content-Disposition": f'inline; filename="recu-{sale.receipt_number}.pdf"',
             "Cache-Control": NO_STORE,
         },
+    )
+
+
+# --- reviews ---------------------------------------------------------------------------------------------
+@router.get(
+    "/public/orders/{token}/reviews",
+    response_model=ReviewFormOut,
+    summary="The review page of a paid order: its products, with the customer's reviews (the email's link)",
+)
+def review_form(token: str, request: Request) -> Response:
+    return _json(ReviewFormOut.of(rv.GetReviewForm(_uow(request))(token)))
+
+
+@router.put(
+    "/public/orders/{token}/reviews/{product_id}",
+    response_model=ReviewOut,
+    summary="Rate a product of a paid order (1 to 5, with a comment); sending again changes the review",
+)
+def submit_review(token: str, product_id: UUID, body: ReviewIn, request: Request) -> Response:
+    review = rv.SubmitReview(_uow(request), _clock(request))(token, product_id, body.rating, body.comment)
+    return _json(ReviewOut.of(review))
+
+
+@router.put(
+    "/public/orders/{token}/shop-review",
+    response_model=ReviewOut,
+    summary="Rate the shop itself after a paid order (1 to 5, with a comment); sending again changes it",
+)
+def submit_shop_review(token: str, body: ReviewIn, request: Request) -> Response:
+    review = rv.SubmitReview(_uow(request), _clock(request))(token, None, body.rating, body.comment)
+    return _json(ReviewOut.of(review))
+
+
+@router.get(
+    "/public/shops/{shop_id}/reviews",
+    response_model=ProductReviewsOut,
+    summary="What customers say about the shop (average and latest reviews)",
+)
+def shop_reviews(shop_id: UUID, request: Request) -> Response:
+    return _json(
+        ProductReviewsOut.of(rv.ListProductReviews(_uow(request))(shop_id, shop_id)), cache=PUBLIC_SHORT
+    )
+
+
+@router.get(
+    "/public/shops/{shop_id}/products/{product_id}/reviews",
+    response_model=ProductReviewsOut,
+    summary="What customers say about a product (average and latest reviews)",
+)
+def product_reviews(shop_id: UUID, product_id: UUID, request: Request) -> Response:
+    return _json(
+        ProductReviewsOut.of(rv.ListProductReviews(_uow(request))(shop_id, product_id)), cache=PUBLIC_SHORT
     )

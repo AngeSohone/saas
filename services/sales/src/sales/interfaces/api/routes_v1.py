@@ -26,6 +26,7 @@ from sales.application import admin_customers as ac
 from sales.application import customers as cu
 from sales.application import news as nw
 from sales.application import orders as od
+from sales.application import reviews as rv
 from sales.application import whatsapp_consent as wc
 from sales.domain.model import Channel, OrderStatus, PaymentStatus
 from sales.interfaces.api.schemas import (
@@ -42,10 +43,13 @@ from sales.interfaces.api.schemas import (
     OrderDetailOut,
     OrderOut,
     PaymentOut,
+    ReviewHideIn,
+    ReviewHideOut,
     SaleOut,
     ShipmentIn,
     ShopCheckoutIn,
     ShopCheckoutOut,
+    ShopReviewOut,
     ShopSaleIn,
     WhatsAppConsentIn,
 )
@@ -481,3 +485,34 @@ def admin_get_customer(
         other_shops=[AdminCustomerOut.of(x.customer, x.shop_name) for x in found.other_shops],
     )
     return JSONResponse(jsonable_encoder(out), headers={"Cache-Control": NO_STORE})
+
+
+# --- reviews ---------------------------------------------------------------------------------------------
+@router.get(
+    "/reviews", response_model=list[ShopReviewOut], tags=["reviews"], summary="Customers' latest reviews"
+)
+def list_reviews(request: Request, actor: Actor = Depends(READ), product_id: UUID | None = None) -> Response:
+    found = rv.ListReviews(_uow(request))(actor, product_id)
+    return JSONResponse(
+        jsonable_encoder([ShopReviewOut.of_review(r, name) for r, name in found]),
+        headers={"Cache-Control": NO_STORE},
+    )
+
+
+@router.patch(
+    "/reviews/{review_id}",
+    response_model=ReviewHideOut,
+    tags=["reviews"],
+    summary="Hide a review from the public page, or show it again",
+)
+def hide_review(
+    review_id: UUID,
+    body: ReviewHideIn,
+    request: Request,
+    actor: Actor = Depends(require(Permission.ORDERS_MANAGE)),
+) -> Response:
+    review = rv.HideReview(_uow(request))(actor, review_id, body.hidden)
+    return JSONResponse(
+        jsonable_encoder(ReviewHideOut(id=review.id, hidden=review.hidden)),
+        headers={"Cache-Control": NO_STORE},
+    )

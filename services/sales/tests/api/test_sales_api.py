@@ -224,6 +224,9 @@ class FakeMailer:
     def send_received(self, *, order, shop, status_url):
         self.sent.append(("received", order.buyer.email, order.language, status_url))
 
+    def send_review_invitation(self, *, order, shop, products, review_url):
+        self.sent.append(("review", order.number, tuple(products), review_url))
+
     def send_shipped(self, *, order, shop, status_url):
         self.sent.append(("shipped", order.buyer.email, order.tracking_code, status_url))
 
@@ -995,3 +998,79 @@ def test_an_unpublished_product_is_not_in_the_catalogue_but_keeps_its_payment_pa
     )  # link still works
     announce(True)
     assert listed()
+
+
+def test_a_customer_who_paid_reviews_the_product_and_is_invited_by_email(client, uow, owner):
+    from sales.application.reviews import InviteReviewers
+
+    OnShopChanged(uow)(ev("account.shop.updated.v1", {"country": "FR", "market": "europe"}))
+    OnSubscriptionChanged(uow)(
+        ev(
+            "account.subscription.changed.v1",
+            {"status": "active", "features": ["payments.stripe"], "stripe_account_id": "acct_1Fr"},
+        )
+    )
+    body = {"variant_id": str(VARIANT), "quantity": 1, "phone": "+33612345678", "name": "Camille Durand",
+            "channel": "web", "language": "fr", "email": "camille@example.com",
+            "delivery": {"line": "12 rue des Lilas", "city": "Lyon"}}  # fmt: skip
+    placed = client.post(
+        f"/api/v1/public/shops/{SHOP}/orders", json=body, headers={"Idempotency-Key": "r1"}
+    ).json()
+    token = placed["token"]
+    order_id = client.get("/api/v1/orders", headers=owner).json()["items"][0]["id"]
+    reviews = f"/api/v1/public/orders/{token}/reviews"
+    rate = f"{reviews}/{PRODUCT}"
+
+    assert client.get(reviews).status_code == 404  # not paid: nothing to review
+    held = (NOW + timedelta(minutes=20)).isoformat()
+    OnReservation(uow)(ev("inventory.reservation.held.v1", {"reference": order_id, "expires_at": held}))
+    pay = client.post(f"/api/v1/public/orders/{token}/payments", json={"method": "card"}).json()
+    client.post(f"/api/v1/public/payments/{pay['id']}/sandbox", json={"token": token, "paid": True})
+
+    form = client.get(reviews).json()
+    assert [i["product_id"] for i in form["items"]] == [str(PRODUCT)] and form["items"][0]["review"] is None
+
+    assert client.put(rate, json={"rating": 6}).status_code == 422
+    assert client.put(f"{reviews}/{new_id()}", json={"rating": 5}).status_code == 404  # not in the order
+    first = client.put(rate, json={"rating": 5, "comment": "  Très beau  "})
+    assert first.status_code == 200, first.text
+    assert first.json()["author"] == "Camille D." and first.json()["comment"] == "Très beau"
+    client.put(rate, json={"rating": 4})  # they change their mind: still one review
+    public = client.get(f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}/reviews").json()
+    assert public["count"] == 1 and public["average"] == 4.0 and public["reviews"][0]["rating"] == 4
+    item = next(
+        i for i in client.get(f"/api/v1/public/shops/{SHOP}/catalog").json()["items"]
+        if i["product_id"] == str(PRODUCT)
+    )  # fmt: skip
+    assert item["rating"] == 4.0 and item["review_count"] == 1
+
+    # the shop itself can be rated too, once per order
+    assert client.get(reviews).json()["shop_review"] is None
+    assert client.put(f"/api/v1/public/orders/{token}/shop-review", json={"rating": 0}).status_code == 422
+    client.put(f"/api/v1/public/orders/{token}/shop-review", json={"rating": 3, "comment": "Livraison lente"})
+    client.put(f"/api/v1/public/orders/{token}/shop-review", json={"rating": 5, "comment": "Super boutique"})
+    assert client.get(reviews).json()["shop_review"]["rating"] == 5
+    about_shop = client.get(f"/api/v1/public/shops/{SHOP}/reviews").json()
+    assert about_shop["count"] == 1 and about_shop["average"] == 5.0
+    assert about_shop["reviews"][0]["comment"] == "Super boutique"
+    catalog = client.get(f"/api/v1/public/shops/{SHOP}/catalog").json()
+    assert catalog["rating"] == 5.0 and catalog["review_count"] == 1
+    shop_only = client.get(f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}/reviews").json()
+    assert shop_only["count"] == 1  # the product's own review is not the shop's
+
+    mine = client.get("/api/v1/reviews", headers=owner).json()
+    assert sorted(r["product_name"] for r in mine) == ["", "Wax"]  # "" is the review of the shop itself
+    mine = [r for r in mine if r["product_name"] == "Wax"]
+    hidden = client.patch(f"/api/v1/reviews/{mine[0]['id']}", json={"hidden": True}, headers=owner)
+    assert hidden.status_code == 200 and hidden.json()["hidden"] is True
+    gone = client.get(f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}/reviews").json()
+    assert gone["count"] == 0 and gone["reviews"] == []
+
+    class Later:
+        def now(self):
+            return NOW + timedelta(days=30)
+
+    mailer = FakeMailer()
+    invite = InviteReviewers(uow, mailer, Later(), "https://app.example")
+    assert invite() == 1 and invite() == 0  # once per order
+    assert mailer.sent == [("review", placed["number"], ("Wax",), f"https://app.example/review/{token}")]

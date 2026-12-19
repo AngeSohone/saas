@@ -161,7 +161,23 @@ class OrderRow(Timestamped, Table, table=True):
     tracking_url: str | None = Field(default=None, max_length=300)
     shipped_at: datetime | None = _at(nullable=True)
     delivered_at: datetime | None = _at(nullable=True)
+    review_invited_at: datetime | None = _at(nullable=True)
     version: int = 1
+
+
+class ReviewRow(Timestamped, Table, table=True):
+    __tablename__ = "reviews"
+    __table_args__ = (UniqueConstraint("order_id", "product_id"),)
+
+    id: UUID = Field(primary_key=True)
+    shop_id: UUID = Field(index=True)
+    product_id: UUID = Field(index=True)
+    order_id: UUID = Field(index=True)
+    author: str = Field(max_length=60)
+    rating: int
+    comment: str | None = Field(default=None, max_length=1000)
+    hidden: bool = False
+    created_at: datetime = Field(sa_type=DateTime(timezone=True))
 
 
 class PaymentRow(Timestamped, Table, table=True):

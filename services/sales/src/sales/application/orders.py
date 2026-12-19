@@ -40,6 +40,7 @@ from sales.domain.model import (
     PaymentMethod,
     PaymentStatus,
     ProductRef,
+    ReviewSummary,
     Sale,
     ShopProfile,
     clean_email,
@@ -233,6 +234,7 @@ class CatalogItem:
     available: bool
     category: CategoryRef | None = None
     variants: list[StorefrontVariant] = field(default_factory=list)
+    reviews: ReviewSummary | None = None
 
 
 @dataclass(frozen=True)
@@ -241,6 +243,7 @@ class Catalog:
     items: list[CatalogItem]
     methods: list[PaymentMethod]
     categories: list[CategoryRef] = field(default_factory=list)  # the ones that hold an item, with parents
+    reviews: ReviewSummary | None = None  # what customers say about the shop
 
 
 @dataclass(frozen=True)
@@ -271,6 +274,7 @@ class GetCatalog:
             products = uow.products.on_sale(shop_id, CATALOG_MAX)
             known = {c.category_id: c for c in uow.categories.for_shop(shop_id)}
             available = uow.availability.available([v for p in products for v in p.variants])
+            summaries = uow.reviews.summaries([shop_id, *(p.product_id for p in products)])
         items = []
         for p in products:
             prices = [m for v in p.variants.values() if (m := v.price(shop.currency)) is not None]
@@ -289,6 +293,7 @@ class GetCatalog:
                         )
                         for v, info in p.variants.items()
                     ],
+                    summaries.get(p.product_id),
                 )
             )
         used: dict[UUID, CategoryRef] = {}
@@ -298,7 +303,9 @@ class GetCatalog:
                 used[c.category_id] = c
                 c = known.get(c.parent_id) if c.parent_id else None
         categories = sorted(used.values(), key=lambda c: (c.parent_id is not None, c.name.lower()))
-        return Catalog(shop, items, _methods(shop, self.gateway, self.clock.now()), categories)
+        return Catalog(
+            shop, items, _methods(shop, self.gateway, self.clock.now()), categories, summaries.get(shop_id)
+        )
 
 
 @dataclass(frozen=True)

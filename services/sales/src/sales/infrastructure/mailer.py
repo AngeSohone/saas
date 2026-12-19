@@ -12,7 +12,7 @@ import html
 import logging
 import smtplib
 from email.message import EmailMessage
-from email.utils import formataddr, parseaddr
+from email.utils import formataddr, formatdate, make_msgid, parseaddr
 
 from sales.domain.model import Order, ShopProfile
 
@@ -35,6 +35,10 @@ TEXTS = {
         "vat": "dont TVA",
         "delivery": "Livraison",
         "view": "Voir ma commande",
+        "review_subject": "Que pensez-vous de votre achat ? · {shop}",
+        "review_title": "Votre avis compte",
+        "review_body": "Vous avez reçu votre commande {number} de chez {shop}. Prenez une minute pour noter ce que vous avez acheté : cela aide les autres clients et la boutique.",
+        "review_cta": "Donner mon avis",
         "thanks": "Merci de votre confiance.",
         "footer": "Cet e-mail concerne votre commande chez {shop}. Répondez à {shop} pour toute question.",
     },
@@ -53,6 +57,10 @@ TEXTS = {
         "vat": "incl. VAT",
         "delivery": "Delivery",
         "view": "View my order",
+        "review_subject": "How was your purchase? · {shop}",
+        "review_title": "Your opinion matters",
+        "review_body": "You received your order {number} from {shop}. Take a minute to rate what you bought: it helps other customers and the shop.",
+        "review_cta": "Write my review",
         "thanks": "Thank you for your trust.",
         "footer": "This email is about your order with {shop}. Reply to {shop} with any question.",
     },
@@ -128,6 +136,31 @@ def render(kind: str, order: Order, shop: ShopProfile, status_url: str) -> tuple
     return subject, text, body
 
 
+def render_review_invitation(
+    order: Order, shop: ShopProfile, products: list[str], review_url: str
+) -> tuple[str, str, str]:
+    """(subject, text, html) of the email that invites the customer to review what they bought."""
+    lang = order.language if order.language in TEXTS else "fr"
+    t = TEXTS[lang]
+    fields = {"number": order.number, "shop": shop.name}
+    subject, title = t["review_subject"].format(**fields), t["review_title"]
+    intro = t["review_body"].format(**fields)
+    name = order.buyer.name
+    greeting = f"Bonjour {name}," if lang == "fr" else f"Hello {name},"
+    footer = t["footer"].format(**fields)
+    lines = [greeting, "", intro, "", *[f"• {p}" for p in products], ""]
+    text = "\n".join([*lines, f"{t['review_cta']}: {review_url}", "", t["thanks"], "", footer])
+    e = html.escape
+    items = "".join(f"<li>{e(p)}</li>" for p in products)
+    body = (
+        f"<div style='font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1f2933'>"
+        f"<h2 style='margin:0 0 8px'>{e(title)}</h2><p>{e(greeting)}</p><p>{e(intro)}</p><ul>{items}</ul>"
+        f"<p><a href='{e(review_url, quote=True)}' style='background:#1f6f5c;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none'>{e(t['review_cta'])}</a></p>"
+        f"<p>{e(t['thanks'])}</p><p style='color:#777;font-size:12px'>{e(footer)}</p></div>"
+    )
+    return subject, text, body
+
+
 class SmtpOrderMailer:
     def __init__(
         self,
@@ -148,13 +181,23 @@ class SmtpOrderMailer:
     def send_shipped(self, *, order: Order, shop: ShopProfile, status_url: str) -> None:
         self._send("shipped", order, shop, status_url)
 
+    def send_review_invitation(
+        self, *, order: Order, shop: ShopProfile, products: list[str], review_url: str
+    ) -> None:
+        self._deliver(order, shop, *render_review_invitation(order, shop, products, review_url))
+
     def _send(self, kind: str, order: Order, shop: ShopProfile, status_url: str) -> None:
-        subject, text, body = render(kind, order, shop, status_url)
+        self._deliver(order, shop, *render(kind, order, shop, status_url))
+
+    def _deliver(self, order: Order, shop: ShopProfile, subject: str, text: str, body: str) -> None:
         message = EmailMessage()
         _, address = parseaddr(self._sender)
         message["From"] = formataddr((f"{shop.name} via Gnango", address))
         message["To"] = order.buyer.email or ""
         message["Subject"] = subject
+        message["Date"] = formatdate(localtime=False)  # without them, spam filters score the message down
+        message["Message-ID"] = make_msgid(domain=address.rpartition("@")[2] or None)
+        message["Auto-Submitted"] = "auto-generated"  # a transactional message: no auto-reply loops
         message.set_content(text)
         message.add_alternative(body, subtype="html")
         with smtplib.SMTP(self._host, self._port, timeout=15) as smtp:
@@ -172,4 +215,9 @@ class NoMailer:
         log.warning("email not sent: SMTP is not configured", extra={"order": order.number})
 
     def send_shipped(self, *, order: Order, shop: ShopProfile, status_url: str) -> None:
+        log.warning("email not sent: SMTP is not configured", extra={"order": order.number})
+
+    def send_review_invitation(
+        self, *, order: Order, shop: ShopProfile, products: list[str], review_url: str
+    ) -> None:
         log.warning("email not sent: SMTP is not configured", extra={"order": order.number})

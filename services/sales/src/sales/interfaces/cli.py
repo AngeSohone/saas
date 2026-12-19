@@ -26,6 +26,7 @@ def main() -> None:
         from gnango_web.runtime import run_worker
 
         from sales.application.orders import ExpireOrders
+        from sales.application.reviews import InviteReviewers
         from sales.infrastructure.mailer import NoMailer, SmtpOrderMailer
         from sales.infrastructure.sql import sql_uow_factory
         from sales.interfaces.worker import handlers
@@ -46,7 +47,8 @@ def main() -> None:
             else NoMailer()
         )
         handler_map = handlers(uow, mailer, settings.web_app_url)
-        asyncio.run(run_worker(settings, engine, handler_map, periodic=[(60, expire)]))
+        invite = InviteReviewers(uow, mailer, SystemClock(), settings.web_app_url)  # review invitations
+        asyncio.run(run_worker(settings, engine, handler_map, periodic=[(60, expire), (3600, invite)]))
     elif command == "migrate":
         from gnango_db.migrations import upgrade_head
 
