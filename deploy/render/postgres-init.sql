@@ -15,6 +15,16 @@ CREATE ROLE sales     LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD :sales_pw;
 CREATE ROLE events    LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD :events_pw;   -- shared broker database (BROKER=postgres)
 CREATE ROLE keycloak  LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD :keycloak_pw;
 
+-- Postgres 16+: CREATE DATABASE ... OWNER x needs the creating user to be able to SET ROLE x.
+-- The user that creates a role only gets ADMIN OPTION on it, so grant the SET option explicitly.
+GRANT account   TO CURRENT_USER WITH SET TRUE;
+GRANT catalog   TO CURRENT_USER WITH SET TRUE;
+GRANT inventory TO CURRENT_USER WITH SET TRUE;
+GRANT marketing TO CURRENT_USER WITH SET TRUE;
+GRANT sales     TO CURRENT_USER WITH SET TRUE;
+GRANT events    TO CURRENT_USER WITH SET TRUE;
+GRANT keycloak  TO CURRENT_USER WITH SET TRUE;
+
 CREATE DATABASE account   OWNER account;
 CREATE DATABASE catalog   OWNER catalog;
 CREATE DATABASE inventory OWNER inventory;
