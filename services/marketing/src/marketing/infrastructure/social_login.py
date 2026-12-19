@@ -1,6 +1,7 @@
 """Sign in with Facebook (Meta) and TikTok Shop: which catalogue / shop does the person administer?
 
-The user's token is used for these reads only and is never stored or returned.
+For Facebook the sign-in token is exchanged for a long-lived one that publishes for that shop (the
+application seals it; it is never returned). TikTok keeps nothing for now.
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ import hashlib
 import hmac
 import logging
 import time
+from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode
 
@@ -18,6 +20,7 @@ from marketing.application.ports import (
     SHARE_MANUAL,
     SHARE_NOT_NEEDED,
     SHARED,
+    LongLivedToken,
     SocialLoginFailed,
     SocialOption,
     SocialSession,
@@ -42,6 +45,11 @@ class SandboxSocialLogin:
 
     def share(self, *, grant: str, account_id: str) -> str:
         return SHARE_NOT_NEEDED if self._provider == "tiktok" else SHARED
+
+    def long_lived_token(self, *, grant: str, now: datetime) -> LongLivedToken | None:
+        if self._provider == "tiktok":
+            return None
+        return LongLivedToken("sandbox-long-lived-token-0000", now + timedelta(days=60))
 
     def accounts(self, *, code: str, redirect_uri: str) -> SocialSession:
         if code != "sandbox":
@@ -74,6 +82,27 @@ class MetaLogin:
     def __init__(self, app_id: str, app_secret: str, version: str, business_id: str | None = None) -> None:
         self._id, self._secret, self._version = app_id, app_secret, version
         self._business = business_id  # Gnango's own Business Manager, the partner catalogues are shared with
+
+    def long_lived_token(self, *, grant: str, now: datetime) -> LongLivedToken | None:
+        """Facebook's token exchange: a short sign-in token, or a long one still valid (renewal), becomes a
+        token that lasts about 60 days. Never raises: a refusal is None."""
+        if not grant:
+            return None
+        try:
+            with httpx.Client(timeout=TIMEOUT) as client:
+                answer = self._get(
+                    client,
+                    "oauth/access_token",
+                    grant_type="fb_exchange_token",
+                    client_id=self._id,
+                    client_secret=self._secret,
+                    fb_exchange_token=grant,
+                )
+            seconds = int(answer.get("expires_in") or 60 * 86400)
+            return LongLivedToken(str(answer["access_token"]), now + timedelta(seconds=seconds))
+        except (httpx.HTTPError, SocialLoginFailed, KeyError, ValueError):
+            log.warning("Facebook refused the long-lived token exchange")
+            return None
 
     def share(self, *, grant: str, account_id: str) -> str:
         """Add Gnango's Business Manager as a partner of the catalogue, with the owner's own token (they must

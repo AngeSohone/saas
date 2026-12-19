@@ -8,7 +8,9 @@ class MarketingSettings(ServiceSettings):
     service_name: str = "marketing"
     storefront_url: str = "http://localhost:5173"  # payment pages: <storefront>/p/<shop>/<product>
     social_sandbox: bool | None = None  # None: on in dev only
-    meta_access_token: SecretStr | None = None
+    # Fernet keys sealing each shop's network access token (comma-separated, newest first, for rotation).
+    # Generate one: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    social_encryption_keys: SecretStr = SecretStr("")
     meta_graph_version: str = "v21.0"
     # where the networks send the owner back after signing in: <WEB_APP_URL>/connect/callback
     web_app_url: str = "http://localhost:5173"
@@ -31,6 +33,24 @@ class MarketingSettings(ServiceSettings):
         elif self.social_sandbox and self.environment != "dev":
             raise ValueError("SOCIAL_SANDBOX publishes nothing: it is refused outside dev")
         return self
+
+    @model_validator(mode="after")
+    def _encryption_keys(self) -> MarketingSettings:
+        from marketing.infrastructure.secrets import DEV_KEY
+
+        keys = self.encryption_keys
+        if not keys:
+            if self.environment != "dev":
+                raise ValueError("SOCIAL_ENCRYPTION_KEYS is required outside dev")
+            self.social_encryption_keys = SecretStr(DEV_KEY)
+        elif self.environment != "dev" and DEV_KEY in keys:
+            raise ValueError("SOCIAL_ENCRYPTION_KEYS must not contain the dev key outside dev")
+        return self
+
+    @property
+    def encryption_keys(self) -> list[str]:
+        raw = self.social_encryption_keys.get_secret_value()
+        return [k.strip() for k in raw.split(",") if k.strip()]
 
     @model_validator(mode="after")
     def _state_key(self) -> MarketingSettings:

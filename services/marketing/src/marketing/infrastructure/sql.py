@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -157,6 +158,11 @@ class SqlShops:
             tiktok_shop_id=r.tiktok_shop_id,
             login_verified=frozenset(r.login_verified or ()),
             whatsapp_group_link=r.whatsapp_group_link,
+            whatsapp_channel_id=r.whatsapp_channel_id,
+            social_profiles=dict(r.social_profiles or {}),
+            meta_token_sealed=r.meta_token_sealed,
+            meta_token_hint=r.meta_token_hint,
+            meta_token_expires_at=r.meta_token_expires_at,
             version=r.version,
         )
 
@@ -171,6 +177,11 @@ class SqlShops:
         )
         row.login_verified = sorted(shop.login_verified)
         row.whatsapp_group_link = shop.whatsapp_group_link
+        row.whatsapp_channel_id = shop.whatsapp_channel_id
+        row.social_profiles = dict(shop.social_profiles)
+        row.meta_token_sealed = shop.meta_token_sealed
+        row.meta_token_hint = shop.meta_token_hint
+        row.meta_token_expires_at = shop.meta_token_expires_at
         row.version = shop.version
         self._s.add(row)
         try:
@@ -180,6 +191,15 @@ class SqlShops:
                 "this catalogue or TikTok shop is already linked to another Gnango shop",
                 code="SOCIAL_ACCOUNT_TAKEN",
             ) from e
+
+    def expiring_tokens(self, before: datetime) -> list[UUID]:
+        rows = self._s.execute(
+            select(ShopProfileRow.shop_id).where(
+                col(ShopProfileRow.meta_token_expires_at).is_not(None),
+                col(ShopProfileRow.meta_token_expires_at) < before,
+            )
+        )
+        return [r[0] for r in rows]
 
     def holders_of(self, external_ids: set[str]) -> set[UUID]:
         ids = list(external_ids)

@@ -50,6 +50,10 @@ def _clock(request: Request):  # type: ignore[no-untyped-def]
     return request.app.state.clock
 
 
+def _secrets(request: Request):  # type: ignore[no-untyped-def]
+    return request.app.state.secrets
+
+
 def _publishers(request: Request):  # type: ignore[no-untyped-def]
     return request.app.state.publishers
 
@@ -215,7 +219,14 @@ def connect_social_callback(
     ),
 )
 def link_social(body: LinkFromLoginIn, request: Request, actor: Actor = Depends(CHANNELS)) -> Response:
-    linked = sl.LinkFromLogin(_uow(request), _signer(request), _sealer(request), _logins(request))(
+    linked = sl.LinkFromLogin(
+        _uow(request),
+        _signer(request),
+        _sealer(request),
+        _logins(request),
+        _secrets(request),
+        _clock(request),
+    )(
         actor,
         ticket=body.ticket,
         account_id=body.account_id,
@@ -280,11 +291,14 @@ def admin_shop_channels(
 def admin_link_channels(
     shop_id: UUID, body: ShopChannelsIn, request: Request, operator: uc.Operator = Depends(_operator)
 ) -> Response:
-    shop = uc.LinkShopChannels(_uow(request))(
+    shop = uc.LinkShopChannels(_uow(request), _secrets(request))(
         operator,
         shop_id,
         facebook_catalog_id=body.facebook_catalog_id,
         whatsapp_catalog_id=body.whatsapp_catalog_id,
         tiktok_shop_id=body.tiktok_shop_id,
+        whatsapp_channel_id=body.whatsapp_channel_id,
+        social_profiles=body.social_profiles,
+        meta_access_token=body.meta_access_token,
     )
     return _channels_out(request, shop)

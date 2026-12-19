@@ -197,3 +197,53 @@ def test_the_owner_stores_the_whatsapp_group_to_test_posts_in(client, owner, ven
 
     cleared = client.put(url, json={"link": ""}, headers=owner)
     assert cleared.status_code == 200 and cleared.json()["whatsapp_group_link"] is None
+
+
+def test_an_admin_sets_the_whatsapp_channel_and_the_other_network_pages(client, admin, owner):
+    body = {
+        "whatsapp_channel_id": "https://whatsapp.com/channel/0029VaAbCdEfGhIj",
+        "social_profiles": {
+            "instagram": "@boutique.awa",
+            "tiktok": "https://www.tiktok.com/@boutique.awa",
+            "youtube": "",
+        },
+    }
+    put = client.put(f"/api/v1/admin/shops/{SHOP}/channels", json=body, headers=admin)
+    assert put.status_code == 200
+    out = put.json()
+    assert out["whatsapp_channel_id"] == body["whatsapp_channel_id"]
+    assert out["social_profiles"] == {
+        "instagram": "@boutique.awa",
+        "tiktok": "https://www.tiktok.com/@boutique.awa",
+    }
+    assert (
+        client.get("/api/v1/shop/social-accounts", headers=owner).json()["social_profiles"]
+        == out["social_profiles"]
+    )
+    for bad in (
+        {"social_profiles": {"instagram": "https://evil.example/instagram.com"}},
+        {"social_profiles": {"myspace": "@x"}},
+        {"whatsapp_channel_id": "not a channel!"},
+    ):
+        assert client.put(f"/api/v1/admin/shops/{SHOP}/channels", json=bad, headers=admin).status_code == 422
+
+
+def test_a_shops_meta_token_is_set_by_an_admin_sealed_and_never_returned(client, admin, owner):
+    token = "EAABwzLixnjYBO-shop-token-a1b2"
+    url = f"/api/v1/admin/shops/{SHOP}/channels"
+    assert client.get("/api/v1/shop/social-accounts", headers=owner).json()["meta_token_set"] is False
+    put = client.put(url, json={"facebook_catalog_id": "111", "meta_access_token": token}, headers=admin)
+    assert put.status_code == 200
+    out = put.json()
+    assert out["meta_token_set"] is True and out["meta_token_hint"] == "…a1b2"
+    assert "meta_access_token" not in out and token not in put.text
+    assert token not in client.get("/api/v1/shop/social-accounts", headers=owner).text
+    # leaving the field out keeps the token; an empty value removes it; junk is refused
+    kept = client.put(url, json={"facebook_catalog_id": "111"}, headers=admin).json()
+    assert kept["meta_token_set"] is True
+    bad = client.put(url, json={"meta_access_token": "not a token!"}, headers=admin)
+    assert bad.status_code == 422
+    cleared = client.put(
+        url, json={"facebook_catalog_id": "111", "meta_access_token": ""}, headers=admin
+    ).json()
+    assert cleared["meta_token_set"] is False and cleared["meta_token_hint"] is None

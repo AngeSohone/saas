@@ -154,7 +154,7 @@ class ChannelOut(BaseModel):
         )
 
 
-class ShopChannelsIn(BaseModel):
+class ShopChannelsBase(BaseModel):
     facebook_catalog_id: str | None = Field(
         default=None, max_length=64, description="Meta commerce catalogue id"
     )
@@ -162,6 +162,27 @@ class ShopChannelsIn(BaseModel):
         default=None, max_length=64, description="Catalogue linked to the WhatsApp Business account"
     )
     tiktok_shop_id: str | None = Field(default=None, max_length=64)
+    whatsapp_channel_id: str | None = Field(
+        default=None,
+        max_length=100,
+        description="The shop's WhatsApp Channel: numeric id (…@newsletter), invite code or link. WhatsApp "
+        "has no API to post in it: it tells the owner where to post",
+    )
+    social_profiles: dict[str, str | None] = Field(
+        default_factory=dict,
+        description="The shop's pages on other networks (instagram, facebook_page, tiktok, youtube, x, "
+        "linkedin, snapchat, pinterest, telegram): an @handle or a link. Posted by hand",
+    )
+
+
+class ShopChannelsIn(ShopChannelsBase):
+    meta_access_token: str | None = Field(
+        default=None,
+        max_length=600,
+        repr=False,
+        description="Write-only. The shop's Meta access token (Facebook, Instagram, WhatsApp catalogue): "
+        "omit or null to keep the stored one, an empty string to remove it. Sealed at rest, never returned",
+    )
 
 
 class WhatsAppGroupIn(BaseModel):
@@ -170,7 +191,7 @@ class WhatsAppGroupIn(BaseModel):
     )
 
 
-class ShopChannelsOut(ShopChannelsIn):
+class ShopChannelsOut(ShopChannelsBase):
     shop_id: UUID
     channels: list[ChannelOut]
     verified_channels: list[Channel] = Field(
@@ -179,6 +200,13 @@ class ShopChannelsOut(ShopChannelsIn):
     )
     whatsapp_group_link: str | None = Field(
         default=None, description="Invite link of the WhatsApp group the owner tests posts in"
+    )
+    meta_token_set: bool = Field(description="A Meta access token is stored for this shop (never returned)")
+    meta_token_hint: str | None = Field(default=None, description="Its last four characters, e.g. …a1b2")
+    meta_token_expires_at: datetime | None = Field(
+        default=None,
+        description="When the owner's sign-in token ends (renewed automatically before): reconnect if past. "
+        "Null for a token an admin set",
     )
     version: int
     sharing: str | None = Field(
@@ -194,6 +222,11 @@ class ShopChannelsOut(ShopChannelsIn):
             facebook_catalog_id=shop.facebook_catalog_id,
             whatsapp_catalog_id=shop.whatsapp_catalog_id,
             tiktok_shop_id=shop.tiktok_shop_id,
+            whatsapp_channel_id=shop.whatsapp_channel_id,
+            social_profiles=dict(shop.social_profiles),
+            meta_token_set=bool(shop.meta_token_sealed),
+            meta_token_hint=shop.meta_token_hint,
+            meta_token_expires_at=shop.meta_token_expires_at,
             channels=[ChannelOut.of(s) for s in states],
             verified_channels=sorted(Channel(c) for c in shop.login_verified),
             whatsapp_group_link=shop.whatsapp_group_link,

@@ -27,6 +27,11 @@ class ShopProfileRow(Timestamped, Table, table=True):
     tiktok_shop_id: str | None = Field(default=None, max_length=64)
     login_verified: list[str] = Field(default_factory=list, sa_type=JSON)
     whatsapp_group_link: str | None = Field(default=None, max_length=300)
+    whatsapp_channel_id: str | None = Field(default=None, max_length=100)
+    social_profiles: dict[str, str] = Field(default_factory=dict, sa_type=JSON)
+    meta_token_sealed: str | None = Field(default=None, max_length=1000)
+    meta_token_hint: str | None = Field(default=None, max_length=20)
+    meta_token_expires_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     version: int = 1
 
 

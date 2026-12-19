@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -17,6 +18,7 @@ from marketing.application.ports import (
     ChannelUnavailable,
     MarketingUnitOfWork,
     Post,
+    SecretBox,
     SocialPublisher,
     UowFactory,
 )
@@ -26,6 +28,7 @@ from marketing.domain.model import (
     Channel,
     ChannelNotIncluded,
     ChannelNotLinked,
+    InvalidSocialAccount,
     NothingToPublish,
     ProductRef,
     Publication,
@@ -204,7 +207,10 @@ def channel_states(
                 channel=channel,
                 included=bool(shop and shop.includes(channel)),
                 linked=bool(shop and shop.target(channel)),
-                available=publisher is not None,
+                available=publisher is not None
+                and (
+                    not getattr(publisher, "needs_shop_token", False) or bool(shop and shop.meta_token_sealed)
+                ),
                 sandbox=bool(publisher and publisher.sandbox),
             )
         )
@@ -360,6 +366,21 @@ def ensure_unclaimed(uow_factory: UowFactory, shop_id: UUID, external_ids: set[s
         )
 
 
+def _apply_meta_token(shop: ShopProfile, token: str | None, secrets: SecretBox | None) -> None:
+    """None leaves the stored token alone; an empty value removes it; anything else replaces it (sealed)."""
+    if token is None:
+        return
+    cleaned = token.strip()
+    if not cleaned:
+        shop.set_meta_token(None, None)
+        return
+    if secrets is None or not re.fullmatch(r"[A-Za-z0-9_\-|.]{20,600}", cleaned):
+        raise InvalidSocialAccount(
+            "meta_access_token does not look like a Meta access token", field="meta_access_token"
+        )
+    shop.set_meta_token(secrets.seal(cleaned), "…" + cleaned[-4:])
+
+
 def _link_channels(
     uow_factory: UowFactory,
     shop_id: UUID,
@@ -367,14 +388,20 @@ def _link_channels(
     facebook_catalog_id: str | None,
     whatsapp_catalog_id: str | None,
     tiktok_shop_id: str | None,
+    whatsapp_channel_id: str | None = None,
+    social_profiles: dict[str, str | None] | None = None,
+    meta_access_token: str | None = None,
+    secrets: SecretBox | None = None,
     expected_version: int | None = None,
 ) -> ShopProfile:
     """Gnango's platform credentials publish into whatever catalogue is linked, so a catalogue or TikTok shop
     belongs to one Gnango shop only: otherwise one owner could publish into another shop's catalogue."""
-    ids = {
+    ids: dict[str, Any] = {
         "facebook_catalog_id": facebook_catalog_id,
         "whatsapp_catalog_id": whatsapp_catalog_id,
         "tiktok_shop_id": tiktok_shop_id,
+        "whatsapp_channel_id": whatsapp_channel_id,
+        "social_profiles": social_profiles,
     }
     probe = ShopProfile(shop_id)
     probe.link(**ids)  # validates and cleans them
@@ -385,6 +412,7 @@ def _link_channels(
         if expected_version is not None and shop.version != expected_version:
             raise VersionConflict("the social accounts changed meanwhile")
         shop.link(**ids)
+        _apply_meta_token(shop, meta_access_token, secrets)
         shop.version += 1
         uow.shops.upsert(shop)
         uow.commit()
@@ -396,6 +424,7 @@ class LinkShopChannels:
     """Platform admin, from the admin console (support)."""
 
     uow: UowFactory
+    secrets: SecretBox | None = None
 
     def __call__(
         self,
@@ -405,6 +434,9 @@ class LinkShopChannels:
         facebook_catalog_id: str | None,
         whatsapp_catalog_id: str | None,
         tiktok_shop_id: str | None,
+        whatsapp_channel_id: str | None = None,
+        social_profiles: dict[str, str | None] | None = None,
+        meta_access_token: str | None = None,
     ) -> ShopProfile:
         operator.require_admin()
         return _link_channels(
@@ -413,6 +445,10 @@ class LinkShopChannels:
             facebook_catalog_id=facebook_catalog_id,
             whatsapp_catalog_id=whatsapp_catalog_id,
             tiktok_shop_id=tiktok_shop_id,
+            whatsapp_channel_id=whatsapp_channel_id,
+            social_profiles=social_profiles,
+            meta_access_token=meta_access_token,
+            secrets=self.secrets,
         )
 
 

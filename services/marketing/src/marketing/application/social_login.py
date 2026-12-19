@@ -11,14 +11,19 @@ Three steps, nothing stored in between (the state and the ticket are signed):
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 
+from gnango_kernel.clock import Clock
 from gnango_kernel.errors import DomainError, VersionConflict
 from gnango_kernel.permissions import Actor, Permission
 
 from marketing.application.ports import (
     SHARE_MANUAL,
+    SHARE_NOT_NEEDED,
+    LongLivedToken,
     Sealer,
+    SecretBox,
     Signer,
     SocialLogin,
     SocialLoginFailed,
@@ -123,6 +128,8 @@ class LinkFromLogin:
     signer: Signer
     sealer: Sealer
     logins: dict[str, SocialLogin | None]
+    secrets: SecretBox
+    clock: Clock
 
     def __call__(
         self,
@@ -149,17 +156,33 @@ class LinkFromLogin:
             raise SocialLoginRefused("that account was not among those you administer")
         wanted = {account_id}
         ensure_unclaimed(self.uow, actor.shop_id, wanted)
-        sharing = self._share(claims, account_id)
+        # the owner's own token publishes for this shop: no need to share the catalogue with Gnango's business
+        long_lived = self._long_lived(claims, channels)
+        sharing = SHARE_NOT_NEEDED if long_lived else self._share(claims, account_id)
         with self.uow(actor.shop_id) as uow:
             shop = uow.shops.lock(actor.shop_id)
             if shop.version != expected_version:
                 raise VersionConflict("the social accounts changed meanwhile")
             for channel in channels:
                 shop.attach(channel, account_id)
+            if long_lived:
+                shop.set_meta_token(
+                    self.secrets.seal(long_lived.token), "…" + long_lived.token[-4:], long_lived.expires_at
+                )
             shop.version += 1
             uow.shops.upsert(shop)
             uow.commit()
             return LinkedAccount(shop, sharing)
+
+    def _long_lived(self, claims: dict[str, Any], channels: list[Channel]) -> LongLivedToken | None:
+        if not {c for c in channels} & {Channel.FACEBOOK, Channel.WHATSAPP}:
+            return None
+        login = self.logins.get(str(claims.get("provider")))
+        sealed = str(claims.get("grant") or "")
+        grant = (self.sealer.open(sealed, ttl_seconds=TICKET_TTL) or "") if sealed else ""
+        if login is None or not grant:
+            return None
+        return login.long_lived_token(grant=grant, now=self.clock.now())
 
     def _share(self, claims: dict[str, Any], account_id: str) -> str:
         """Let Gnango's business publish into the account the owner just proved is theirs."""
@@ -169,6 +192,43 @@ class LinkFromLogin:
         sealed = str(claims.get("grant") or "")
         grant = self.sealer.open(sealed, ttl_seconds=TICKET_TTL) or "" if sealed else ""
         return login.share(grant=grant, account_id=account_id)
+
+
+RENEW_WINDOW = timedelta(days=10)
+
+
+@dataclass(frozen=True)
+class RenewMetaTokens:
+    """Periodic job: tokens from owners' sign-ins last about 60 days. Those ending within ten days are
+    exchanged again while still valid; one that cannot be renewed simply expires and the owner reconnects."""
+
+    uow: UowFactory
+    secrets: SecretBox
+    logins: dict[str, SocialLogin | None]
+    clock: Clock
+
+    def __call__(self) -> int:
+        login = self.logins.get("meta")
+        if login is None:
+            return 0
+        now = self.clock.now()
+        with self.uow(system=True) as everyone:
+            due = everyone.shops.expiring_tokens(now + RENEW_WINDOW)
+        renewed = 0
+        for shop_id in due:
+            with self.uow(shop_id) as uow:
+                shop = uow.shops.lock(shop_id)
+                current = self.secrets.open(shop.meta_token_sealed) if shop.meta_token_sealed else None
+                if not current or not shop.meta_token_usable(now):
+                    continue  # unreadable or already expired: the owner has to reconnect
+                fresh = login.long_lived_token(grant=current, now=now)
+                if fresh is None:
+                    continue
+                shop.set_meta_token(self.secrets.seal(fresh.token), "…" + fresh.token[-4:], fresh.expires_at)
+                uow.shops.upsert(shop)
+                uow.commit()
+                renewed += 1
+        return renewed
 
 
 @dataclass(frozen=True)
@@ -210,6 +270,7 @@ __all__ = [
     "LinkFromLogin",
     "LinkedAccount",
     "LoginAccounts",
+    "RenewMetaTokens",
     "SetWhatsAppGroup",
     "SocialLoginRefused",
     "SocialLoginUnavailable",

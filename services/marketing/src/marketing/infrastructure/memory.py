@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+from datetime import datetime
 from uuid import UUID
 
 from gnango_db.uow import InMemoryUnitOfWork, TrackingRepository
@@ -77,6 +78,15 @@ class MemShops:
 
     def upsert(self, shop: ShopProfile) -> None:
         self._s.profile = copy.deepcopy(shop)
+
+    def expiring_tokens(self, before: datetime) -> list[UUID]:
+        return [
+            s.profile.shop_id
+            for s in self._every.values()
+            if s.profile is not None
+            and s.profile.meta_token_expires_at is not None
+            and s.profile.meta_token_expires_at < before
+        ]
 
     def holders_of(self, external_ids: set[str]) -> set[UUID]:
         return {

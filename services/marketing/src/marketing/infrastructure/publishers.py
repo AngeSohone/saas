@@ -1,10 +1,12 @@
 """SocialPublisher adapters: the dev sandbox, and Meta commerce catalogues (Facebook Shop, Instagram,
-WhatsApp Business). TikTok Shop needs its category mapping and partner app first: no adapter yet."""
+WhatsApp Business), published with each shop's own access token. TikTok Shop needs its category mapping
+and partner app first: no adapter yet."""
 
 from __future__ import annotations
 
 import json
 import logging
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -12,7 +14,7 @@ import httpx
 from gnango_kernel.money import Money
 
 from marketing.application.listing import listing_of
-from marketing.application.ports import ChannelUnavailable, Post, PublishResult
+from marketing.application.ports import ChannelUnavailable, Post, PublishResult, SecretBox
 from marketing.domain.model import Channel, ShopProfile
 
 log = logging.getLogger(__name__)
@@ -67,14 +69,15 @@ def meta_item(post: Post) -> dict[str, Any]:
 
 
 class MetaCatalogPublisher:
-    """Graph API `/{catalog_id}/items_batch` with Gnango's system-user token (the shop shared its catalogue
-    with Gnango's Business Manager). Facebook Shop, Instagram Shopping and the WhatsApp Business catalogue
+    """Graph API `/{catalog_id}/items_batch` with the shop's own access token (unsealed here, never logged).
+    Facebook Shop, Instagram Shopping and the WhatsApp Business catalogue
     all read a Meta catalogue: the channel only decides which catalogue id is used."""
 
     sandbox = False
+    needs_shop_token = True  # each shop's own access token (from the owner's sign-in), not a platform one
 
-    def __init__(self, access_token: str, graph_version: str = "v21.0", client: httpx.Client | None = None):
-        self._token = access_token
+    def __init__(self, secrets: SecretBox, graph_version: str = "v21.0", client: httpx.Client | None = None):
+        self._secrets = secrets
         self._base = f"https://graph.facebook.com/{graph_version}"
         self._client = client or httpx.Client(timeout=20)
 
@@ -83,12 +86,20 @@ class MetaCatalogPublisher:
     ) -> PublishResult:
         if channel not in (Channel.FACEBOOK, Channel.WHATSAPP):
             raise ChannelUnavailable(f"Meta does not publish to {channel.value}")
+        sealed = shop.meta_token_sealed
+        token = self._secrets.open(sealed) if sealed else None
+        if not token:
+            raise ChannelUnavailable(
+                "this shop has no Meta connection yet: the owner connects it on the shop page"
+            )
+        if not shop.meta_token_usable(datetime.now(UTC)):
+            raise ChannelUnavailable("the Meta connection expired: the owner reconnects on the shop page")
         requests = [meta_item(p) for p in posts]
         try:
             r = self._client.post(
                 f"{self._base}/{target_id}/items_batch",
                 data={
-                    "access_token": self._token,
+                    "access_token": token,
                     "item_type": "PRODUCT_ITEM",
                     "allow_upsert": "true",
                     "requests": json.dumps(requests),

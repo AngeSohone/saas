@@ -466,6 +466,23 @@ export interface components {
             whatsapp_catalog_id?: string | null;
             /** Tiktok Shop Id */
             tiktok_shop_id?: string | null;
+            /**
+             * Whatsapp Channel Id
+             * @description The shop's WhatsApp Channel: numeric id (…@newsletter), invite code or link. WhatsApp has no API to post in it: it tells the owner where to post
+             */
+            whatsapp_channel_id?: string | null;
+            /**
+             * Social Profiles
+             * @description The shop's pages on other networks (instagram, facebook_page, tiktok, youtube, x, linkedin, snapchat, pinterest, telegram): an @handle or a link. Posted by hand
+             */
+            social_profiles?: {
+                [key: string]: string | null;
+            };
+            /**
+             * Meta Access Token
+             * @description Write-only. The shop's Meta access token (Facebook, Instagram, WhatsApp catalogue): omit or null to keep the stored one, an empty string to remove it. Sealed at rest, never returned
+             */
+            meta_access_token?: string | null;
         };
         /** ShopChannelsOut */
         ShopChannelsOut: {
@@ -481,6 +498,18 @@ export interface components {
             whatsapp_catalog_id?: string | null;
             /** Tiktok Shop Id */
             tiktok_shop_id?: string | null;
+            /**
+             * Whatsapp Channel Id
+             * @description The shop's WhatsApp Channel: numeric id (…@newsletter), invite code or link. WhatsApp has no API to post in it: it tells the owner where to post
+             */
+            whatsapp_channel_id?: string | null;
+            /**
+             * Social Profiles
+             * @description The shop's pages on other networks (instagram, facebook_page, tiktok, youtube, x, linkedin, snapchat, pinterest, telegram): an @handle or a link. Posted by hand
+             */
+            social_profiles?: {
+                [key: string]: string | null;
+            };
             /**
              * Shop Id
              * Format: uuid
@@ -498,6 +527,21 @@ export interface components {
              * @description Invite link of the WhatsApp group the owner tests posts in
              */
             whatsapp_group_link?: string | null;
+            /**
+             * Meta Token Set
+             * @description A Meta access token is stored for this shop (never returned)
+             */
+            meta_token_set: boolean;
+            /**
+             * Meta Token Hint
+             * @description Its last four characters, e.g. …a1b2
+             */
+            meta_token_hint?: string | null;
+            /**
+             * Meta Token Expires At
+             * @description When the owner's sign-in token ends (renewed automatically before): reconnect if past. Null for a token an admin set
+             */
+            meta_token_expires_at?: string | null;
             /** Version */
             version: number;
             /**

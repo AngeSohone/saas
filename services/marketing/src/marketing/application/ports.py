@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Protocol, Self
 from uuid import UUID
 
@@ -30,6 +31,10 @@ class ShopRepository(Protocol):
         ...
 
     def upsert(self, shop: ShopProfile) -> None: ...
+    def expiring_tokens(self, before: datetime) -> list[UUID]:
+        """Shops whose sign-in token expires before `before` (to renew). Needs a system unit of work."""
+        ...
+
     def holders_of(self, external_ids: set[str]) -> set[UUID]:
         """Shops already linked to one of these catalogue / TikTok shop ids. Needs a system unit of work:
         it looks across every shop."""
@@ -60,6 +65,14 @@ class SocialPublisher(Protocol):
     ) -> PublishResult: ...
 
 
+class SecretBox(Protocol):
+    """Seals the shops' network access tokens at rest (Fernet keys from settings; Vault in production)."""
+
+    def seal(self, plaintext: str) -> str: ...
+
+    def open(self, sealed: str) -> str | None: ...
+
+
 class ChannelUnavailable(Exception):
     """The platform has no working adapter for this channel (credentials missing, API not wired yet)."""
 
@@ -83,6 +96,14 @@ class SocialSession:
     grant: str = ""
 
 
+@dataclass(frozen=True)
+class LongLivedToken:
+    """The shop's own publishing token: the short user token exchanged for one that lasts weeks."""
+
+    token: str
+    expires_at: datetime
+
+
 #: what `SocialLogin.share` can answer
 SHARED = "done"  # Gnango's business can now publish into the account
 SHARE_MANUAL = "manual"  # not possible automatically: the owner must share it (or Gnango isn't set up for it)
@@ -99,6 +120,11 @@ class SocialLogin(Protocol):
 
     def authorize_url(self, *, state: str, redirect_uri: str) -> str: ...
     def accounts(self, *, code: str, redirect_uri: str) -> SocialSession: ...
+    def long_lived_token(self, *, grant: str, now: datetime) -> LongLivedToken | None:
+        """Exchange the sign-in token (or a still-valid long-lived one, to renew it) for a long-lived token
+        that publishes for this shop. None when the network keeps no token (TikTok for now) or refuses."""
+        ...
+
     def share(self, *, grant: str, account_id: str) -> str:
         """Let Gnango's business publish into the chosen account (SHARED, SHARE_MANUAL or SHARE_NOT_NEEDED).
         Never raises: a refusal is SHARE_MANUAL."""

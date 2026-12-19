@@ -13,6 +13,7 @@ from sqlalchemy import text
 
 from marketing.domain.model import Channel
 from marketing.infrastructure.publishers import MetaCatalogPublisher, SandboxPublisher
+from marketing.infrastructure.secrets import FernetSecretBox
 from marketing.infrastructure.signing import FernetSealer, HmacSigner
 from marketing.infrastructure.social_login import MetaLogin, SandboxSocialLogin, TikTokShopLogin
 from marketing.infrastructure.sql import sql_uow_factory
@@ -21,15 +22,11 @@ from marketing.settings import MarketingSettings
 
 
 def build_publishers(settings: MarketingSettings) -> dict[Channel, Any]:
-    """Sandbox in dev; otherwise Meta for Facebook and WhatsApp when a token is set, TikTok not yet."""
+    """Sandbox in dev; otherwise Meta (Facebook, WhatsApp) with each shop's own token; TikTok not yet."""
     if settings.social_sandbox:
         sandbox = SandboxPublisher()
         return dict.fromkeys(Channel, sandbox)
-    meta = (
-        MetaCatalogPublisher(settings.meta_access_token.get_secret_value(), settings.meta_graph_version)
-        if settings.meta_access_token
-        else None
-    )
+    meta = MetaCatalogPublisher(FernetSecretBox(settings.encryption_keys), settings.meta_graph_version)
     return {Channel.FACEBOOK: meta, Channel.WHATSAPP: meta, Channel.TIKTOK: None}
 
 
@@ -93,6 +90,7 @@ def build_app(
             "sealer": FernetSealer(settings.social_state_key.get_secret_value()),
             "social_logins": social_logins if social_logins is not None else build_social_logins(settings),
             "publishers": publishers if publishers is not None else build_publishers(settings),
+            "secrets": FernetSecretBox(settings.encryption_keys),
             "settings": settings,
         },
     )

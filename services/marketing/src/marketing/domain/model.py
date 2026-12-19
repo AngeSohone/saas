@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
+from urllib.parse import urlparse
 from uuid import UUID
 
 from gnango_kernel.errors import DomainError
@@ -60,6 +61,16 @@ class ShopProfile:
     login_verified: frozenset[str] = frozenset()
     # invite link of the WhatsApp group the owner tests posts in (WhatsApp cannot post in a group by API)
     whatsapp_group_link: str | None = None
+    # the shop's WhatsApp Channel (broadcast): set by a Gnango admin; WhatsApp has no API to post in it, so
+    # it only tells the owner where to post and links their customers to it
+    whatsapp_channel_id: str | None = None
+    # the shop's public pages on the other networks (network -> @handle or page link), set by a Gnango admin
+    social_profiles: dict[str, str] = field(default_factory=dict)
+    # the shop's Meta access token, sealed (never in clear in the domain), and its last characters to show
+    meta_token_sealed: str | None = None
+    meta_token_hint: str | None = None
+    # when the owner's sign-in token expires (None: a token an admin set, which has no known end)
+    meta_token_expires_at: datetime | None = None
     version: int = 1
 
     def target(self, channel: Channel) -> str | None:
@@ -73,16 +84,35 @@ class ShopProfile:
         return FEATURE[channel] in self.features
 
     def link(
-        self, *, facebook_catalog_id: str | None, whatsapp_catalog_id: str | None, tiktok_shop_id: str | None
+        self,
+        *,
+        facebook_catalog_id: str | None,
+        whatsapp_catalog_id: str | None,
+        tiktok_shop_id: str | None,
+        whatsapp_channel_id: str | None = None,
+        social_profiles: dict[str, str | None] | None = None,
     ) -> None:
-        """Platform admin (support): sets all three ids. A channel whose id changed is no longer 'proved by
-        login'."""
+        """Platform admin (support): sets the three ids, the WhatsApp Channel and the other pages. A
+        channel whose id changed is no longer 'proved by login'."""
         before = {c: self.target(c) for c in Channel}
         self.facebook_catalog_id = _external_id(facebook_catalog_id, CATALOG_ID, "facebook_catalog_id")
         self.whatsapp_catalog_id = _external_id(whatsapp_catalog_id, CATALOG_ID, "whatsapp_catalog_id")
         self.tiktok_shop_id = _external_id(tiktok_shop_id, TIKTOK_SHOP_ID, "tiktok_shop_id")
+        self.whatsapp_channel_id = _external_id(whatsapp_channel_id, CHANNEL_ID, "whatsapp_channel_id")
+        self.social_profiles = clean_profiles(social_profiles or {})
         self.login_verified = frozenset(
             c for c in self.login_verified if before[Channel(c)] == self.target(Channel(c))
+        )
+
+    def set_meta_token(
+        self, sealed: str | None, hint: str | None, expires_at: datetime | None = None
+    ) -> None:
+        self.meta_token_sealed, self.meta_token_hint = (sealed, hint) if sealed else (None, None)
+        self.meta_token_expires_at = expires_at if sealed else None
+
+    def meta_token_usable(self, now: datetime) -> bool:
+        return bool(self.meta_token_sealed) and (
+            self.meta_token_expires_at is None or self.meta_token_expires_at > now
         )
 
     def attach(self, channel: Channel, external_id: str) -> None:
@@ -95,6 +125,8 @@ class ShopProfile:
     def detach(self, channel: Channel) -> None:
         setattr(self, _ID_RULES[channel][1], None)
         self.login_verified = self.login_verified - {channel.value}
+        if not (self.facebook_catalog_id or self.whatsapp_catalog_id):
+            self.set_meta_token(None, None)  # nothing left to publish to: the token goes too
 
     def set_whatsapp_group(self, link: str | None) -> None:
         cleaned = (link or "").strip() or None
@@ -112,6 +144,10 @@ class ShopProfile:
 #: Meta commerce catalogue ids are numbers (Commerce Manager → catalogue → settings)
 CATALOG_ID = re.compile(r"\d{1,30}")
 GROUP_LINK = re.compile(r"https://chat\.whatsapp\.com/[A-Za-z0-9]{10,40}(\?[A-Za-z0-9=&_.%-]{0,200})?")
+#: a WhatsApp Channel: its numeric id (``120363…@newsletter``), its invite code, or its link
+CHANNEL_ID = re.compile(
+    r"\d{10,30}(@newsletter)?|[A-Za-z0-9]{10,40}|https://whatsapp\.com/channel/[A-Za-z0-9]{10,40}"
+)
 TIKTOK_SHOP_ID = re.compile(r"[A-Za-z0-9_-]{3,64}")
 
 
@@ -124,6 +160,46 @@ _ID_RULES = {
 
 class InvalidSocialAccount(DomainError):
     code = "INVALID_SOCIAL_ACCOUNT"
+
+
+#: the other networks a shop can list its page for: where its posts are made by hand. Network -> the domains
+#: its page links may use
+PROFILE_NETWORKS: dict[str, tuple[str, ...]] = {
+    "instagram": ("instagram.com",),
+    "facebook_page": ("facebook.com", "fb.com"),
+    "tiktok": ("tiktok.com",),
+    "youtube": ("youtube.com", "youtu.be"),
+    "x": ("x.com", "twitter.com"),
+    "linkedin": ("linkedin.com",),
+    "snapchat": ("snapchat.com",),
+    "pinterest": ("pinterest.com",),
+    "telegram": ("t.me", "telegram.me"),
+}
+HANDLE = re.compile(r"@?[A-Za-z0-9._-]{1,60}")
+
+
+def clean_profiles(profiles: dict[str, str | None]) -> dict[str, str]:
+    """Keeps the pages that are filled in: a known network and an @handle or a link on that network."""
+    cleaned: dict[str, str] = {}
+    for network, raw in profiles.items():
+        value = (raw or "").strip()
+        if network not in PROFILE_NETWORKS:
+            raise InvalidSocialAccount(f"{network} is not a supported network", field=network)
+        if not value:
+            continue
+        if not HANDLE.fullmatch(value):
+            parsed = urlparse(value)
+            host = (parsed.hostname or "").removeprefix("www.")
+            ok = parsed.scheme == "https" and any(
+                host == d or host.endswith("." + d) for d in PROFILE_NETWORKS[network]
+            )
+            if not ok or len(value) > 200:
+                raise InvalidSocialAccount(
+                    f"{network}: give an @handle or a https link on {PROFILE_NETWORKS[network][0]}",
+                    field=network,
+                )
+        cleaned[network] = value
+    return cleaned
 
 
 def _external_id(value: str | None, pattern: re.Pattern[str], field: str) -> str | None:
