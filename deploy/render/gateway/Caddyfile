@@ -57,9 +57,10 @@
 		respond 204
 	}
 
-	# the authorization check is for the gateway only
-	handle /api/v1/authz* {
-		respond 404
+	# "what may I do in this shop?": the web app reads its own role and features here. Account validates the
+	# token itself and answers only for the caller (the headers a client could forge were stripped above)
+	handle /api/v1/authz {
+		reverse_proxy {$ACCOUNT_UPSTREAM:account-api:8000}
 	}
 
 	# product photos
