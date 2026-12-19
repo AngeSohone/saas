@@ -8,7 +8,7 @@ import {
   type VariantInput,
 } from "@gnango/api-client";
 import { useNavigate } from "@tanstack/react-router";
-import { Plus, Trash2 } from "lucide-react";
+import { Copy, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -88,7 +88,14 @@ function ProductForm({ product }: { product?: Product }) {
   const [description, setDescription] = useState(product?.description ?? "");
   const [unit, setUnit] = useState<Unit>(product?.unit ?? "piece");
   const [taxRate, setTaxRate] = useState(product?.tax_rate ?? "");
-  const [variants, setVariants] = useState<VariantDraft[]>(product ? draftsOf(product, currency) : [emptyVariant()]);
+  // the product's price: every variant sells at it unless it has a price of its own
+  const [basePrice, setBasePrice] = useState(() => (product ? draftsOf(product, currency)[0]?.price ?? "" : ""));
+  const [variants, setVariants] = useState<VariantDraft[]>(() =>
+    product
+      ? draftsOf(product, currency).map((v) => (v.price === basePrice ? { ...v, price: "" } : v))
+      : [emptyVariant()],
+  );
+  const [baseError, setBaseError] = useState<string>();
   // the category the owner picks says which variant options to offer (size and colour for clothing…)
   const categoryType = categories.data?.find((c) => c.id === categoryId)?.product_type ?? null;
   const [priceErrors, setPriceErrors] = useState<Record<number, string>>({});
@@ -109,7 +116,7 @@ function ProductForm({ product }: { product?: Product }) {
     });
 
   const toInput = (v: VariantDraft): VariantInput => {
-    const own = parseAmount(v.price, currency);
+    const own = parseAmount(v.price.trim() ? v.price : basePrice, currency);
     return {
       sku: v.sku.trim() || null,
       barcode: v.barcode.trim() || null,
@@ -127,10 +134,12 @@ function ProductForm({ product }: { product?: Product }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const errors: Record<number, string> = {};
+    const resolved = (v: VariantDraft) => parseAmount(v.price.trim() ? v.price : basePrice, currency);
     variants.forEach((v, i) => {
-      if (parseAmount(v.price, currency) === null) errors[i] = t("errors.validation.title");
+      if (resolved(v) === null) errors[i] = t("errors.validation.title");
     });
     setPriceErrors(errors);
+    setBaseError(variants.some((v) => !v.price.trim()) && resolved({ ...emptyVariant() }) === null ? t("errors.validation.title") : undefined);
     if (Object.keys(errors).length) return;
     const details = {
       name: name.trim(),
@@ -194,6 +203,15 @@ function ProductForm({ product }: { product?: Product }) {
                     </option>
                   ))}
                 </Select>
+              )}
+            </Field>
+            <Field
+              label={`${t("products.price")} (${currency})`}
+              hint={t("products.basePriceHint")}
+              error={baseError}
+            >
+              {(p) => (
+                <Input {...p} inputMode="decimal" required={variants.some((v) => !v.price.trim())} value={basePrice} onChange={(e) => setBasePrice(e.target.value)} />
               )}
             </Field>
             <Field label={t("products.description")} optional className="md:col-span-2">
@@ -260,16 +278,18 @@ function ProductForm({ product }: { product?: Product }) {
           {variants.map((v, i) => (
             <fieldset key={v.id ?? `new-${i}`} className="grid gap-4 rounded-md border border-line p-4 md:grid-cols-3">
               <legend className="px-1 text-sm font-medium text-muted">
-                {t("products.variant")} {i + 1}
+                {v.attributes.trim() || `${t("products.variant")} ${i + 1}`}
               </legend>
-              <Field label={`${t("products.price")} (${currency})`} error={priceErrors[i]}>
+              <Field label={`${t("products.price")} (${currency})`} hint={t("products.variantPriceHint")} error={priceErrors[i]} optional>
                 {(p) => (
-                  <Input {...p} required inputMode="decimal" value={v.price} onChange={(e) => setVariant(i, { price: e.target.value })} />
+                  <Input {...p} inputMode="decimal" placeholder={basePrice} value={v.price} onChange={(e) => setVariant(i, { price: e.target.value })} />
                 )}
               </Field>
               <Field label={t("products.attributes")} hint={t("products.attributesHint")} optional>
                 {(p) => <Input {...p} value={v.attributes} onChange={(e) => setVariant(i, { attributes: e.target.value })} />}
               </Field>
+              <details className="grid gap-4 md:col-span-3 md:grid-cols-3" open={Boolean(v.id && (v.sku || v.barcode || v.qr_code))}>
+                <summary className="cursor-pointer text-sm text-muted md:col-span-3">{t("products.moreOptions")}</summary>
               <Field label={t("products.minStock")}>
                 {(p) => (
                   <Input {...p} type="number" min={0} value={v.min_stock} onChange={(e) => setVariant(i, { min_stock: e.target.value })} />
@@ -284,17 +304,35 @@ function ProductForm({ product }: { product?: Product }) {
               <Field label={t("products.qrCode")} hint={t("products.qrCodeHint")} optional>
                 {(p) => <Input {...p} maxLength={512} value={v.qr_code} onChange={(e) => setVariant(i, { qr_code: e.target.value })} />}
               </Field>
+              </details>
               <div className="flex items-center justify-between md:col-span-3">
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={v.active} onChange={(e) => setVariant(i, { active: e.target.checked })} />
                   {t("common.active")}
                 </label>
+                <div className="flex gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    setVariants((all) => [
+                      ...all.slice(0, i + 1),
+                      { ...v, id: undefined, sku: "", barcode: "", qr_code: "", attributes: "" },
+                      ...all.slice(i + 1),
+                    ])
+                  }
+                >
+                  <Copy className="size-4" aria-hidden />
+                  {t("products.duplicateVariant")}
+                </Button>
                 {!v.id && variants.length > 1 && (
                   <Button type="button" size="sm" variant="ghost" onClick={() => setVariants((all) => all.filter((_, j) => j !== i))}>
                     <Trash2 className="size-4" aria-hidden />
                     {t("products.removeVariant")}
                   </Button>
                 )}
+                </div>
               </div>
             </fieldset>
           ))}
