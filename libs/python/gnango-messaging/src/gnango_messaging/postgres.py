@@ -236,6 +236,7 @@ class PostgresConsumer:
     async def start(self) -> None:
         await asyncio.to_thread(ensure_schema, self._engine)
         await asyncio.to_thread(self._subscribe)
+        log.info("consumer %s subscribed to %d event types", self._service, len(self._handlers))
         self._tasks = [asyncio.create_task(self._run()), asyncio.create_task(self._listen())]
 
     async def _run(self) -> None:
@@ -271,10 +272,16 @@ class PostgresConsumer:
                 if handler is not None:
                     await handler(envelope)
             await asyncio.to_thread(self._done, seq)
+            log.info("consumer %s handled %s", self._service, envelope["type"])
         except Exception as exc:
             parked = await asyncio.to_thread(self._failed, seq, attempts, str(exc))
             log.warning(
-                "event handling failed",
+                "consumer %s failed on %s (attempt %d%s): %s",
+                self._service,
+                envelope.get("type"),
+                attempts,
+                ", parked" if parked else "",
+                exc,
                 extra={"consumer": self._service, "attempts": attempts, "parked": parked},
             )
         finally:
