@@ -1,6 +1,6 @@
 import { formatMoney, type Product } from "@gnango/api-client";
 import { Link } from "@tanstack/react-router";
-import { Eye, EyeOff, FileUp, Plus, Search } from "lucide-react";
+import { Check, Eye, EyeOff, FileUp, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -24,12 +24,18 @@ function CatalogueCell({ product }: { product: Product }) {
   const toast = useToast();
   const shop = useShop();
   const update = useUpdateProduct(product);
+  const [celebrate, setCelebrate] = useState(false); // the badge animates for a moment after publishing
   if (!product.active) return <Badge>{t("products.archived")}</Badge>;
   const next = !product.published;
   const sellable = product.variants.some((v) => v.active);
   return (
     <div className="flex items-center gap-2">
-      <Badge tone={product.published ? "brand" : "warning"}>{product.published ? t("products.published") : t("products.draft")}</Badge>
+      <span className={celebrate && product.published ? "gn-published" : "inline-flex"}>
+        <Badge tone={product.published ? "brand" : "warning"}>
+          {celebrate && product.published && <Check className="mr-1 size-3" aria-hidden />}
+          {product.published ? t("products.published") : t("products.draft")}
+        </Badge>
+      </span>
       {shop.can("catalog.write") && (
         <Button
           size="sm"
@@ -40,7 +46,15 @@ function CatalogueCell({ product }: { product: Product }) {
           onClick={() =>
             update.mutate(
               { published: next },
-              { onSuccess: () => toast(t(next ? "products.publishedToast" : "products.unpublishedToast")) },
+              {
+                onSuccess: () => {
+                  toast(t(next ? "products.publishedToast" : "products.unpublishedToast"));
+                  if (next) {
+                    setCelebrate(true);
+                    window.setTimeout(() => setCelebrate(false), 2500);
+                  }
+                },
+              },
             )
           }
         >

@@ -145,6 +145,42 @@ export function useAddProductPhotos(product: Product | undefined) {
   });
 }
 
+/** Upload photos on their own (each re-encoded server-side): the form keeps their URLs until it is saved. */
+export function useUploadPhotos() {
+  return useMutation({
+    mutationFn: async (files: File[]) => {
+      const urls: string[] = [];
+      for (const file of files) {
+        const { url } = await unwrap(
+          api.catalog.POST("/api/v1/products/photos", {
+            body: file as unknown as string,
+            bodySerializer: (body: unknown) => body as BodyInit,
+            headers: { "Content-Type": file.type },
+          }),
+        );
+        urls.push(url);
+      }
+      return urls;
+    },
+  });
+}
+
+/** Upload a clip on its own (checked server-side: MP4/MOV, 15 s, 40 MB); the form keeps the URL. */
+export function useUploadVideo() {
+  return useMutation({
+    mutationFn: async (file: File) =>
+      (
+        await unwrap(
+          api.catalog.POST("/api/v1/products/videos", {
+            body: file as unknown as string,
+            bodySerializer: (body: unknown) => body as BodyInit,
+            headers: { "Content-Type": file.type },
+          }),
+        )
+      ).url,
+  });
+}
+
 /** Upload the product's clip (checked server-side: MP4/MOV, 15 s, 40 MB), then set it with a PATCH. */
 export function useSetProductVideo(product: Product | undefined) {
   const invalidate = useInvalidate();
@@ -187,12 +223,36 @@ export function useArchiveProduct(product: Product | undefined) {
   });
 }
 
+/** Save one new variant right away (the "Valider" button of a new variant card): returns the product, whose
+ * variants carry the id of the one just created. */
+export function useAddVariant(product: Product | undefined) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (body: VariantInput) =>
+      unwrap(
+        api.catalog.POST("/api/v1/products/{product_id}/variants", {
+          params: { path: { product_id: product!.id } },
+          headers: ifMatch(product!.version),
+          body,
+        }),
+      ),
+    onSettled: () => invalidate("products"),
+  });
+}
+
 /** Replace the product's variants one by one (PUT existing, POST new); versions chain from each response. */
 export function useSaveVariants(product: Product | undefined) {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: async (variants: { id?: string; body: VariantInput }[]) => {
-      let version = product!.version;
+    // `version`: the product's current version, when it was changed just before (else the form's own)
+    mutationFn: async ({
+      variants,
+      version: from,
+    }: {
+      variants: { id?: string; body: VariantInput }[];
+      version?: number;
+    }) => {
+      let version = from ?? product!.version;
       for (const v of variants) {
         const result = v.id
           ? await unwrap(

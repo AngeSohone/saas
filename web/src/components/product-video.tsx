@@ -27,7 +27,7 @@ export function videoProblem(
 }
 
 /** Length of a video file in seconds, read from its metadata (null if the browser cannot read it). */
-function duration(file: File): Promise<number | null> {
+export function duration(file: File): Promise<number | null> {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
     const el = document.createElement("video");
