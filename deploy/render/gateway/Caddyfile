@@ -1,0 +1,110 @@
+# Gnango API gateway for Render (and any host that terminates TLS in front of it).
+#
+# It does what the APISIX gateway of docs/architecture does: for every shop request it asks the account service
+# (`GET /api/v1/authz`) who the caller is in the shop named by X-Shop-Id, then forwards the request with the role it
+# found in X-Gnango-Shop-Id / X-Gnango-Role. The client can never choose its own role: those headers are removed
+# from the incoming request first.
+#
+# Render terminates TLS and sends plain HTTP to $PORT, so Caddy's own HTTPS is off.
+#
+# Settings (environment variables, all with a default except the last):
+#   PORT                  port to listen on (Render sets it; default 10000)
+#   ACCOUNT_UPSTREAM      account-api:8000   CATALOG_UPSTREAM   catalog-api:8000   INVENTORY_UPSTREAM inventory-api:8000
+#   MARKETING_UPSTREAM    marketing-api:8000 SALES_UPSTREAM     sales-api:8000
+#   CORS_ORIGIN_REGEX     anchored regex of the web origins allowed to call the API (app and shop addresses), e.g.
+#                         ^https://([a-z0-9-]+\.)?example\.com$
+#
+# Keep the routes in sync with SERVICES in web/vite.config.ts (the local stand-in of this gateway).
+{
+	admin off
+	auto_https off
+	servers {
+		# Render's proxy is in a private range: trust its X-Forwarded-* headers (client address, scheme)
+		trusted_proxies static private_ranges
+	}
+}
+
+:{$PORT:10000} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# the client never chooses its shop or its role: only the gateway sets these two
+	request_header -X-Gnango-Shop-Id
+	request_header -X-Gnango-Role
+
+	handle /health {
+		respond "ok" 200
+	}
+
+	# CORS preflight: the browser sends no token on it, so answer it here instead of asking account
+	@preflight {
+		method OPTIONS
+		header Access-Control-Request-Method *
+		header_regexp origin Origin {$CORS_ORIGIN_REGEX:^$}
+	}
+	handle @preflight {
+		header Access-Control-Allow-Origin {http.request.header.Origin}
+		header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+		header Access-Control-Allow-Headers {http.request.header.Access-Control-Request-Headers}
+		header Access-Control-Max-Age 600
+		header Vary Origin
+		respond 204
+	}
+
+	# the authorization check is for the gateway only
+	handle /api/v1/authz* {
+		respond 404
+	}
+
+	# product photos
+	handle /media/* {
+		reverse_proxy {$CATALOG_UPSTREAM:catalog-api:8000}
+	}
+
+	# public pages and provider webhooks (each verifies its own signature)
+	handle /api/v1/public/* {
+		reverse_proxy {$SALES_UPSTREAM:sales-api:8000}
+	}
+
+	# platform admin routes owned by other services, before the generic /admin rule
+	handle /api/v1/admin/customers* {
+		reverse_proxy {$SALES_UPSTREAM:sales-api:8000}
+	}
+	@marketing_admin path_regexp ^/api/v1/admin/shops/[^/]+/channels/?$
+	handle @marketing_admin {
+		reverse_proxy {$MARKETING_UPSTREAM:marketing-api:8000}
+	}
+
+	# no shop context: the service checks the token itself (who am I, open a shop, accept an invitation, platform admin)
+	@account_open path_regexp ^/api/v1/((me|meta|admin)(/.*)?|shops/?|invitations/[^/]+/accept/?)$
+	handle @account_open {
+		reverse_proxy {$ACCOUNT_UPSTREAM:account-api:8000}
+	}
+
+	# every other /api/v1 route is a shop route: ask account first, then route by prefix
+	handle /api/v1/* {
+		forward_auth {$ACCOUNT_UPSTREAM:account-api:8000} {
+			uri /api/v1/authz
+			copy_headers X-Gnango-Shop-Id X-Gnango-Role
+		}
+		@marketing path /api/v1/campaigns* /api/v1/shop/channels* /api/v1/shop/social-accounts* /api/v1/shop/whatsapp-group*
+		@catalog   path /api/v1/products* /api/v1/categories* /api/v1/providers* /api/v1/imports*
+		@inventory path /api/v1/locations* /api/v1/stock* /api/v1/supplies* /api/v1/transfers* /api/v1/reservations*
+		@sales     path /api/v1/customers* /api/v1/orders* /api/v1/payments* /api/v1/sales* /api/v1/whatsapp/news*
+		reverse_proxy @marketing {$MARKETING_UPSTREAM:marketing-api:8000}
+		reverse_proxy @catalog   {$CATALOG_UPSTREAM:catalog-api:8000}
+		reverse_proxy @inventory {$INVENTORY_UPSTREAM:inventory-api:8000}
+		reverse_proxy @sales     {$SALES_UPSTREAM:sales-api:8000}
+		reverse_proxy            {$ACCOUNT_UPSTREAM:account-api:8000}
+	}
+
+	handle {
+		respond 404
+	}
+}
