@@ -152,18 +152,18 @@ function ProductForm({ product }: { product?: Product }) {
     };
     try {
       if (!product) {
-        const created = await create.mutateAsync({ ...details, images: [], variants: variants.map(toInput) });
+        await create.mutateAsync({ ...details, images: [], variants: variants.map(toInput), published: false });
         toast(t("products.created"));
-        await navigate({ to: "/products/$productId", params: { productId: created.id } });
+        await navigate({ to: "/products" });
         return;
       }
-      const updated = await update.mutateAsync(details);
+      await update.mutateAsync(details);
       const changed = variants.filter((v, i) => !v.id || JSON.stringify(toInput(v)) !== JSON.stringify(toInput(draftsOf(product, currency)[i] ?? emptyVariant())));
       if (changed.length) {
         await saveVariants.mutateAsync(changed.map((v) => ({ id: v.id, body: toInput(v) })));
       }
       toast(t("products.updated"));
-      await navigate({ to: "/products/$productId", params: { productId: updated.id } });
+      await navigate({ to: "/products" });
     } catch (err) {
       if (isApiError(err)) window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -185,12 +185,23 @@ function ProductForm({ product }: { product?: Product }) {
         }
       />
       <ErrorBanner error={error} />
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <Card>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Field label={t("common.name")} className="md:col-span-2">
-              {(p) => <Input {...p} required maxLength={160} value={name} onChange={(e) => setName(e.target.value)} />}
-            </Field>
+      <Card>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label={t("common.name")} className="md:col-span-2">
+            {(p) => <Input {...p} required maxLength={160} autoFocus={!product} value={name} onChange={(e) => setName(e.target.value)} />}
+          </Field>
+          <Field label={`${t("products.price")} (${currency})`} hint={t("products.basePriceHint")} error={baseError}>
+            {(p) => (
+              <Input {...p} inputMode="decimal" required={variants.some((v) => !v.price.trim())} value={basePrice} onChange={(e) => setBasePrice(e.target.value)} />
+            )}
+          </Field>
+          <Field label={t("products.description")} optional className="md:col-span-2">
+            {(p) => <Textarea {...p} rows={3} maxLength={5000} value={description} onChange={(e) => setDescription(e.target.value)} />}
+          </Field>
+        </div>
+        <details className="mt-4" open={Boolean(product && (brand || categoryId || providerId || taxRate !== ""))}>
+          <summary className="cursor-pointer text-sm text-muted">{t("products.moreDetails")}</summary>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
             <Field label={t("products.brand")} optional>
               {(p) => <Input {...p} maxLength={80} value={brand} onChange={(e) => setBrand(e.target.value)} />}
             </Field>
@@ -202,36 +213,6 @@ function ProductForm({ product }: { product?: Product }) {
                       {t(`products.units.${u}`)}
                     </option>
                   ))}
-                </Select>
-              )}
-            </Field>
-            <Field
-              label={`${t("products.price")} (${currency})`}
-              hint={t("products.basePriceHint")}
-              error={baseError}
-            >
-              {(p) => (
-                <Input {...p} inputMode="decimal" required={variants.some((v) => !v.price.trim())} value={basePrice} onChange={(e) => setBasePrice(e.target.value)} />
-              )}
-            </Field>
-            <Field label={t("products.description")} optional className="md:col-span-2">
-              {(p) => <Textarea {...p} maxLength={5000} value={description} onChange={(e) => setDescription(e.target.value)} />}
-            </Field>
-          </div>
-        </Card>
-        <Card>
-          <div className="flex flex-col gap-4">
-            <Field label={t("products.provider")} optional>
-              {(p) => (
-                <Select {...p} value={providerId} onChange={(e) => setProviderId(e.target.value)}>
-                  <option value="">{t("common.none")}</option>
-                  {providers.data?.items
-                    .filter((pr) => pr.active || pr.id === providerId)
-                    .map((pr) => (
-                      <option key={pr.id} value={pr.id}>
-                        {pr.name}
-                      </option>
-                    ))}
                 </Select>
               )}
             </Field>
@@ -247,15 +228,37 @@ function ProductForm({ product }: { product?: Product }) {
                 </Select>
               )}
             </Field>
+            <Field label={t("products.provider")} optional>
+              {(p) => (
+                <Select {...p} value={providerId} onChange={(e) => setProviderId(e.target.value)}>
+                  <option value="">{t("common.none")}</option>
+                  {providers.data?.items
+                    .filter((pr) => pr.active || pr.id === providerId)
+                    .map((pr) => (
+                      <option key={pr.id} value={pr.id}>
+                        {pr.name}
+                      </option>
+                    ))}
+                </Select>
+              )}
+            </Field>
             <Field label={t("products.taxRate")} hint={t("products.taxRateHint")} optional>
               {(p) => (
                 <Input {...p} type="number" min={0} max={100} step="0.01" value={taxRate} onChange={(e) => setTaxRate(e.target.value)} />
               )}
             </Field>
           </div>
-        </Card>
-      </div>
+        </details>
+      </Card>
 
+      <details
+        className="mt-6"
+        open={variants.length > 1 || variants.some((v) => v.attributes.trim() || !v.active)}
+      >
+        <summary className="cursor-pointer rounded-md border border-line bg-surface px-4 py-3 text-sm font-medium">
+          {t("products.variantsToggle")}
+          <span className="ml-2 font-normal text-muted">{t("products.variantsHint")}</span>
+        </summary>
       <VariantGenerator
         key={categoryType ?? "free"}
         initialType={categoryType ?? guessType(variants.map((v) => parseAttributes(v.attributes)))}
@@ -338,6 +341,7 @@ function ProductForm({ product }: { product?: Product }) {
           ))}
         </div>
       </Card>
+      </details>
     </form>
   );
 }

@@ -1,13 +1,14 @@
 import { formatMoney, type Product } from "@gnango/api-client";
 import { Link } from "@tanstack/react-router";
-import { FileUp, Plus, Search } from "lucide-react";
+import { Eye, EyeOff, FileUp, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PAGE_SIZE, Pagination, serverPagination, useCursorPager, usePaged } from "@/components/pagination";
 import { Badge, Button, EmptyState, ErrorBanner, Input, PageHeader, Select, Spinner, Table, Td, Th } from "@/components/ui";
 import { locale } from "@/i18n";
-import { useCategories, useProducts, useProviderNames, useProviders } from "@/lib/queries";
+import { useCategories, useProducts, useProviderNames, useProviders, useUpdateProduct } from "@/lib/queries";
+import { useToast } from "@/components/toast";
 import { CatalogShare } from "@/components/catalog-share";
 import { useDebounced } from "@/lib/use-debounced";
 import { useShop } from "@/shop";
@@ -15,6 +16,40 @@ import { useShop } from "@/shop";
 export function basePrice(product: Product, currency: string | undefined) {
   const variant = product.variants[0];
   return variant?.prices.find((p) => p.currency === currency) ?? variant?.prices[0];
+}
+
+/** Draft / published on the public catalogue, with the button to switch (the payment link works either way). */
+function CatalogueCell({ product }: { product: Product }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const shop = useShop();
+  const update = useUpdateProduct(product);
+  if (!product.active) return <Badge>{t("products.archived")}</Badge>;
+  const next = !product.published;
+  const sellable = product.variants.some((v) => v.active);
+  return (
+    <div className="flex items-center gap-2">
+      <Badge tone={product.published ? "brand" : "warning"}>{product.published ? t("products.published") : t("products.draft")}</Badge>
+      {shop.can("catalog.write") && (
+        <Button
+          size="sm"
+          variant={next ? "primary" : "ghost"}
+          loading={update.isPending}
+          disabled={next && !sellable}
+          title={next && !sellable ? t("products.noActiveVariant") : undefined}
+          onClick={() =>
+            update.mutate(
+              { published: next },
+              { onSuccess: () => toast(t(next ? "products.publishedToast" : "products.unpublishedToast")) },
+            )
+          }
+        >
+          {next ? <Eye className="size-4" aria-hidden /> : <EyeOff className="size-4" aria-hidden />}
+          {t(next ? "products.publish" : "products.unpublish")}
+        </Button>
+      )}
+    </div>
+  );
 }
 
 export function ProductsPage() {
@@ -115,6 +150,7 @@ export function ProductsPage() {
               <Th className="hidden md:table-cell">{t("products.provider")}</Th>
               <Th>{t("products.variants")}</Th>
               <Th className="text-right">{t("products.price")}</Th>
+              <Th>{t("products.catalogue")}</Th>
             </tr>
           </thead>
           <tbody>
@@ -125,13 +161,15 @@ export function ProductsPage() {
                     {p.name}
                   </Link>
                   {p.brand && <span className="block text-xs text-muted">{p.brand}</span>}
-                  {!p.active && <Badge>{t("products.archived")}</Badge>}
                 </Td>
                 <Td className="hidden md:table-cell">{p.category_id ? categoryNames.get(p.category_id) : "—"}</Td>
                 <Td className="hidden md:table-cell">{p.provider_id ? providerNames.get(p.provider_id) ?? "…" : "—"}</Td>
                 <Td>{p.variants.length}</Td>
                 <Td className="text-right tabular-nums">
                   {formatMoney(basePrice(p, shop.current?.currency) as never, locale())}
+                </Td>
+                <Td>
+                  <CatalogueCell product={p} />
                 </Td>
               </tr>
             ))}
