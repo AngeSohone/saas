@@ -24,5 +24,7 @@ COPY --from=build /app/.venv /app/.venv
 USER 10001
 EXPOSE 8000
 # No HEALTHCHECK: the same image runs workers and migrations; Kubernetes probes / compose check the API.
-ENTRYPOINT ["sh", "-c", "exec gnango-${SERVICE} \"$@\"", "--"]
+# `api`, `worker`, `migrate` run this service's program; a command that already starts with `gnango-` (what some
+# hosts such as Render replace the entrypoint with: `gnango-account worker`) runs as it is.
+ENTRYPOINT ["sh", "-c", "case \"$1\" in gnango-*) exec \"$@\";; *) exec gnango-${SERVICE} \"$@\";; esac", "--"]
 CMD ["api"]
