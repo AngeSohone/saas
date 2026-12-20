@@ -5,6 +5,7 @@
 - `sales.order.paid.v1`: the units leave the stock as a sale. A paid order is never refused: if its hold
   expired meanwhile (or it had none, e.g. a sale in the shop), the sale is recorded anyway and the stock may
   go negative, for the owner to check;
+- `sales.order.hold-extended.v1`: the units wait longer (a transfer takes time);
 - `sales.order.cancelled.v1`: the held units are available again.
 
 The order id is the reservation's reference, so a replayed message finds the same reservation.
@@ -125,6 +126,25 @@ class OnOrderPaid(_OrderHandler):
             )
             uow.stock.add(item) if is_new else uow.stock.save(item)
             uow.movements.add(movement)
+
+
+@dataclass(frozen=True)
+class OnOrderHoldExtended(_OrderHandler):
+    """`sales.order.hold-extended.v1`: the customer chose a transfer (PayPal, bank): keep the units longer."""
+
+    uow: UowFactory
+    clock: Clock
+
+    def __call__(self, envelope: dict[str, Any]) -> None:
+        self.handle(envelope, self._apply)
+
+    def _apply(self, uow: InventoryUnitOfWork, shop_id: UUID, order_id: str, data: dict[str, Any]) -> None:
+        reservation = uow.reservations.by_reference(order_id)
+        if reservation is None or reservation.status is not ReservationStatus.ACTIVE:
+            return
+        until = datetime.fromisoformat(data["expires_at"])
+        reservation.extend(min(until, self.clock.now() + timedelta(days=7)))
+        uow.reservations.save(reservation)
 
 
 @dataclass(frozen=True)

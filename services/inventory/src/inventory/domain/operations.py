@@ -134,6 +134,11 @@ class Reservation(AggregateRoot):
     def release(self) -> None:
         self._close(ReservationStatus.RELEASED)
 
+    def extend(self, until: datetime) -> None:
+        """The customer pays by transfer: the units wait longer (never shorter)."""
+        if self.status is ReservationStatus.ACTIVE and until > self.expires_at:
+            self.expires_at = until
+
     def expire(self, now: datetime) -> None:
         if not self.is_expired(now):
             raise InvalidReservationState("the reservation has not expired")

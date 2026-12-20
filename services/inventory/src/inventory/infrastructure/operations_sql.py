@@ -90,7 +90,7 @@ class SqlReservations(TrackingRepository):
             {"variant_id": str(x.variant_id), "location_id": str(x.location_id), "quantity": x.quantity}
             for x in r.lines
         ]
-        row.status, row.version = r.status.value, r.version
+        row.status, row.version, row.expires_at = r.status.value, r.version, r.expires_at
         self._s.add(row)
 
     def expired(self, now: datetime, limit: int) -> list[Reservation]:

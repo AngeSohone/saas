@@ -8,7 +8,12 @@ from gnango_kernel.money import Currency, Money
 from gnango_kernel.permissions import Actor, Role
 from inventory.application import operations as ops
 from inventory.application import use_cases as uc
-from inventory.application.order_events import OnOrderCancelled, OnOrderPaid, OnOrderPlaced
+from inventory.application.order_events import (
+    OnOrderCancelled,
+    OnOrderHoldExtended,
+    OnOrderPaid,
+    OnOrderPlaced,
+)
 from inventory.domain.model import MovementReason, SupplyLineSpec
 from inventory.domain.operations import ReservationStatus
 from inventory.infrastructure.memory import InMemoryInventoryUow
@@ -115,3 +120,24 @@ def test_reservations_and_snapshots_announce_availability(uow):
     changes = [e for e in uow.published if e.TYPE == "inventory.stock.changed.v1"]
     assert [(e.reason, e.available) for e in changes[-2:]] == [("reserved", 2), ("snapshot", 2)]
     assert UUID(str(changes[-1].variant_id)) == variant
+
+
+def test_a_transfer_keeps_the_units_longer_but_never_shorter_and_at_most_a_week(uow):
+    variant, order = stocked(uow, 5), new_id()
+    OnOrderPlaced(uow, CLOCK)(
+        order_event("placed", order, [(variant, 2)], expires_at=(NOW + timedelta(minutes=15)).isoformat())
+    )
+
+    def hold():
+        return uow.reservations.by_reference(str(order))
+
+    def extend(until):
+        OnOrderHoldExtended(uow, CLOCK)(order_event("hold-extended", order, [], expires_at=until.isoformat()))
+
+    extend(NOW + timedelta(hours=48))
+    assert hold().expires_at == NOW + timedelta(hours=48)
+    extend(NOW + timedelta(hours=1))  # a shorter deadline changes nothing
+    assert hold().expires_at == NOW + timedelta(hours=48)
+    extend(NOW + timedelta(days=30))
+    assert hold().expires_at == NOW + timedelta(days=7)
+    assert stock(uow, variant) == (5, 2, 3)
