@@ -190,13 +190,13 @@ export function AppShell() {
           icon: Truck,
           permission: "inventory.stock.read",
         },
-        {
-          to: "/sales",
-          label: t("nav.sales"),
-          icon: ShoppingCart,
-          permission: "sales.read",
-        },
       ],
+    },
+    {
+      to: "/sales",
+      label: t("nav.sales"),
+      icon: ShoppingCart,
+      permission: "sales.read",
     },
     {
       to: "/orders",

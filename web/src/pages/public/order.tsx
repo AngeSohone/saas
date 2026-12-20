@@ -20,6 +20,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { LineThumb } from "@/components/line-thumb";
 import {
   Button,
   Card,
@@ -201,9 +202,15 @@ function Summary({ order }: { order: PublicOrder }) {
     <Card>
       <ul className="flex flex-col gap-2 text-sm">
         {order.lines.map((l) => (
-          <li key={l.variant_id} className="flex justify-between gap-3">
-            <span>
-              {l.label} <span className="text-muted">× {l.quantity}</span>
+          <li
+            key={l.variant_id}
+            className="flex items-center justify-between gap-3"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <LineThumb src={l.image} />
+              <span>
+                {l.label} <span className="text-muted">× {l.quantity}</span>
+              </span>
             </span>
             <span className="tabular-nums">
               {formatMoney(l.total, locale())}
@@ -233,6 +240,17 @@ function Summary({ order }: { order: PublicOrder }) {
       </div>
       {order.tax && (
         <div className="mt-1 flex justify-between text-sm text-muted">
+          <span>{t("common.excludingVat")}</span>
+          <span className="tabular-nums">
+            {formatMoney(
+              { ...order.total, amount: order.total.amount - order.tax.amount },
+              locale(),
+            )}
+          </span>
+        </div>
+      )}
+      {order.tax && (
+        <div className="flex justify-between text-sm text-muted">
           <span>{t("common.vatIncluded")}</span>
           <span className="tabular-nums">
             {formatMoney(order.tax, locale())}

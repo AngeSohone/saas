@@ -1,3 +1,4 @@
+import { SaleFields, emptySale, saleBody, saleDraftOf } from "@/components/sale-editor";
 import {
   amountToInput,
   type Currency,
@@ -95,6 +96,7 @@ function ProductForm({ product }: { product?: Product }) {
   const [description, setDescription] = useState(product?.description ?? "");
   const [unit, setUnit] = useState<Unit>(product?.unit ?? "piece");
   const [taxRate, setTaxRate] = useState(product?.tax_rate ?? "");
+  const [sale, setSale] = useState(() => saleDraftOf(product?.discount));
   // the product's price: every variant sells at it unless it has a price of its own
   const [basePrice, setBasePrice] = useState(() => (product ? draftsOf(product, currency)[0]?.price ?? "" : ""));
   const [variants, setVariants] = useState<VariantDraft[]>(() =>
@@ -184,6 +186,7 @@ function ProductForm({ product }: { product?: Product }) {
       description: description.trim() || null,
       unit,
       tax_rate: taxRate === "" ? null : String(taxRate),
+      discount: saleBody(sale, t),
     };
     try {
       if (!product) {
@@ -301,6 +304,17 @@ function ProductForm({ product }: { product?: Product }) {
             </Field>
           </div>
         </details>
+      </Card>
+
+      <Card className="mt-6">
+        <CardTitle>{t("sale.cardTitle")}</CardTitle>
+        <p className="-mt-2 mb-4 text-sm text-muted">{t("sale.cardHint")}</p>
+        <SaleFields draft={sale} onChange={setSale} />
+        {sale.percent && (
+          <Button type="button" variant="ghost" className="mt-3" onClick={() => setSale(emptySale())}>
+            {t("sale.remove")}
+          </Button>
+        )}
       </Card>
 
       <ProductMediaEditor photos={photos} onPhotos={setPhotos} video={video} onVideo={setVideo} />

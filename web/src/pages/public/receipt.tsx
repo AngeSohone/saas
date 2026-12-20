@@ -1,3 +1,4 @@
+import { LineThumb } from "@/components/line-thumb";
 import { formatMoney, type Receipt } from "@gnango/api-client";
 import { Download, MessageCircle, Printer, Share2 } from "lucide-react";
 import type { TFunction } from "i18next";
@@ -91,9 +92,14 @@ function ReceiptView({ token, receipt }: { token: string; receipt: Receipt }) {
             {sale.lines.map((l) => (
               <tr key={l.variant_id} className="border-b border-line/60">
                 <td className="py-2">
-                  {l.label}
-                  <span className="block text-xs text-muted">
-                    {formatMoney(l.unit_price, locale())}
+                  <span className="flex items-center gap-3">
+                    <LineThumb src={l.image} />
+                    <span>
+                      {l.label}
+                      <span className="block text-xs text-muted">
+                        {formatMoney(l.unit_price, locale())}
+                      </span>
+                    </span>
                   </span>
                 </td>
                 <td className="py-2 text-right tabular-nums">{l.quantity}</td>
@@ -126,6 +132,17 @@ function ReceiptView({ token, receipt }: { token: string; receipt: Receipt }) {
         </div>
         {sale.tax && (
           <div className="mt-1 flex justify-between text-sm text-muted">
+            <span>{t("common.excludingVat")}</span>
+            <span className="tabular-nums">
+              {formatMoney(
+                { ...sale.total, amount: sale.total.amount - sale.tax.amount },
+                locale(),
+              )}
+            </span>
+          </div>
+        )}
+        {sale.tax && (
+          <div className="flex justify-between text-sm text-muted">
             <span>{t("common.vatIncluded")}</span>
             <span className="tabular-nums">
               {formatMoney(sale.tax, locale())}

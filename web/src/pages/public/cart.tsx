@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PhoneField, usePhone } from "@/components/phone-field";
+import { LineThumb } from "@/components/line-thumb";
 import {
   Button,
   Card,
@@ -145,6 +146,7 @@ export function CartPage({ shopId }: { shopId: string }) {
             {rows.map(({ line, item, v, price }) => (
               <li key={v.variant_id}>
                 <Card className="flex items-center gap-3">
+                  <LineThumb src={item.image} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{item.name}</p>
                     {(item.variants?.length ?? 0) > 1 && (

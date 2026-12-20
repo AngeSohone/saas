@@ -1,4 +1,5 @@
 import { ShopReviews } from "@/components/product-reviews";
+import { SaleBadge, SalePrice } from "@/components/sale";
 import { Stars } from "@/components/stars";
 import { formatMoney } from "@gnango/api-client";
 import { Link } from "@tanstack/react-router";
@@ -335,10 +336,14 @@ export function CatalogPage({
                                   {t("catalogPage.from")}{" "}
                                 </span>
                               )}
-                              {formatMoney(price, locale())}
+                              <SalePrice
+                                price={price}
+                                compareAt={chosen?.compare_at}
+                              />
                             </p>
                           );
                         })()}
+                        <SaleBadge sale={item.sale} />
                         {item.rating != null && item.review_count > 0 && (
                           <p className="flex items-center gap-1 text-xs text-muted">
                             <Stars value={item.rating} />

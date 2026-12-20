@@ -102,6 +102,24 @@ export function useCreateProduct() {
   });
 }
 
+/** A sale on many products at once (the whole shop, a category); `discount: null` ends it. */
+export function useSetDiscounts() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (body: {
+      all_products: boolean;
+      category_id?: string | null;
+      discount: {
+        percent: number;
+        label?: string | null;
+        starts_at?: string | null;
+        ends_at?: string | null;
+      } | null;
+    }) => unwrap(api.catalog.PUT("/api/v1/products/discounts", { body })),
+    onSuccess: () => invalidate("products"),
+  });
+}
+
 export function useUpdateProduct(product: Product | undefined) {
   const invalidate = useInvalidate();
   return useMutation({

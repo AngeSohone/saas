@@ -1,3 +1,4 @@
+import { SaleBadge, SalePrice } from "@/components/sale";
 import { ProductReviews } from "@/components/product-reviews";
 import {
   formatMoney,
@@ -206,10 +207,15 @@ function ProductOrder({
           <h1 className="font-display text-2xl font-semibold">{page.name}</h1>
           {page.brand && <p className="text-sm text-muted">{page.brand}</p>}
           <p className="mt-2 text-2xl font-semibold tabular-nums">
-            {variant?.price
-              ? formatMoney(variant.price, locale())
-              : t("storefront.noPrice")}
+            {variant?.price ? (
+              <SalePrice price={variant.price} compareAt={variant.compare_at} />
+            ) : (
+              t("storefront.noPrice")
+            )}
           </p>
+          <div className="mt-1">
+            <SaleBadge sale={page.sale} />
+          </div>
           <div className="mt-2">
             {variant?.available ? (
               <Badge tone="brand">{t("storefront.inStock")}</Badge>

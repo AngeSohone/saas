@@ -1,3 +1,4 @@
+import { LineThumb } from "@/components/line-thumb";
 import {
   amountToInput,
   formatMoney,
@@ -426,17 +427,25 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
               {o.lines.map((l) => (
                 <tr key={l.variant_id}>
                   <Td>
-                    {l.product_id ? (
-                      <Link
-                        to="/products/$productId"
-                        params={{ productId: l.product_id }}
-                        className="hover:underline"
-                      >
-                        {l.label}
-                      </Link>
-                    ) : (
-                      l.label
-                    )}
+                    <span className="flex items-center gap-3">
+                      <LineThumb src={l.image} />
+                      {l.product_id ? (
+                        <Link
+                          to="/products/$productId"
+                          params={{ productId: l.product_id }}
+                          className="hover:underline"
+                        >
+                          {l.label}
+                        </Link>
+                      ) : (
+                        l.label
+                      )}
+                      {Number(l.tax_rate) > 0 && (
+                        <span className="text-xs text-muted">
+                          {t("common.vatRate", { rate: Number(l.tax_rate) })}
+                        </span>
+                      )}
+                    </span>
                   </Td>
                   <Td className="text-right tabular-nums">{l.quantity}</Td>
                   <Td className="text-right tabular-nums">
@@ -585,6 +594,17 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
               <dt>{t("common.total")}</dt>
               <dd className="tabular-nums">{formatMoney(o.total, locale())}</dd>
             </div>
+            {o.tax && (
+              <div className="flex justify-between text-sm text-muted">
+                <dt>{t("common.excludingVat")}</dt>
+                <dd className="tabular-nums">
+                  {formatMoney(
+                    { ...o.total, amount: o.total.amount - o.tax.amount },
+                    locale(),
+                  )}
+                </dd>
+              </div>
+            )}
             {o.tax && (
               <div className="flex justify-between text-sm text-muted">
                 <dt>{t("common.vatIncluded")}</dt>

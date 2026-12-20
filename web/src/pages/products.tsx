@@ -9,6 +9,7 @@ import { Badge, Button, EmptyState, ErrorBanner, Input, PageHeader, Select, Spin
 import { locale } from "@/i18n";
 import { useCategories, useProducts, useProviderNames, useProviders, useUpdateProduct } from "@/lib/queries";
 import { useToast } from "@/components/toast";
+import { BulkSale } from "@/components/bulk-sale";
 import { CatalogShare } from "@/components/catalog-share";
 import { useDebounced } from "@/lib/use-debounced";
 import { useShop } from "@/shop";
@@ -100,6 +101,7 @@ export function ProductsPage() {
             <CatalogShare />
             {shop.can("catalog.write") && (
             <>
+              <BulkSale />
               <Link to="/products/import">
                 <Button variant="secondary">
                   <FileUp className="size-4" aria-hidden />
