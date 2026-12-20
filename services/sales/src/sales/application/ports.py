@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol, Self
 from uuid import UUID
 
@@ -9,6 +9,7 @@ from sales.domain.model import (
     CategoryRef,
     Channel,
     Customer,
+    Expense,
     Order,
     OrderStatus,
     Payment,
@@ -66,6 +67,7 @@ class CustomerRepository(Protocol):
     def add(self, customer: Customer) -> None: ...
     def save(self, customer: Customer) -> None: ...
     def search(self, *, q: str | None, after: UUID | None, limit: int) -> list[Customer]: ...
+    def by_ids(self, ids: list[UUID]) -> list[Customer]: ...
     def with_whatsapp_consent(self, *, limit: int) -> list[Customer]:
         """The shop's customers whose WhatsApp consent is `granted` (newest first)."""
         ...
@@ -88,6 +90,10 @@ class OrderRepository(Protocol):
     ) -> list[Order]: ...
     def overdue(self, now: datetime, limit: int) -> list[Order]:
         """Open orders past their payment deadline (system unit of work: of every shop)."""
+        ...
+
+    def created_between(self, start: datetime, end: datetime) -> list[Order]:
+        """Orders (carts) placed with `start <= created_at < end`, whatever their status."""
         ...
 
     def due_for_review(self, before: datetime, limit: int) -> list[Order]:
@@ -130,6 +136,18 @@ class SaleRepository(Protocol):
     def search(
         self, *, channel: Channel | None, customer_id: UUID | None, after: UUID | None, limit: int
     ) -> list[Sale]: ...
+    def between(self, start: datetime, end: datetime) -> list[Sale]:
+        """Sales paid with `start <= paid_at < end`."""
+        ...
+
+
+class ExpenseRepository(Protocol):
+    def get(self, expense_id: UUID) -> Expense | None: ...
+    def add(self, expense: Expense) -> None: ...
+    def delete(self, expense_id: UUID) -> None: ...
+    def between(self, start: date, end: date) -> list[Expense]:
+        """Charges with `start <= spent_on < end`, newest first."""
+        ...
 
 
 class Counters(Protocol):
@@ -148,6 +166,7 @@ class SalesUnitOfWork(Protocol):
     payments: PaymentRepository
     sales: SaleRepository
     reviews: ReviewRepository
+    expenses: ExpenseRepository
     counters: Counters
 
     def __enter__(self) -> Self: ...

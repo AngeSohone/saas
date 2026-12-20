@@ -1182,3 +1182,121 @@ def test_a_sale_cuts_the_price_the_customer_sees_and_pays_only_while_it_runs(cli
     after = client.get(page).json()
     assert after["sale"] is None and after["variants"][0]["price"]["amount"] == 15000
     assert after["variants"][0]["compare_at"] is None
+
+
+def business(uow):
+    """The Business plan: the analysis option is on."""
+    OnSubscriptionChanged(uow)(
+        ev(
+            "account.subscription.changed.v1",
+            {"status": "active", "features": ["payments.spi", "analytics"], "spi_merchant_id": "SN-MERCH-1"},
+        )
+    )
+
+
+def test_the_analysis_is_part_of_the_business_plan(client, owner, vendor):
+    for path in (
+        "/api/v1/analytics",
+        "/api/v1/analytics/monthly",
+        "/api/v1/analytics/customers",
+        "/api/v1/expenses",
+    ):
+        refused = client.get(path, headers=owner)
+        assert refused.status_code == 403, path
+        assert refused.json()["code"] == "PLAN_FEATURE_REQUIRED", path
+
+
+def test_the_analysis_shows_revenue_best_sellers_and_the_products_that_do_not_sell(
+    client, uow, owner, vendor
+):
+    business(uow)
+    other = new_id()
+    OnProductChanged(uow)(
+        ev(
+            "catalog.product.created.v1",
+            {"name": "Bazin", "images": [],
+             "variants": [{"variant_id": str(other), "prices": [{"amount": 9000, "currency": "XOF"}]}]},
+            new_id(),
+        )
+    )  # fmt: skip
+    empty = client.get("/api/v1/analytics", headers=owner).json()
+    assert empty["revenue"]["amount"] == 0 and empty["orders"] == 0 and empty["top"] == []
+    assert {f["name"] for f in empty["flop"]} == {"Wax", "Bazin"}  # on sale, nothing sold yet
+
+    for n, qty in enumerate((2, 1), start=1):
+        sold = client.post(
+            "/api/v1/sales",
+            json={"lines": [{"variant_id": str(VARIANT), "quantity": qty}], "phone": f"77000112{n}",
+                  "name": "Ibrahima", "method": "cash"},
+            headers=vendor | {"Idempotency-Key": f"an{n}"},
+        )  # fmt: skip
+        assert sold.status_code == 201, sold.text
+
+    report = client.get("/api/v1/analytics", headers=owner).json()
+    assert report["revenue"]["amount"] == 45000 and report["orders"] == 2
+    assert report["average_basket"]["amount"] == 22500 and report["previous_revenue"]["amount"] == 0
+    assert [(f["name"], f["units"], f["revenue"]["amount"]) for f in report["top"]] == [("Wax", 3, 45000)]
+    assert report["flop"][0]["name"] == "Bazin" and report["flop"][0]["units"] == 0  # unsold comes first
+    assert len(report["days"]) == 1 and report["days"][0]["orders"] == 2
+    assert (
+        client.get("/api/v1/analytics?start=2026-01-01&end=2026-01-31", headers=owner).json()["orders"] == 0
+    )
+
+
+def test_the_monthly_report_adds_charges_carts_and_customers_by_zone(client, uow, owner, vendor):
+    business(uow)
+    for n, (phone, name) in enumerate((("770001121", "Ibrahima"), ("770001122", "Fatou")), start=1):
+        sold = client.post(
+            "/api/v1/sales",
+            json={"lines": [{"variant_id": str(VARIANT), "quantity": n}], "phone": phone, "name": name,
+                  "method": "cash"},
+            headers=vendor | {"Idempotency-Key": f"mo{n}"},
+        )  # fmt: skip
+        assert sold.status_code == 201, sold.text
+    with uow(SHOP) as u:  # the payer's country and city come from their card or wallet
+        for name, city in (("Ibrahima", "dakar"), ("Fatou", "Thiès")):
+            customer = next(c for c in u.customers.search(q=name, after=None, limit=5))
+            customer.country, customer.city = "SN", city
+            u.customers.save(customer)
+        u.commit()
+
+    today = NOW.date().isoformat()
+    # a vendor cannot see charges or profit
+    assert client.get("/api/v1/analytics/monthly", headers=vendor).status_code == 403
+    assert (
+        client.post(
+            "/api/v1/expenses",
+            json={"spent_on": today, "category": "rent", "amount_minor": 1000},
+            headers=vendor,
+        ).status_code
+        == 403
+    )
+    made = client.post(
+        "/api/v1/expenses",
+        json={"spent_on": today, "category": "rent", "label": "Loyer", "amount_minor": 10000},
+        headers=owner,
+    )
+    assert made.status_code == 201, made.text
+    assert client.get("/api/v1/expenses", headers=owner).json()[0]["label"] == "Loyer"
+
+    report = client.get("/api/v1/analytics/monthly?months=3", headers=owner).json()["months"]
+    assert len(report) == 3
+    now = report[-1]
+    assert now["revenue"]["amount"] == 45000 and now["orders"] == 2 and now["charges"]["amount"] == 10000
+    assert now["net_revenue"]["amount"] <= now["revenue"]["amount"]
+    assert report[0]["revenue"]["amount"] == 0 and report[0]["carts"] == 0
+
+    zones = client.get("/api/v1/analytics/customers", headers=owner).json()
+    assert [(z["country"], z["customers"], z["spent"]["amount"]) for z in zones["countries"]] == [
+        ("SN", 2, 45000)
+    ]
+    assert [(z["city"], z["spent"]["amount"]) for z in zones["cities"]] == [
+        ("Thiès", 30000),
+        ("Dakar", 15000),
+    ]
+    assert (
+        zones["top_customers"][0]["name"] == "Fatou" and zones["top_customers"][0]["spent"]["amount"] == 30000
+    )
+
+    assert client.delete(f"/api/v1/expenses/{made.json()['id']}", headers=owner).status_code == 204
+    assert client.get("/api/v1/expenses", headers=owner).json() == []

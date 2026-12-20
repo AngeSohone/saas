@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -8,6 +8,15 @@ from gnango_kernel.money import Money
 from gnango_web.schemas import MoneyModel
 from pydantic import BaseModel, Field
 
+from sales.application.analytics import (
+    Analytics,
+    CustomerFigure,
+    CustomerZones,
+    MonthFigures,
+    MonthlyReport,
+    ProductFigure,
+    ZoneFigure,
+)
 from sales.application.orders import MAX_ONLINE_UNITS, Catalog, OrderView, Storefront
 from sales.application.reviews import ProductReviews, ReviewForm
 from sales.domain.model import (
@@ -18,6 +27,8 @@ from sales.domain.model import (
     Customer,
     DeliveryAddress,
     DeliveryOption,
+    Expense,
+    ExpenseCategory,
     Order,
     OrderLine,
     OrderStatus,
@@ -911,3 +922,159 @@ class ReviewHideIn(BaseModel):
 class ReviewHideOut(BaseModel):
     id: UUID
     hidden: bool
+
+
+# --- analytics -------------------------------------------------------------------------------------------
+class ProductFigureOut(BaseModel):
+    product_id: UUID | None
+    name: str
+    image: str | None
+    units: int
+    revenue: MoneyModel
+
+
+class DayRevenueOut(BaseModel):
+    day: date
+    revenue: MoneyModel
+    orders: int
+
+
+class AnalyticsOut(BaseModel):
+    start: datetime
+    end: datetime
+    revenue: MoneyModel = Field(description="Money received in the period, VAT included")
+    vat: MoneyModel
+    orders: int
+    average_basket: MoneyModel
+    previous_revenue: MoneyModel = Field(description="The same length of time just before the period")
+    days: list[DayRevenueOut]
+    top: list[ProductFigureOut] = Field(description="Best sellers by revenue (10)")
+    flop: list[ProductFigureOut] = Field(description="Products on sale that sold least (10, unsold first)")
+
+    @classmethod
+    def of(cls, a: Analytics) -> AnalyticsOut:
+        def fig(f: ProductFigure) -> ProductFigureOut:
+            return ProductFigureOut(
+                product_id=f.product_id,
+                name=f.name,
+                image=f.image,
+                units=f.units,
+                revenue=MoneyModel.of(f.revenue),  # type: ignore[arg-type]
+            )
+
+        return cls(
+            start=a.start,
+            end=a.end,
+            revenue=MoneyModel.of(a.revenue),  # type: ignore[arg-type]
+            vat=MoneyModel.of(a.vat),  # type: ignore[arg-type]
+            orders=a.orders,
+            average_basket=MoneyModel.of(a.average_basket),  # type: ignore[arg-type]
+            previous_revenue=MoneyModel.of(a.previous_revenue),  # type: ignore[arg-type]
+            days=[
+                DayRevenueOut(day=d.day, revenue=MoneyModel.of(d.revenue), orders=d.orders)  # type: ignore[arg-type]
+                for d in a.days
+            ],
+            top=[fig(f) for f in a.top],
+            flop=[fig(f) for f in a.flop],
+        )
+
+
+def _money(m: Money) -> MoneyModel:
+    return MoneyModel.of(m)  # type: ignore[arg-type,return-value]
+
+
+class MonthFiguresOut(BaseModel):
+    month: str = Field(description="YYYY-MM")
+    revenue: MoneyModel = Field(description="Received, VAT included")
+    vat: MoneyModel
+    net_revenue: MoneyModel = Field(description="Revenue without VAT")
+    orders: int
+    charges: MoneyModel = Field(description="Entered by the owner (rent, salaries, transport…)")
+    carts: int = Field(description="Online carts started")
+    carts_paid: int
+    carts_abandoned: int = Field(description="Expired, cancelled or refused for lack of stock")
+    abandoned_value: MoneyModel
+    average_cart: MoneyModel
+    conversion: float = Field(description="Paid carts / carts started, 0 to 1")
+
+    @classmethod
+    def of(cls, m: MonthFigures) -> MonthFiguresOut:
+        return cls(
+            month=m.month, revenue=_money(m.revenue), vat=_money(m.vat), net_revenue=_money(m.net_revenue),
+            orders=m.orders, charges=_money(m.charges), carts=m.carts, carts_paid=m.carts_paid,
+            carts_abandoned=m.carts_abandoned, abandoned_value=_money(m.abandoned_value),
+            average_cart=_money(m.average_cart), conversion=round(m.conversion, 4),
+        )  # fmt: skip
+
+
+class MonthlyReportOut(BaseModel):
+    months: list[MonthFiguresOut]
+
+    @classmethod
+    def of(cls, r: MonthlyReport) -> MonthlyReportOut:
+        return cls(months=[MonthFiguresOut.of(m) for m in r.months])
+
+
+class ZoneOut(BaseModel):
+    country: str = Field(description="ISO 3166-1 alpha-2, empty when unknown")
+    city: str = Field(description="Empty when unknown or when the line is the country's total")
+    customers: int
+    orders: int
+    spent: MoneyModel
+
+    @classmethod
+    def of(cls, z: ZoneFigure) -> ZoneOut:
+        return cls(
+            country=z.country, city=z.city, customers=z.customers, orders=z.orders, spent=_money(z.spent)
+        )
+
+
+class CustomerFigureOut(BaseModel):
+    customer_id: UUID
+    name: str
+    country: str
+    city: str
+    orders: int
+    spent: MoneyModel
+
+    @classmethod
+    def of(cls, c: CustomerFigure) -> CustomerFigureOut:
+        return cls(
+            customer_id=c.customer_id, name=c.name, country=c.country, city=c.city, orders=c.orders,
+            spent=_money(c.spent),
+        )  # fmt: skip
+
+
+class CustomerZonesOut(BaseModel):
+    start: datetime
+    end: datetime
+    countries: list[ZoneOut]
+    cities: list[ZoneOut]
+    top_customers: list[CustomerFigureOut]
+
+    @classmethod
+    def of(cls, z: CustomerZones) -> CustomerZonesOut:
+        return cls(
+            start=z.start, end=z.end, countries=[ZoneOut.of(c) for c in z.countries],
+            cities=[ZoneOut.of(c) for c in z.cities],
+            top_customers=[CustomerFigureOut.of(c) for c in z.top_customers],
+        )  # fmt: skip
+
+
+class ExpenseIn(BaseModel):
+    spent_on: date
+    category: ExpenseCategory
+    label: str = Field(default="", max_length=120)
+    amount_minor: int = Field(gt=0, description="In the shop's currency, minor units")
+
+
+class ExpenseOut(BaseModel):
+    id: UUID
+    spent_on: date
+    category: ExpenseCategory
+    label: str
+    amount: MoneyModel
+
+    @classmethod
+    def of(cls, e: Expense) -> ExpenseOut:
+        return cls(id=e.id, spent_on=e.spent_on, category=e.category, label=e.label, amount=_money(e.amount))

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -179,6 +179,19 @@ class ReviewRow(Timestamped, Table, table=True):
     comment: str | None = Field(default=None, max_length=1000)
     hidden: bool = False
     created_at: datetime = Field(sa_type=DateTime(timezone=True))
+
+
+class ExpenseRow(Timestamped, Table, table=True):
+    __tablename__ = "expenses"
+
+    id: UUID = Field(primary_key=True)
+    shop_id: UUID = Field(index=True)
+    spent_on: date = Field(index=True)
+    category: str = Field(max_length=20)
+    label: str = Field(max_length=120)
+    amount: int
+    currency: str = Field(max_length=3)
+    created_by: UUID | None = None
 
 
 class PaymentRow(Timestamped, Table, table=True):

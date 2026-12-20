@@ -10,13 +10,13 @@ from __future__ import annotations
 import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Any
 from uuid import UUID, uuid5
 
-from gnango_kernel.errors import DomainError, NotFound
+from gnango_kernel.errors import DomainError, NotFound, PermissionDenied
 from gnango_kernel.events import AggregateRoot
 from gnango_kernel.ids import new_id
 from gnango_kernel.markets import Market
@@ -1080,6 +1080,55 @@ def public_name(name: str) -> str:
     if not parts:
         return "—"
     return parts[0][:30] if len(parts) == 1 else f"{parts[0][:30]} {parts[-1][0].upper()}."
+
+
+class FeatureNotInPlan(PermissionDenied):
+    """The shop's plan does not include this option (the analysis is part of the Business plan)."""
+
+    code = "PLAN_FEATURE_REQUIRED"
+
+
+ANALYTICS_FEATURE = "analytics"
+
+
+class ExpenseCategory(StrEnum):
+    RENT = "rent"
+    SALARIES = "salaries"
+    TRANSPORT = "transport"
+    MARKETING = "marketing"
+    UTILITIES = "utilities"  # electricity, water, internet, phone
+    TAXES = "taxes"
+    OTHER = "other"
+
+
+@dataclass
+class Expense:
+    """A charge of the shop (rent, salaries, transport…), entered by the owner: the "charges" of the monthly
+    analysis. Supplies are not entered here: they come from the stock."""
+
+    id: UUID
+    shop_id: UUID
+    spent_on: date
+    category: ExpenseCategory
+    label: str
+    amount: Money
+    created_by: UUID | None = None
+
+    @classmethod
+    def record(
+        cls,
+        *,
+        shop_id: UUID,
+        spent_on: date,
+        category: ExpenseCategory,
+        label: str,
+        amount: Money,
+        by: UUID,
+    ) -> Expense:
+        clean = (label or "").strip()[:120]
+        if amount.amount_minor <= 0:
+            raise DomainError("the amount of a charge must be positive", code="INVALID_EXPENSE")
+        return cls(new_id(), shop_id, spent_on, category, clean or category.value, amount, by)
 
 
 @dataclass

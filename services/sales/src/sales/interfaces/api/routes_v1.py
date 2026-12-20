@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -23,7 +24,9 @@ from gnango_web.pagination import Page, decode_cursor, encode_cursor
 from gnango_web.versioning import api_router
 
 from sales.application import admin_customers as ac
+from sales.application import analytics as an
 from sales.application import customers as cu
+from sales.application import expenses as ex
 from sales.application import news as nw
 from sales.application import orders as od
 from sales.application import reviews as rv
@@ -32,11 +35,16 @@ from sales.domain.model import Channel, OrderStatus, PaymentStatus
 from sales.interfaces.api.schemas import (
     AdminCustomerDetailOut,
     AdminCustomerOut,
+    AnalyticsOut,
     CancelIn,
     CourierIn,
     CustomerIn,
     CustomerOut,
     CustomerUpdateIn,
+    CustomerZonesOut,
+    ExpenseIn,
+    ExpenseOut,
+    MonthlyReportOut,
     NewsAudienceOut,
     NewsIn,
     NewsOut,
@@ -366,6 +374,111 @@ def list_sales(
         actor, channel=channel, customer_id=customer_id, after=decode_cursor(cursor), limit=limit
     )
     return _page(request, actor, items, limit, SaleOut)
+
+
+@router.get(
+    "/analytics",
+    response_model=AnalyticsOut,
+    tags=["sales"],
+    summary="The shop's analysis: revenue, best and worst sellers over a period (default: the last 30 days)",
+)
+def analytics(
+    request: Request,
+    actor: Actor = Depends(READ),
+    start: date | None = None,
+    end: date | None = None,
+) -> Response:
+    today = request.app.state.clock.now().date()
+    last = end or today
+    first = start or last - timedelta(days=29)
+    report = an.GetAnalytics(_uow(request))(
+        actor,
+        start=datetime.combine(first, time.min, tzinfo=UTC),
+        end=datetime.combine(last + timedelta(days=1), time.min, tzinfo=UTC),
+    )
+    return JSONResponse(
+        jsonable_encoder(AnalyticsOut.of(report)), headers={"Cache-Control": "private, max-age=60"}
+    )
+
+
+@router.get(
+    "/analytics/monthly",
+    response_model=MonthlyReportOut,
+    tags=["sales"],
+    summary="Month by month: revenue, VAT, charges, carts started/paid/abandoned (Business plan, owner)",
+)
+def analytics_monthly(
+    request: Request,
+    actor: Actor = Depends(require(Permission.COST_READ)),
+    months: int = Query(12, ge=1, le=24),
+) -> Response:
+    report = an.GetMonthlyReport(_uow(request))(actor, today=_clock(request).now().date(), months=months)
+    return JSONResponse(
+        jsonable_encoder(MonthlyReportOut.of(report)), headers={"Cache-Control": "private, max-age=60"}
+    )
+
+
+@router.get(
+    "/analytics/customers",
+    response_model=CustomerZonesOut,
+    tags=["sales"],
+    summary="Customers by country and city, amount spent, best customers (Business plan)",
+)
+def analytics_customers(
+    request: Request,
+    actor: Actor = Depends(READ),
+    start: date | None = None,
+    end: date | None = None,
+) -> Response:
+    last = end or _clock(request).now().date()
+    first = start or last - timedelta(days=364)
+    zones = an.GetCustomerZones(_uow(request))(
+        actor,
+        start=datetime.combine(first, time.min, tzinfo=UTC),
+        end=datetime.combine(last + timedelta(days=1), time.min, tzinfo=UTC),
+    )
+    return JSONResponse(
+        jsonable_encoder(CustomerZonesOut.of(zones)), headers={"Cache-Control": "private, max-age=60"}
+    )
+
+
+COSTS = require(Permission.COST_READ)
+
+
+@router.get(
+    "/expenses", response_model=list[ExpenseOut], tags=["sales"], summary="The shop's charges in a period"
+)
+def list_expenses(
+    request: Request, actor: Actor = Depends(COSTS), start: date | None = None, end: date | None = None
+) -> Response:
+    today = _clock(request).now().date()
+    first = start or today.replace(day=1) - timedelta(days=365)
+    items = ex.ListExpenses(_uow(request))(actor, start=first, end=(end or today) + timedelta(days=1))
+    return JSONResponse(
+        jsonable_encoder([ExpenseOut.of(e) for e in items]), headers={"Cache-Control": NO_STORE}
+    )
+
+
+@router.post(
+    "/expenses", status_code=201, response_model=ExpenseOut, tags=["sales"], summary="Record a charge"
+)
+def record_expense(body: ExpenseIn, request: Request, actor: Actor = Depends(COSTS)) -> Response:
+    e = ex.RecordExpense(_uow(request))(
+        actor,
+        spent_on=body.spent_on,
+        category=body.category,
+        label=body.label,
+        amount_minor=body.amount_minor,
+    )
+    return JSONResponse(
+        jsonable_encoder(ExpenseOut.of(e)), status_code=201, headers={"Cache-Control": NO_STORE}
+    )
+
+
+@router.delete("/expenses/{expense_id}", status_code=204, tags=["sales"], summary="Delete a charge")
+def delete_expense(expense_id: UUID, request: Request, actor: Actor = Depends(COSTS)) -> Response:
+    ex.DeleteExpense(_uow(request))(actor, expense_id)
+    return Response(status_code=204)
 
 
 @router.get("/sales/{sale_id}", response_model=SaleOut, tags=["sales"])

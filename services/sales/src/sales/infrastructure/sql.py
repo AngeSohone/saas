@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -22,6 +22,8 @@ from sales.domain.model import (
     Customer,
     DeliveryAddress,
     DeliveryOption,
+    Expense,
+    ExpenseCategory,
     Order,
     OrderLine,
     OrderStatus,
@@ -41,6 +43,7 @@ from sales.infrastructure.tables import (
     CategoryRefRow,
     CounterRow,
     CustomerRow,
+    ExpenseRow,
     OrderRow,
     PaymentRow,
     ProductRefRow,
@@ -341,6 +344,12 @@ class SqlCustomers(TrackingRepository):
         row = self._s.exec(stmt.with_for_update() if for_update else stmt).first()
         return self._track(_customer(row)) if row else None
 
+    def by_ids(self, ids: list[UUID]) -> list[Customer]:
+        if not ids:
+            return []
+        rows = self._s.exec(select(CustomerRow).where(col(CustomerRow.id).in_(ids))).all()
+        return [_customer(r) for r in rows]
+
     def same_person(self, phone: str) -> list[Customer]:
         rows = self._s.exec(select(CustomerRow).where(CustomerRow.phone == phone)).all()
         return [_customer(r) for r in rows]
@@ -516,6 +525,10 @@ class SqlOrders(TrackingRepository):
         if after:
             stmt = stmt.where(OrderRow.id < after)
         return [_order(r) for r in self._s.exec(stmt.order_by(col(OrderRow.id).desc()).limit(limit)).all()]
+
+    def created_between(self, start: datetime, end: datetime) -> list[Order]:
+        stmt = select(OrderRow).where(col(OrderRow.created_at) >= start, col(OrderRow.created_at) < end)
+        return [_order(r) for r in self._s.exec(stmt.order_by(col(OrderRow.created_at))).all()]
 
     def overdue(self, now: datetime, limit: int) -> list[Order]:
         stmt = (
@@ -756,6 +769,43 @@ class SqlSales(TrackingRepository):
             stmt = stmt.where(SaleRow.id < after)
         return [_sale(r) for r in self._s.exec(stmt.order_by(col(SaleRow.id).desc()).limit(limit)).all()]
 
+    def between(self, start: datetime, end: datetime) -> list[Sale]:
+        stmt = select(SaleRow).where(col(SaleRow.paid_at) >= start, col(SaleRow.paid_at) < end)
+        return [_sale(r) for r in self._s.exec(stmt.order_by(col(SaleRow.paid_at))).all()]
+
+
+class SqlExpenses:
+    def __init__(self, s: Session) -> None:
+        self._s = s
+
+    @staticmethod
+    def _of(r: ExpenseRow) -> Expense:
+        return Expense(
+            r.id, r.shop_id, r.spent_on, ExpenseCategory(r.category), r.label,
+            Money(r.amount, Currency(r.currency)), r.created_by,
+        )  # fmt: skip
+
+    def get(self, expense_id: UUID) -> Expense | None:
+        row = self._s.get(ExpenseRow, expense_id)
+        return self._of(row) if row else None
+
+    def add(self, e: Expense) -> None:
+        self._s.add(
+            ExpenseRow(
+                id=e.id, shop_id=e.shop_id, spent_on=e.spent_on, category=e.category.value, label=e.label,
+                amount=e.amount.amount_minor, currency=e.amount.currency.value, created_by=e.created_by,
+            )
+        )  # fmt: skip
+
+    def delete(self, expense_id: UUID) -> None:
+        row = self._s.get(ExpenseRow, expense_id)
+        if row:
+            self._s.delete(row)
+
+    def between(self, start: date, end: date) -> list[Expense]:
+        stmt = select(ExpenseRow).where(col(ExpenseRow.spent_on) >= start, col(ExpenseRow.spent_on) < end)
+        return [self._of(r) for r in self._s.exec(stmt.order_by(col(ExpenseRow.spent_on).desc())).all()]
+
 
 class SqlCounters:
     def __init__(self, s: Session) -> None:
@@ -784,6 +834,7 @@ class SqlSalesUow(SqlUnitOfWork):
         self.customers, self.orders = SqlCustomers(session), SqlOrders(session)
         self.payments, self.sales = SqlPayments(session), SqlSales(session)
         self.reviews = SqlReviews(session)
+        self.expenses = SqlExpenses(session)
         self.counters = SqlCounters(session)
         return [self.customers, self.orders, self.payments, self.sales]
 

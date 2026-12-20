@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import copy
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -17,6 +17,7 @@ from sales.domain.model import (
     CategoryRef,
     Channel,
     Customer,
+    Expense,
     Order,
     OrderStatus,
     Payment,
@@ -40,6 +41,7 @@ class _Store:
     payments: dict[UUID, Payment] = field(default_factory=dict)
     sales: dict[UUID, Sale] = field(default_factory=dict)
     reviews: dict[UUID, Review] = field(default_factory=dict)
+    expenses: dict[UUID, Expense] = field(default_factory=dict)
     counters: dict[tuple[UUID, str], int] = field(default_factory=dict)
 
 
@@ -159,6 +161,10 @@ class MemCustomers(_Scoped):
     def same_person(self, phone: str) -> list[Customer]:
         return [copy.deepcopy(c) for c in self._mine(self._st.customers) if c.phone == phone]
 
+    def by_ids(self, ids: list[UUID]) -> list[Customer]:
+        wanted = set(ids)
+        return [copy.deepcopy(c) for c in self._mine(self._st.customers) if c.id in wanted]
+
     def with_whatsapp_consent(self, *, limit: int) -> list[Customer]:
         found = [c for c in self._mine(self._st.customers) if c.whatsapp_consent.value == "granted"]
         return [copy.deepcopy(c) for c in sorted(found, key=lambda c: c.id, reverse=True)[:limit]]
@@ -270,6 +276,10 @@ class MemOrders(_Scoped):
         key = lambda o: o.delivered_at or o.shipped_at or o.paid_at or before  # noqa: E731
         return [copy.deepcopy(o) for o in sorted(due, key=key)][:limit]
 
+    def created_between(self, start: datetime, end: datetime) -> list[Order]:
+        found = [o for o in self._mine(self._st.orders) if start <= o.created_at < end]
+        return [copy.deepcopy(o) for o in sorted(found, key=lambda o: o.created_at)]
+
     def overdue(self, now: datetime, limit: int) -> list[Order]:
         due = [
             o
@@ -324,6 +334,33 @@ class MemSales(_Scoped):
         ]
         return _page(items, after, limit)
 
+    def between(self, start: datetime, end: datetime) -> list[Sale]:
+        return [copy.deepcopy(s) for s in self._mine(self._st.sales) if start <= s.paid_at < end]
+
+
+class MemExpenses:
+    def __init__(self, store: _Store, shop_id: UUID | None) -> None:
+        self._st, self._shop = store, shop_id
+
+    def get(self, expense_id: UUID) -> Expense | None:
+        found = self._st.expenses.get(expense_id)
+        ok = found and (self._shop is None or found.shop_id == self._shop)
+        return copy.deepcopy(found) if ok else None
+
+    def add(self, expense: Expense) -> None:
+        self._st.expenses[expense.id] = copy.deepcopy(expense)
+
+    def delete(self, expense_id: UUID) -> None:
+        self._st.expenses.pop(expense_id, None)
+
+    def between(self, start: date, end: date) -> list[Expense]:
+        mine = [
+            e
+            for e in self._st.expenses.values()
+            if (self._shop is None or e.shop_id == self._shop) and start <= e.spent_on < end
+        ]
+        return copy.deepcopy(sorted(mine, key=lambda e: e.spent_on, reverse=True))
+
 
 class MemCounters:
     def __init__(self, store: _Store) -> None:
@@ -355,6 +392,7 @@ class InMemorySalesUow(InMemoryUnitOfWork):
         self.customers, self.orders = MemCustomers(st, shop), MemOrders(st, shop)
         self.payments, self.sales = MemPayments(st, shop), MemSales(st, shop)
         self.reviews = MemReviews(st, shop)
+        self.expenses = MemExpenses(st, shop)
         return [self.customers, self.orders, self.payments, self.sales]
 
     def commit(self) -> None:
