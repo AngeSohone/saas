@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import logging
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from fastapi import BackgroundTasks, Depends, Request, Response
+from fastapi import BackgroundTasks, Depends, Query, Request, Response
 from gnango_kernel.permissions import Role
 from gnango_web.auth import Claims, current_claims
 from gnango_web.http_cache import NO_STORE, strong_etag
 from gnango_web.versioning import api_router
 
 from account.application import billing as billing_uc
+from account.application import earnings as earnings_uc
 from account.application import integrations as uc
 from account.application import plans as plans_uc
 from account.application import platform_shops as shops_uc
@@ -24,6 +28,9 @@ from account.interfaces.api.schemas import (
     AdminShopOut,
     AdminShopProductTypesIn,
     AdminShopRenameIn,
+    CountryEarningOut,
+    EarningLineOut,
+    EarningsOut,
     IntegrationOut,
     IntegrationPatchIn,
     PaymentOut,
@@ -395,3 +402,73 @@ def record_payment(
         reference=body.reference,
     )
     return _overview(request, operator, shop_id)
+
+
+def _day(value: date | None, default: date) -> datetime:
+    return datetime.combine(value or default, datetime.min.time(), tzinfo=UTC)
+
+
+@router.get(
+    "/admin/earnings",
+    response_model=EarningsOut,
+    summary="What Gnango received from the shops, per country and currency, VAT split: for tax filings",
+    description="`start` and `end` are days (end included); default: the current year. "
+    "`format=csv` downloads every payment line as a spreadsheet.",
+)
+def earnings(
+    request: Request,
+    start: date | None = None,
+    end: date | None = None,
+    country: str | None = Query(default=None, max_length=2),
+    format: str = Query(default="json", pattern="^(json|csv)$"),
+    operator: uc.Operator = Depends(_operator),
+) -> Response:
+    state = request.app.state
+    today = state.clock.now().date()
+    begin, until = _day(start, date(today.year, 1, 1)), _day(end, today) + timedelta(days=1)
+    report = earnings_uc.GetEarnings(state.uow_factory)(operator, start=begin, end=until, country=country)
+    if format == "csv":
+        out = io.StringIO()
+        writer = csv.writer(out)
+        writer.writerow(
+            [
+                "date",
+                "country",
+                "shop",
+                "plan",
+                "months",
+                "method",
+                "reference",
+                "currency",
+                "gross",
+                "vat",
+                "net",
+            ]
+        )
+        for x in report.lines:
+            div = 10**x.currency.exponent
+            writer.writerow(
+                [x.paid_at.date().isoformat(), x.country, x.shop_name, x.plan, x.months, x.method,
+                 x.reference or "", x.currency.value, x.gross / div, x.vat / div, x.net / div]
+            )  # fmt: skip
+        name = f"gnango-earnings-{begin.date()}-{(until - timedelta(days=1)).date()}.csv"
+        return Response(
+            out.getvalue(),
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": NO_STORE},
+        )
+    body = EarningsOut(
+        start=report.start,
+        end=report.end,
+        totals=[
+            CountryEarningOut(
+                vat_rate=t.vat_rate,
+                **{k: getattr(t, k) for k in ("country", "currency", "payments", "gross", "vat", "net")},
+            )
+            for t in report.totals
+        ],
+        lines=[EarningLineOut(**x.__dict__) for x in report.lines],
+    )
+    return Response(
+        body.model_dump_json(), media_type="application/json", headers={"Cache-Control": NO_STORE}
+    )

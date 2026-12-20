@@ -8,7 +8,10 @@ ADR-0010) with its identifier at the provider.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import re
+import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -22,6 +25,11 @@ from gnango_kernel.markets import Market
 from account.domain.events import PayoutAccountSubmitted, ShopReinstated, ShopSuspended, SubscriptionChanged
 
 TRIAL_DAYS = 30
+CONFIRM_WINDOW = timedelta(hours=24)  # how long the emailed link to confirm a payout account lives
+
+
+def _digest(secret: str) -> str:
+    return hashlib.sha256(secret.encode()).hexdigest()
 
 
 class SubscriptionRuleViolated(DomainError):
@@ -146,11 +154,13 @@ class PaymentAccounts:
     spi_merchant_id: str | None = None  # merchant id / SPI alias at the participant
     stripe_enabled: bool = False
     stripe_account_id: str | None = None  # connected account, acct_…
-    #: entered by the owner, waiting for a platform admin to check and enable it
+    #: entered by the owner, waiting for the owner to confirm it from the link emailed to them
     spi_pending: bool = False
     stripe_pending: bool = False
     submitted_at: datetime | None = None
     submitted_by: UUID | None = None
+    confirm_hash: str | None = None  # sha256 of the secret in the emailed link
+    confirm_expires_at: datetime | None = None
 
 
 @dataclass(eq=False)
@@ -330,21 +340,28 @@ class Subscription(AggregateRoot):
         self.change(now=now)  # publishes the new status and features
 
     # -- changes (owners) ---------------------------------------------------------
-    def submit_payout_account(self, *, now: datetime, by: UUID, account_id: str) -> None:
-        """The owner enters where the shop is paid. Payouts stop until an admin checks and enables it again:
-        a stolen owner session must not be able to redirect the shop's money silently."""
+    def submit_payout_account(
+        self, *, now: datetime, by: UUID, account_id: str, confirmation: bool = True
+    ) -> str | None:
+        """The owner enters where the shop is paid. Online payments stop until the owners confirm it from the
+        link emailed to them (a stolen session cannot redirect the money silently); no admin is involved.
+        Returns the link's secret, or None when it is active at once (`confirmation=False`: no email)."""
         provider = self.payout_provider
         current = self.payments.spi_merchant_id if provider == "spi" else self.payments.stripe_account_id
         enabled = self.payments.spi_enabled if provider == "spi" else self.payments.stripe_enabled
         if current == account_id.strip() and enabled:
-            return  # unchanged and already active
-        if provider == "spi":
-            self._set_spi(False, account_id)
-            self.payments.spi_pending = True
-        else:
-            self._set_stripe(False, account_id)
-            self.payments.stripe_pending = True
+            return None  # unchanged and already active
+        setter = self._set_spi if provider == "spi" else self._set_stripe
+        setter(not confirmation, account_id)
+        if confirmation:
+            if provider == "spi":
+                self.payments.spi_pending = True
+            else:
+                self.payments.stripe_pending = True
         self.payments.submitted_at, self.payments.submitted_by = now, by
+        secret = secrets.token_urlsafe(24) if confirmation else None
+        self.payments.confirm_hash = _digest(secret) if secret else None
+        self.payments.confirm_expires_at = now + CONFIRM_WINDOW if secret else None
         p = self.payments
         cleaned = (p.spi_merchant_id if provider == "spi" else p.stripe_account_id) or ""
         self.record(
@@ -357,7 +374,52 @@ class Subscription(AggregateRoot):
                 by=by,
             )
         )
-        self._changed(now)  # payments are off until an admin checks: sales stops offering online payment
+        self._changed(now)  # announced: sales stops offering online payment until it is confirmed
+        return secret
+
+    def attach_stripe_account(self, *, now: datetime, by: UUID, account_id: str) -> None:
+        """Gnango created the shop's Stripe account itself: it is attached, off until the owner finishes
+        Stripe's form (`activate_stripe_account`). Nothing to confirm by email: the owner typed nothing."""
+        if self.payout_provider != "stripe":
+            raise SubscriptionRuleViolated("this shop is paid through SPI, not Stripe", field="stripe")
+        self._set_stripe(False, account_id)
+        self.payments.submitted_at, self.payments.submitted_by = now, by
+        self.payments.confirm_hash = self.payments.confirm_expires_at = None
+        self._changed(now)
+
+    def activate_stripe_account(self, *, now: datetime) -> None:
+        if not self.payments.stripe_account_id:
+            raise SubscriptionRuleViolated("no Stripe account yet", field="stripe")
+        if self.payments.stripe_enabled:
+            return
+        self._set_stripe(True, None)
+        self._changed(now)
+
+    def payout_account_hint(self) -> str:
+        p = self.payments
+        cleaned = (p.spi_merchant_id if self.payout_provider == "spi" else p.stripe_account_id) or ""
+        return f"…{cleaned[-4:]}" if len(cleaned) > 6 else "…"
+
+    def confirm_payout_account(self, *, now: datetime, secret: str) -> None:
+        """The owner clicked the emailed link: the account becomes active. One use, limited in time."""
+        p = self.payments
+        pending = p.spi_pending or p.stripe_pending
+        if (
+            not pending
+            or not p.confirm_hash
+            or p.confirm_expires_at is None
+            or now >= p.confirm_expires_at
+            or not hmac.compare_digest(p.confirm_hash, _digest(secret))
+        ):
+            raise SubscriptionRuleViolated(
+                "this confirmation link is not valid any more: enter the account again", field="token"
+            )
+        if self.payout_provider == "spi":
+            self._set_spi(True, None)
+        else:
+            self._set_stripe(True, None)
+        p.confirm_hash = p.confirm_expires_at = None
+        self._changed(now)
 
     def _set_spi(self, enabled: bool, merchant_id: str | None) -> None:
         if merchant_id is not None:

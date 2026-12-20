@@ -35,6 +35,20 @@ class ShopCreateIn(BaseModel):
     currency: Currency | None = Field(default=None, description="Defaults from the market (XOF in UEMOA)")
 
 
+class BankIn(BaseModel):
+    holder: str = Field(min_length=2, max_length=80, description="Name of the account holder")
+    account: str = Field(min_length=8, max_length=50, description="IBAN (checked) or local account number")
+    bic: str | None = Field(default=None, max_length=11)
+    name: str | None = Field(default=None, max_length=80, description="Name of the bank")
+
+
+class BankOut(BaseModel):
+    holder: str
+    account: str
+    bic: str | None = None
+    name: str | None = None
+
+
 class ShopPatchIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     slug: str | None = Field(
@@ -67,6 +81,15 @@ class ShopPatchIn(BaseModel):
         description="Address of the logo, from `POST /products/photos` of the catalogue API",
     )
     clear_logo: bool = Field(default=False, description="true: remove the logo")
+    paypal: str | None = Field(
+        default=None, max_length=200, description="PayPal.me link or PayPal email: customers may pay there"
+    )
+    clear_paypal: bool = Field(default=False, description="true: stop offering PayPal")
+    bank: BankIn | None = Field(default=None, description="Bank account: customers may pay by transfer")
+    clear_bank: bool = Field(default=False, description="true: stop offering bank transfer")
+    siret: str | None = Field(
+        default=None, max_length=20, description="French SIRET (14 digits); empty text removes it"
+    )
 
 
 class MemberOut(BaseModel):
@@ -91,6 +114,9 @@ class ShopOut(BaseModel):
     express_fee: int | None = Field(description="Express delivery fee, minor units; null: not offered")
     product_types: list[str] = Field(description="What the shop sells (chosen when an admin opened it)")
     logo: str | None = Field(default=None, description="Address of the shop's logo")
+    paypal: str | None = Field(default=None, description="PayPal.me link or email customers can pay")
+    bank: BankOut | None = Field(default=None, description="Bank account customers can pay by transfer")
+    siret: str | None = Field(default=None, description="The shop's SIRET, 14 digits")
     version: int
 
     @classmethod
@@ -110,6 +136,9 @@ class ShopOut(BaseModel):
             express_fee=shop.express_fee,
             product_types=shop.product_types,
             logo=shop.logo,
+            siret=shop.siret,
+            paypal=shop.manual_payments.get("paypal"),
+            bank=BankOut(**shop.manual_payments["bank"]) if shop.manual_payments.get("bank") else None,
             version=shop.version,
         )
 
@@ -297,7 +326,9 @@ class PaymentAccountsOut(BaseModel):
     spi_merchant_id: str | None
     stripe_enabled: bool
     stripe_account_id: str | None
-    spi_pending: bool = Field(False, description="Entered by the owner, waiting for a platform admin")
+    spi_pending: bool = Field(
+        False, description="Entered by the owner, waiting for the owner to confirm the emailed link"
+    )
     stripe_pending: bool = False
     submitted_at: datetime | None = None
     provider: Literal["spi", "stripe"] = Field(description="How the shop is paid, by market (ADR-0010)")
@@ -574,3 +605,45 @@ class PortfolioOut(BaseModel):
 
     i18n: dict[str, dict[str, Any]]
     data: dict[str, Any]
+
+
+# --- earnings (tax summary) ----------------------------------------------------------------------------
+class CountryEarningOut(BaseModel):
+    country: str
+    currency: Currency
+    vat_rate: Decimal = Field(description="Standard VAT of the country, in percent")
+    payments: int
+    gross: int = Field(description="Received, VAT included, in minor units")
+    vat: int
+    net: int
+
+
+class EarningLineOut(BaseModel):
+    paid_at: datetime
+    shop_id: UUID
+    shop_name: str
+    country: str
+    currency: Currency
+    plan: str
+    months: int
+    method: str
+    reference: str | None
+    gross: int
+    vat: int
+    net: int
+
+
+class EarningsOut(BaseModel):
+    start: datetime
+    end: datetime
+    totals: list[CountryEarningOut]
+    lines: list[EarningLineOut]
+
+
+class StripeOnboardingOut(BaseModel):
+    url: str = Field(description="Stripe's form: identity and bank account, then back to the app")
+
+
+class StripeStatusOut(BaseModel):
+    ready: bool = Field(description="Stripe accepts card payments for this shop")
+    subscription: SubscriptionOut

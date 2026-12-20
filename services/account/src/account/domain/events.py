@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from gnango_kernel.events import DomainEvent
@@ -41,6 +42,7 @@ class ShopUpdated(DomainEvent):
     slug: str = ""  # additive field (still v1): the shop's subdomain
     product_types: list[str] = field(default_factory=list)  # additive (still v1)
     logo: str | None = None  # additive (still v1): the shop's logo
+    manual_payments: dict[str, Any] = field(default_factory=dict)  # additive (still v1): PayPal, bank account
 
 
 @dataclass(frozen=True, kw_only=True)

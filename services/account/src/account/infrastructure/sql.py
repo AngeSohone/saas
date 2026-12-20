@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -49,6 +50,8 @@ def _to_shop(row: ShopRow, members: list[MemberRow]) -> Shop:
         free_delivery_from=row.free_delivery_from,
         express_fee=row.express_fee,
         logo=row.logo,
+        manual_payments=dict(row.manual_payments or {}),
+        siret=row.siret,
         product_types=list(row.product_types or []),
         members=[Member(m.user_id, m.email, Role(m.role), m.active) for m in members],
         version=row.version,
@@ -114,6 +117,8 @@ class SqlShopRepository(TrackingRepository):
         row.delivery_fee, row.free_delivery_from = shop.delivery_fee, shop.free_delivery_from
         row.express_fee = shop.express_fee
         row.logo = shop.logo
+        row.manual_payments = dict(shop.manual_payments)
+        row.siret = shop.siret
         row.product_types = list(shop.product_types)
         row.version = shop.version = shop.version + 1
         self._s.add(row)
@@ -272,6 +277,8 @@ def _to_subscription(row: SubscriptionRow, market) -> Subscription:  # type: ign
             stripe_pending=row.stripe_pending,
             submitted_at=row.payout_submitted_at,
             submitted_by=row.payout_submitted_by,
+            confirm_hash=row.payout_confirm_hash,
+            confirm_expires_at=row.payout_confirm_expires_at,
         ),
         suspension=Suspension(
             reason=SuspensionReason(row.suspension_reason),
@@ -294,6 +301,7 @@ def _write_subscription(row: SubscriptionRow, sub: Subscription) -> None:
     row.stripe_enabled, row.stripe_account_id = p.stripe_enabled, p.stripe_account_id
     row.spi_pending, row.stripe_pending = p.spi_pending, p.stripe_pending
     row.payout_submitted_at, row.payout_submitted_by = p.submitted_at, p.submitted_by
+    row.payout_confirm_hash, row.payout_confirm_expires_at = p.confirm_hash, p.confirm_expires_at
     s = sub.suspension
     row.suspension_reason = s.reason.value if s else None
     row.suspension_note, row.suspended_at, row.suspended_by = (
@@ -383,6 +391,18 @@ class SqlPaymentRepository(TrackingRepository):
             select(SubscriptionPaymentRow)
             .where(SubscriptionPaymentRow.shop_id == shop_id)
             .order_by(col(SubscriptionPaymentRow.created_at).desc())
+        ).all()
+        return [_to_payment(r) for r in rows]
+
+    def paid_between(self, start: datetime, end: datetime) -> list[SubscriptionPayment]:
+        rows = self._s.exec(
+            select(SubscriptionPaymentRow)
+            .where(
+                SubscriptionPaymentRow.status == PaymentStatus.PAID.value,
+                col(SubscriptionPaymentRow.paid_at) >= start,
+                col(SubscriptionPaymentRow.paid_at) < end,
+            )
+            .order_by(col(SubscriptionPaymentRow.paid_at))
         ).all()
         return [_to_payment(r) for r in rows]
 

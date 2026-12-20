@@ -16,17 +16,32 @@ from gnango_web.telemetry import instrument_sqlalchemy
 from sqlalchemy import text
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from account.application.integrations import LoadCredentials
 from account.application.plans import REFRESH_SECONDS, LoadPlanSettings
+from account.domain.integrations import Provider
 from account.infrastructure.identity import KeycloakProvisioner, NoProvisioner
 from account.infrastructure.mailer import NoMailer, SmtpInvitationMailer
 from account.infrastructure.payments import NoGateway, SandboxGateway
 from account.infrastructure.secrets import FernetSecretBox
 from account.infrastructure.sql import sql_uow_factory
+from account.infrastructure.stripe_connect import StripeConnect
 from account.interfaces.api.admin_v1 import router as admin_router
 from account.interfaces.api.routes_v1 import router
 from account.settings import AccountSettings
 
 log = logging.getLogger(__name__)
+
+
+def build_stripe_connect(uow_factory: Any, secret_box: Any, settings: AccountSettings) -> Any:
+    """Creates the shops' Stripe accounts with the key an admin set in the Stripe integration."""
+    box = secret_box or FernetSecretBox(settings.encryption_keys)
+    load = LoadCredentials(uow_factory, box)
+
+    def secret_key() -> str | None:
+        credentials = load(Provider.STRIPE)
+        return credentials.get("secret_key") if credentials else None
+
+    return StripeConnect(secret_key)
 
 
 def build_mailer(settings: AccountSettings) -> Any:
@@ -64,6 +79,7 @@ def build_app(
     payment_gateway: Any = None,
     mailer: Any = None,
     provisioner: Any = None,
+    stripe_connect: Any = None,
 ) -> FastAPI:
     settings = settings or AccountSettings()
     readiness = []
@@ -88,6 +104,7 @@ def build_app(
             "clock": clock or SystemClock(),
             "secret_box": secret_box or FernetSecretBox(settings.encryption_keys),
             "mailer": mailer or build_mailer(settings),
+            "stripe_connect": stripe_connect or build_stripe_connect(uow_factory, secret_box, settings),
             "provisioner": provisioner or build_provisioner(settings),
             "payment_gateway": payment_gateway
             or (SandboxGateway(settings.web_app_url) if settings.payments_sandbox else NoGateway()),

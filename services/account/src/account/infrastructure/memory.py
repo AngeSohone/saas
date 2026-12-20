@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import copy
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
 from gnango_db.uow import InMemoryUnitOfWork, TrackingRepository
 from gnango_kernel.errors import VersionConflict
 
-from account.domain.billing import SubscriptionPayment
+from account.domain.billing import PaymentStatus, SubscriptionPayment
 from account.domain.integrations import PlatformIntegration, Provider
 from account.domain.model import Invitation, InvitationStatus, Shop
 from account.domain.subscriptions import Subscription
@@ -153,6 +154,14 @@ class InMemoryPaymentRepository(TrackingRepository):
     def for_shop(self, shop_id: UUID) -> list[SubscriptionPayment]:
         mine = [copy.deepcopy(p) for p in self._s.payments.values() if p.shop_id == shop_id]
         return sorted(mine, key=lambda p: p.created_at, reverse=True)
+
+    def paid_between(self, start: datetime, end: datetime) -> list[SubscriptionPayment]:
+        found = [
+            copy.deepcopy(p)
+            for p in self._s.payments.values()
+            if p.status is PaymentStatus.PAID and p.paid_at and start <= p.paid_at < end
+        ]
+        return sorted(found, key=lambda p: p.paid_at or start)
 
     def add(self, payment: SubscriptionPayment) -> None:
         payment.version = 1

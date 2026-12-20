@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from gnango_kernel.clock import Clock, SystemClock
@@ -93,6 +94,11 @@ class UpdateShop:
         clear_express: bool = False,
         logo: str | None = None,
         clear_logo: bool = False,
+        paypal: str | None = None,
+        clear_paypal: bool = False,
+        bank: dict[str, Any] | None = None,
+        clear_bank: bool = False,
+        siret: str | None = None,
     ) -> Shop:
         actor.require(Permission.SHOP_SETTINGS_WRITE)
         if slug is not None:
@@ -119,6 +125,11 @@ class UpdateShop:
                 clear_express=clear_express,
                 logo=logo,
                 clear_logo=clear_logo,
+                paypal=paypal,
+                clear_paypal=clear_paypal,
+                bank=bank,
+                clear_bank=clear_bank,
+                siret=siret,
             )
             uow.shops.save(shop)
             uow.commit()
@@ -295,20 +306,137 @@ class GetMySubscription:
 @dataclass(frozen=True)
 class SubmitPayoutAccount:
     """The owner enters the account the shop is paid on (SPI merchant id or Stripe acct_, by market).
-    It stays pending, payouts off, until a platform admin checks and enables it."""
+    Online payments stay off until the owners confirm it from the link emailed to them: no admin involved.
+    Without SMTP (development) nothing could be sent, so the account is active at once."""
 
     uow: UowFactory
     clock: Clock = field(default_factory=SystemClock)
+    mailer: Any = None
+    web_app_url: str = ""
 
     def __call__(self, actor: Actor, *, account_id: str, expected_version: int) -> Subscription:
         actor.require(Permission.PAYOUTS_MANAGE)
+        emails: list[str] = []
         with self.uow(actor.shop_id) as uow:
             subscription = uow.subscriptions.get(actor.shop_id)
             if subscription is None:
                 raise NotFound("this shop has no subscription")
             if subscription.version != expected_version:
                 raise VersionConflict(f"subscription was modified (current version {subscription.version})")
-            subscription.submit_payout_account(now=self.clock.now(), by=actor.user_id, account_id=account_id)
+            shop = uow.shops.get(actor.shop_id)
+            emails = sorted(
+                {
+                    m.email
+                    for m in (shop.members if shop else [])
+                    if m.active and m.role is Role.OWNER and m.email
+                }
+            )
+            secret = subscription.submit_payout_account(
+                now=self.clock.now(),
+                by=actor.user_id,
+                account_id=account_id,
+                confirmation=bool(self.mailer and self.mailer.enabled and emails),
+            )
+            uow.subscriptions.save(subscription)
+            uow.commit()
+            name, provider, hint = (
+                (shop.name if shop else ""),
+                subscription.payout_provider,
+                subscription.payout_account_hint(),
+            )
+        if secret:
+            link = f"{self.web_app_url.rstrip('/')}/payout/confirm/{actor.shop_id}.{secret}"
+            for to in emails:
+                self.mailer.send_payout_confirmation(
+                    to=to, shop_name=name, provider=provider, hint=hint, link=link, language="fr"
+                )
+        return subscription
+
+
+@dataclass(frozen=True)
+class ConfirmPayoutAccount:
+    """The owner opened the emailed link (`<shop id>.<secret>`): the account is active. The link itself is the
+    proof, so the call is public; it works once and for 24 hours."""
+
+    uow: UowFactory
+    clock: Clock = field(default_factory=SystemClock)
+
+    def __call__(self, token: str) -> Subscription:
+        shop, _, secret = token.partition(".")
+        try:
+            shop_id = UUID(shop)
+        except ValueError:
+            raise NotFound("unknown confirmation link") from None
+        with self.uow(shop_id) as uow:
+            subscription = uow.subscriptions.get(shop_id)
+            if subscription is None or not secret:
+                raise NotFound("unknown confirmation link")
+            subscription.confirm_payout_account(now=self.clock.now(), secret=secret)
             uow.subscriptions.save(subscription)
             uow.commit()
         return subscription
+
+
+@dataclass(frozen=True)
+class StartStripeOnboarding:
+    """The owner asks to take card payments: Gnango creates the shop's Stripe account (once) and returns the
+    address of Stripe's form, where the owner gives identity and bank account (IBAN) details."""
+
+    uow: UowFactory
+    connect: Any
+    clock: Clock = field(default_factory=SystemClock)
+    web_app_url: str = ""
+
+    def __call__(self, actor: Actor) -> str:
+        actor.require(Permission.PAYOUTS_MANAGE)
+        with self.uow(actor.shop_id) as uow:
+            subscription = uow.subscriptions.get(actor.shop_id)
+            shop = uow.shops.get(actor.shop_id)
+            if subscription is None or shop is None:
+                raise NotFound("shop not found")
+            account_id = subscription.payments.stripe_account_id
+            if not account_id:
+                if subscription.payout_provider != "stripe":
+                    raise PermissionDenied("this shop is paid through SPI, not Stripe")
+                email = next((m.email for m in shop.members if m.role is Role.OWNER and m.active), None)
+                account_id = self.connect.create_account(
+                    shop_id=str(shop.id), country=shop.country.upper(), email=email, name=shop.name
+                )
+                subscription.attach_stripe_account(
+                    now=self.clock.now(), by=actor.user_id, account_id=account_id
+                )
+                uow.subscriptions.save(subscription)
+                uow.commit()
+        base = self.web_app_url.rstrip("/")
+        return str(
+            self.connect.onboarding_link(
+                account_id,
+                return_url=f"{base}/connect/stripe/return",
+                refresh_url=f"{base}/connect/stripe/refresh",
+            )
+        )
+
+
+@dataclass(frozen=True)
+class FinishStripeOnboarding:
+    """The owner came back from Stripe's form: card payments turn on if Stripe says the account is ready."""
+
+    uow: UowFactory
+    connect: Any
+    clock: Clock = field(default_factory=SystemClock)
+
+    def __call__(self, actor: Actor) -> tuple[bool, Subscription]:
+        actor.require(Permission.PAYOUTS_MANAGE)
+        with self.uow(actor.shop_id) as uow:
+            subscription = uow.subscriptions.get(actor.shop_id)
+            if subscription is None:
+                raise NotFound("shop not found")
+            account_id = subscription.payments.stripe_account_id
+            if not account_id:
+                return False, subscription
+            ready = bool(self.connect.is_ready(account_id))
+            if ready and not subscription.payments.stripe_enabled:
+                subscription.activate_stripe_account(now=self.clock.now())
+                uow.subscriptions.save(subscription)
+                uow.commit()
+        return ready, subscription

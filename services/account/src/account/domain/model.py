@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
+from typing import Any
+from urllib.parse import urlparse
 from uuid import UUID
 
 from gnango_kernel.errors import AlreadyExists, DomainError, NotFound, PermissionDenied
@@ -90,6 +93,9 @@ class Shop(AggregateRoot):
     tax_rate: Decimal
     slug: str = ""  # the shop's subdomain (`<slug>.example.com`), unique across the platform
     logo: str | None = None  # address of the logo image (uploaded by the owner), shown on the public pages
+    # how the owner is paid directly, without a Gnango account: {"paypal": ..., "bank": {holder, ...}}
+    manual_payments: dict[str, Any] = field(default_factory=dict)
+    siret: str | None = None  # French company number (14 digits), shown to customers on receipts
     languages: list[str] = field(default_factory=lambda: ["fr", "en"])
     return_window_days: int = 7
     # delivery of online orders, in minor units of the shop currency: the fee, and the order amount from
@@ -231,7 +237,24 @@ class Shop(AggregateRoot):
         clear_express: bool = False,
         logo: str | None = None,
         clear_logo: bool = False,
+        paypal: str | None = None,
+        clear_paypal: bool = False,
+        bank: dict[str, Any] | None = None,
+        clear_bank: bool = False,
+        siret: str | None = None,
     ) -> None:
+        if siret is not None:
+            self.siret = check_siret(siret) if siret.strip() else None  # empty: remove
+        manual = dict(self.manual_payments)
+        if clear_paypal:
+            manual.pop("paypal", None)
+        elif paypal is not None:
+            manual["paypal"] = check_paypal(paypal)
+        if clear_bank:
+            manual.pop("bank", None)
+        elif bank is not None:
+            manual["bank"] = check_bank(**bank)
+        self.manual_payments = manual
         if clear_logo:
             self.logo = None
         elif logo is not None:
@@ -295,6 +318,7 @@ class Shop(AggregateRoot):
                 market=self.market,
                 product_types=list(self.product_types),
                 logo=self.logo,
+                manual_payments=dict(self.manual_payments),
             )
         )
 
@@ -412,3 +436,65 @@ class Invitation(AggregateRoot):
         if self.status is not InvitationStatus.PENDING:
             raise InvitationInvalid(f"invitation is {self.status}")
         self.status = InvitationStatus.REVOKED
+
+
+def check_siret(value: str) -> str:
+    """A French SIRET: 14 digits (spaces allowed) that pass the Luhn check (La Poste's SIREN 356000000 has
+    its own rule: the digit sum is a multiple of 5)."""
+    digits = re.sub(r"[\s.]", "", value)
+    if not re.fullmatch(r"\d{14}", digits):
+        raise DomainError("a SIRET has 14 digits", code="INVALID_SIRET")
+    total = sum(
+        (d * 2 - 9 if d * 2 > 9 else d * 2) if i % 2 == 0 else d for i, d in enumerate(map(int, digits))
+    )
+    valid = sum(map(int, digits)) % 5 == 0 if digits.startswith("356000000") else total % 10 == 0
+    if not valid:
+        raise DomainError("this SIRET is not valid: check the digits", code="INVALID_SIRET")
+    return digits
+
+
+# --- manual payment details (PayPal, bank account) -------------------------------------------------------
+_EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,200}\.[A-Za-z]{2,}$")
+_PAYPAL_HOSTS = frozenset({"paypal.me", "www.paypal.me", "paypal.com", "www.paypal.com"})
+
+
+def check_paypal(value: str) -> str:
+    """A PayPal.me link or the PayPal account's email: where customers send the money."""
+    value = value.strip()
+    if _EMAIL.match(value):
+        return value.lower()
+    parsed = urlparse(value)
+    if parsed.scheme == "https" and parsed.hostname in _PAYPAL_HOSTS and len(value) <= 200:
+        return value
+    raise DomainError("give a PayPal.me link or your PayPal email", code="INVALID_PAYPAL")
+
+
+def _iban_ok(compact: str) -> bool:
+    rearranged = compact[4:] + compact[:4]
+    digits = "".join(str(int(c, 36)) for c in rearranged)
+    return int(digits) % 97 == 1
+
+
+def check_bank(
+    *, holder: str, account: str, bic: str | None = None, name: str | None = None
+) -> dict[str, str]:
+    """The shop's bank account: holder, IBAN (checked) or local account number (RIB), optional BIC."""
+    holder = " ".join(holder.split())
+    if not 2 <= len(holder) <= 80:
+        raise DomainError("the account holder's name is required", code="INVALID_BANK_HOLDER")
+    compact = re.sub(r"[\s-]", "", account).upper()
+    if not re.fullmatch(r"[A-Z0-9]{8,34}", compact):
+        raise DomainError(
+            "the account number must have 8 to 34 letters and digits", code="INVALID_BANK_ACCOUNT"
+        )
+    if re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]{11,30}", compact) and not _iban_ok(compact):
+        raise DomainError("this IBAN is not valid: check its digits", code="INVALID_IBAN")
+    out = {"holder": holder, "account": compact}
+    if bic and bic.strip():
+        code = bic.strip().upper()
+        if not re.fullmatch(r"[A-Z0-9]{8}([A-Z0-9]{3})?", code):
+            raise DomainError("the BIC has 8 or 11 characters", code="INVALID_BIC")
+        out["bic"] = code
+    if name and name.strip():
+        out["name"] = " ".join(name.split())[:80]
+    return out

@@ -84,30 +84,35 @@ def test_user_limit_of_the_plan():
     sub.check_users(500)
 
 
-def test_owner_payout_account_waits_for_an_admin_and_any_change_pauses_payouts():
+def test_owner_payout_account_waits_for_the_owner_to_confirm_the_emailed_link():
     owner = new_id()
     sub = trial(Market.UEMOA)
     sub.pull_events()
-    sub.submit_payout_account(now=NOW, by=owner, account_id=" MERCH-CI-0042 ")
+    secret = sub.submit_payout_account(now=NOW, by=owner, account_id=" MERCH-CI-0042 ")
     p = sub.payments
-    assert sub.payout_provider == "spi" and p.spi_merchant_id == "MERCH-CI-0042"
-    assert p.spi_pending and not p.spi_enabled and p.submitted_by == owner
-    event = sub.pull_events()[0].payload()
+    assert secret and sub.payout_provider == "spi" and p.spi_merchant_id == "MERCH-CI-0042"
+    assert p.spi_pending and not p.spi_enabled and "payments.spi" not in sub.features(NOW)
+    assert secret not in (p.confirm_hash or "")  # only a digest is kept
+    event = next(e for e in sub.pull_events() if e.TYPE != "account.subscription.changed.v1").payload()
     assert event["provider"] == "spi" and event["account_hint"] == "…0042"  # never the full id
 
-    sub.change(
-        now=NOW, spi=(True, None), plan=Plan.STANDARD, period_end=NOW + timedelta(days=30)
-    )  # admin checks it
-    assert p.spi_enabled and not p.spi_pending
-    sub.submit_payout_account(now=NOW, by=owner, account_id="MERCH-CI-0042")  # same account: nothing changes
-    assert p.spi_enabled
-    assert "payments.spi" in sub.features(NOW)
-    sub.pull_events()
-    sub.submit_payout_account(now=NOW, by=owner, account_id="MERCH-CI-9999")  # new account: paused again
+    with pytest.raises(SubscriptionRuleViolated):
+        sub.confirm_payout_account(now=NOW, secret="wrong")
+    with pytest.raises(SubscriptionRuleViolated):
+        sub.confirm_payout_account(now=NOW + timedelta(hours=25), secret=secret)  # too late
+    sub.confirm_payout_account(now=NOW + timedelta(hours=1), secret=secret)
+    assert p.spi_enabled and not p.spi_pending and "payments.spi" in sub.features(NOW)
+    with pytest.raises(SubscriptionRuleViolated):
+        sub.confirm_payout_account(now=NOW, secret=secret)  # one use
+
+    assert sub.submit_payout_account(now=NOW, by=owner, account_id="MERCH-CI-0042") is None  # unchanged
+    assert sub.submit_payout_account(now=NOW, by=owner, account_id="MERCH-CI-9999")  # a new one: paused again
     assert not p.spi_enabled and p.spi_pending
-    # announced, so sales stops offering online payment right away
-    changed = [e.payload() for e in sub.pull_events() if e.TYPE == "account.subscription.changed.v1"]
-    assert changed and "payments.spi" not in changed[-1]["features"]
+    # without a mailbox to ask, it is active at once
+    assert (
+        sub.submit_payout_account(now=NOW, by=owner, account_id="MERCH-CI-1111", confirmation=False) is None
+    )
+    assert p.spi_enabled and not p.spi_pending
 
 
 def test_shops_outside_the_uemoa_enter_a_stripe_connected_account():
@@ -172,16 +177,16 @@ def test_months_are_added_on_the_calendar():
     assert add_months(datetime(2026, 12, 4, tzinfo=UTC), 12) == datetime(2027, 12, 4, tzinfo=UTC)
 
 
-def test_every_plan_including_the_starter_demo_can_take_online_payments_once_the_account_is_checked():
-    for market, enable, feature in (
-        (Market.UEMOA, {"spi": (True, None)}, "payments.spi"),
-        (Market.EUROPE, {"stripe": (True, None)}, "payments.stripe"),
+def test_every_plan_including_the_starter_demo_takes_online_payments_once_the_owner_gives_the_account():
+    for market, feature in (
+        (Market.UEMOA, "payments.spi"),
+        (Market.EUROPE, "payments.stripe"),
     ):
         sub = trial(market)
         assert sub.plan is Plan.STARTER
-        sub.submit_payout_account(
+        secret = sub.submit_payout_account(
             now=NOW, by=new_id(), account_id="MERCH-0042" if feature.endswith("spi") else "acct_1A2b3C4d5E"
         )
-        assert feature not in sub.features(NOW)  # nothing before an admin checks the account
-        sub.change(now=NOW, **enable)
+        assert feature not in sub.features(NOW)  # nothing before the owner confirms
+        sub.confirm_payout_account(now=NOW, secret=str(secret))
         assert feature in sub.features(NOW)

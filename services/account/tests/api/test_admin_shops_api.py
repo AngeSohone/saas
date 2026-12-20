@@ -162,7 +162,7 @@ def test_plans_catalogue(client, admin):
     assert plans["business"]["max_users"] is None and "social.tiktok" in plans["business"]["features"]
 
 
-def test_owner_enters_the_payout_account_and_the_admin_enables_it(client, tokens, admin):
+def test_owner_enters_the_payout_account_then_confirms_it_from_the_emailed_link(client, tokens, admin):
     created = open_shop(client, admin, country="CI")
     token = created["invitation_url"].rsplit("/", 1)[1]
     client.post(f"/api/v1/invitations/{token}/accept", headers=user(tokens, AWA, OWNER_EMAIL))
@@ -178,20 +178,13 @@ def test_owner_enters_the_payout_account_and_the_admin_enables_it(client, tokens
     )
     assert r.status_code == 200, r.text
     pay = r.json()["payments"]
-    assert pay["spi_pending"] and not pay["spi_enabled"] and pay["spi_merchant_id"] == "MERCH-CI-0042"
+    # no SMTP in this test: nothing could be emailed, so the account is active at once
+    assert pay["spi_enabled"] and not pay["spi_pending"] and pay["spi_merchant_id"] == "MERCH-CI-0042"
+    assert client.post(f"/api/v1/meta/payout-confirmations/{shop_id}.nope").status_code in (404, 422)
 
     vendor = auth_headers(tokens, KOFI, shop_id=shop_id, role=Role.VENDOR)
     forbidden = client.put("/api/v1/shop/payout-account", json=body, headers=vendor | {"If-Match": '"2"'})
     assert forbidden.status_code == 403  # only owners decide where the money goes
-
-    overview = client.get(f"/api/v1/admin/shops/{shop_id}", headers=admin).json()
-    assert overview["subscription"]["payments"]["spi_pending"]
-    enabled = client.patch(
-        f"/api/v1/admin/shops/{shop_id}/subscription", headers=admin, json={"spi": {"enabled": True}}
-    )
-    assert enabled.status_code == 200, enabled.text
-    pay = enabled.json()["subscription"]["payments"]
-    assert pay["spi_enabled"] and not pay["spi_pending"]
 
 
 def _owned_shop(client, tokens, admin, country="CI"):
@@ -282,6 +275,18 @@ def test_admin_records_a_payment_received_and_the_shop_reopens(client, tokens, a
     )
     owner_billing = auth_headers(tokens, AWA, shop_id=shop_id, role=Role.OWNER)
     assert client.get("/api/v1/shop/billing", headers=owner_billing).json()["method"] == "stripe"
+
+    # the same payment feeds the tax summary of its shop's country: 54.90 EUR, VAT included at France's 20 %
+    report = client.get("/api/v1/admin/earnings", headers=admin)
+    assert report.status_code == 200, report.text
+    [total] = report.json()["totals"]
+    assert (total["country"], total["currency"], total["payments"]) == ("FR", "EUR", 1)
+    assert (total["gross"], total["vat"], total["net"]) == (5490, 915, 4575)
+    assert client.get("/api/v1/admin/earnings?country=SN", headers=admin).json()["totals"] == []
+    csv = client.get("/api/v1/admin/earnings?format=csv", headers=admin)
+    assert csv.headers["content-type"].startswith("text/csv") and "VIR-2026-118" in csv.text
+    assert "54.9,9.15,45.75" in csv.text
+    assert client.get("/api/v1/admin/earnings", headers=owner_billing).status_code == 403
 
 
 def test_a_shop_opened_by_an_admin_gives_its_owner_every_feature_by_default(client, tokens, admin):

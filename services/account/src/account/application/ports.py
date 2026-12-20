@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Protocol, Self
 from uuid import UUID
 
@@ -45,6 +46,10 @@ class SubscriptionRepository(Protocol):
 class PaymentRepository(Protocol):
     def get(self, payment_id: UUID) -> SubscriptionPayment | None: ...
     def for_shop(self, shop_id: UUID) -> list[SubscriptionPayment]: ...
+    def paid_between(self, start: datetime, end: datetime) -> list[SubscriptionPayment]:
+        """Every shop's paid payments with `start <= paid_at < end` (needs a system unit of work)."""
+        ...
+
     def add(self, payment: SubscriptionPayment) -> None: ...
     def save(self, payment: SubscriptionPayment) -> None: ...
 
@@ -119,6 +124,20 @@ class InvitationMailer(Protocol):
         language: str,
         expires_in_days: int,
         temporary_password: str | None = None,
+    ) -> None: ...
+
+
+class StripeConnectPort(Protocol):
+    def create_account(self, *, shop_id: str, country: str, email: str | None, name: str) -> str: ...
+    def onboarding_link(self, account_id: str, *, return_url: str, refresh_url: str) -> str: ...
+    def is_ready(self, account_id: str) -> bool: ...
+
+
+class PayoutMailer(Protocol):
+    enabled: bool
+
+    def send_payout_confirmation(
+        self, *, to: str, shop_name: str, provider: str, hint: str, link: str, language: str
     ) -> None: ...
 
 

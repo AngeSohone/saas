@@ -42,6 +42,8 @@ from account.interfaces.api.schemas import (
     ShopOut,
     ShopPatchIn,
     StartPaymentIn,
+    StripeOnboardingOut,
+    StripeStatusOut,
     SubscriptionOut,
 )
 
@@ -132,14 +134,56 @@ def shop_subscription(
     "/shop/payout-account",
     response_model=SubscriptionOut,
     summary="Owner: the account the shop is paid on (SPI or Stripe by market); requires If-Match",
-    description="Payouts stay off until a platform admin checks the account and enables it.",
+    description="Online payments stay off until an owner confirms from the emailed link.",
 )
 def put_payout_account(
     body: PayoutAccountIn, request: Request, actor: Actor = Depends(require(Permission.PAYOUTS_MANAGE))
 ) -> SubscriptionOut:
-    subscription = uc.SubmitPayoutAccount(_uow(request), request.app.state.clock)(
-        actor, account_id=body.account_id, expected_version=expected_version(request)
-    )
+    subscription = uc.SubmitPayoutAccount(
+        _uow(request),
+        request.app.state.clock,
+        request.app.state.mailer,
+        request.app.state.settings.web_app_url,
+    )(actor, account_id=body.account_id, expected_version=expected_version(request))
+    return SubscriptionOut.of(subscription, request.app.state.clock.now())
+
+
+@router.post(
+    "/shop/stripe/onboarding",
+    response_model=StripeOnboardingOut,
+    summary="Owner: start taking card payments. Creates the shop's Stripe account and returns Stripe's form",
+)
+def start_stripe_onboarding(
+    request: Request, actor: Actor = Depends(require(Permission.PAYOUTS_MANAGE))
+) -> StripeOnboardingOut:
+    state = request.app.state
+    url = uc.StartStripeOnboarding(
+        _uow(request), state.stripe_connect, state.clock, state.settings.web_app_url
+    )(actor)
+    return StripeOnboardingOut(url=url)
+
+
+@router.post(
+    "/shop/stripe/onboarding/check",
+    response_model=StripeStatusOut,
+    summary="Owner: back from Stripe's form: card payments turn on once Stripe says the account is ready",
+)
+def check_stripe_onboarding(
+    request: Request, actor: Actor = Depends(require(Permission.PAYOUTS_MANAGE))
+) -> StripeStatusOut:
+    state = request.app.state
+    ready, subscription = uc.FinishStripeOnboarding(_uow(request), state.stripe_connect, state.clock)(actor)
+    return StripeStatusOut(ready=ready, subscription=SubscriptionOut.of(subscription, state.clock.now()))
+
+
+@router.post(
+    "/meta/payout-confirmations/{token}",
+    response_model=SubscriptionOut,
+    summary="Open the emailed link: the shop's new payout account becomes active (public, once, 24 h)",
+    tags=["meta"],
+)
+def confirm_payout_account(token: str, request: Request) -> SubscriptionOut:
+    subscription = uc.ConfirmPayoutAccount(_uow(request), request.app.state.clock)(token)
     return SubscriptionOut.of(subscription, request.app.state.clock.now())
 
 

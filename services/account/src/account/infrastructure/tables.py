@@ -31,6 +31,8 @@ class ShopRow(Timestamped, Table, table=True):
     free_delivery_from: int | None = None
     express_fee: int | None = None
     logo: str | None = Field(default=None, max_length=512)
+    manual_payments: dict[str, Any] = Field(default_factory=dict, sa_type=JSON)
+    siret: str | None = Field(default=None, max_length=14)
     product_types: list[str] = Field(default_factory=list, sa_type=JSON)
     version: int = 1
 
@@ -109,6 +111,8 @@ class SubscriptionRow(Timestamped, Table, table=True):
     stripe_pending: bool = False
     payout_submitted_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     payout_submitted_by: UUID | None = None
+    payout_confirm_hash: str | None = Field(default=None, max_length=64)
+    payout_confirm_expires_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     suspension_reason: str | None = Field(default=None, max_length=20)
     suspension_note: str | None = Field(default=None, max_length=500)
     suspended_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))

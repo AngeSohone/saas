@@ -175,3 +175,108 @@ def test_the_owner_sets_and_removes_the_shop_logo(client, tokens):
     assert bad.status_code == 422 and bad.json()["code"] == "INVALID_LOGO"
     gone = client.patch("/api/v1/shop", json={"clear_logo": True}, headers=h | {"If-Match": '"2"'})
     assert gone.json()["logo"] is None
+
+
+def test_the_owner_sets_how_customers_pay_them_directly_by_paypal_or_bank(client, tokens):
+    shop = create_shop(client, tokens)
+    h = auth_headers(tokens, AWA, shop_id=shop["id"], role=Role.OWNER)
+
+    def patch(body, version):
+        return client.patch("/api/v1/shop", json=body, headers=h | {"If-Match": f'"{version}"'})
+
+    me = client.get("/api/v1/shop", headers=h).json()
+    assert me["paypal"] is None and me["bank"] is None
+
+    assert patch({"paypal": "not a paypal address"}, 1).status_code == 422
+    ok = patch({"paypal": " Awa@Example.com "}, 1)
+    assert ok.status_code == 200 and ok.json()["paypal"] == "awa@example.com"
+    link = patch({"paypal": "https://www.paypal.me/boutiqueawa"}, 2)
+    assert link.json()["paypal"] == "https://www.paypal.me/boutiqueawa"
+    assert patch({"paypal": "https://evil.example/paypal.me/x"}, 3).status_code == 422
+
+    bank = {"holder": "Boutique Awa", "account": "fr14 2004 1010 0505 0001 3M02 606", "bic": "psstfrpp"}
+    saved = patch({"bank": bank}, 3)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["bank"] == {
+        "holder": "Boutique Awa", "account": "FR1420041010050500013M02606", "bic": "PSSTFRPP", "name": None,
+    }  # fmt: skip
+    wrong = patch({"bank": {**bank, "account": "FR1420041010050500013M02607"}}, 4)
+    assert wrong.status_code == 422 and wrong.json()["code"] == "INVALID_IBAN"
+    local = patch({"bank": {"holder": "Awa K.", "account": "CI93 CI008 01111 123456789012 34"}}, 4)
+    assert local.status_code in (200, 422)  # a local number is accepted unless it is a bad IBAN
+
+    gone = patch(
+        {"clear_paypal": True, "clear_bank": True}, client.get("/api/v1/shop", headers=h).json()["version"]
+    )
+    assert gone.json()["paypal"] is None and gone.json()["bank"] is None
+
+
+def test_the_owner_gives_the_shops_siret_in_the_settings(client, tokens):
+    shop = create_shop(client, tokens)
+    h = auth_headers(tokens, AWA, shop_id=shop["id"], role=Role.OWNER)
+
+    def patch(body, version):
+        return client.patch("/api/v1/shop", json=body, headers=h | {"If-Match": f'"{version}"'})
+
+    assert client.get("/api/v1/shop", headers=h).json()["siret"] is None
+    bad = patch({"siret": "123 456 789 00012"}, 1)
+    assert bad.status_code == 422 and bad.json()["code"] == "INVALID_SIRET"
+    assert patch({"siret": "1234"}, 1).status_code == 422
+    ok = patch({"siret": "732 829 320 00074"}, 1)  # a valid Luhn number
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["siret"] == "73282932000074"
+    gone = patch({"siret": ""}, ok.json()["version"])
+    assert gone.json()["siret"] is None
+
+
+class FakeStripeConnect:
+    def __init__(self):
+        self.created, self.ready = [], False
+
+    def create_account(self, *, shop_id, country, email, name):
+        self.created.append((country, email))
+        return "acct_1Fake12345678"
+
+    def onboarding_link(self, account_id, *, return_url, refresh_url):
+        return f"https://connect.stripe.com/setup/{account_id}?r={return_url}"
+
+    def is_ready(self, account_id):
+        return self.ready
+
+
+def test_the_owner_opens_the_shops_stripe_account_and_card_payments_turn_on_when_stripe_is_ready(
+    client, tokens
+):
+    connect = FakeStripeConnect()
+    client.app.state.stripe_connect = connect
+    shop = client.post(
+        "/api/v1/shops", json={"name": "Boutique Awa", "country": "FR"}, headers=auth_headers(tokens, AWA)
+    ).json()
+    owner = auth_headers(tokens, AWA, shop_id=shop["id"], role=Role.OWNER)
+    vendor = auth_headers(tokens, MOUSSA, shop_id=shop["id"], role=Role.VENDOR)
+    assert client.post("/api/v1/shop/stripe/onboarding", headers=vendor).status_code == 403
+
+    started = client.post("/api/v1/shop/stripe/onboarding", headers=owner)
+    assert started.status_code == 200, started.text
+    assert started.json()["url"].startswith("https://connect.stripe.com/setup/acct_1Fake12345678")
+    assert "/connect/stripe/return" in started.json()["url"]
+    client.post("/api/v1/shop/stripe/onboarding", headers=owner)
+    assert len(connect.created) == 1 and connect.created[0][0] == "FR"  # one account per shop
+
+    pay = client.get("/api/v1/shop/subscription", headers=owner).json()["payments"]
+    assert pay["stripe_account_id"] == "acct_1Fake12345678" and not pay["stripe_enabled"]
+
+    waiting = client.post("/api/v1/shop/stripe/onboarding/check", headers=owner).json()
+    assert waiting["ready"] is False and not waiting["subscription"]["payments"]["stripe_enabled"]
+    connect.ready = True
+    done = client.post("/api/v1/shop/stripe/onboarding/check", headers=owner).json()
+    assert done["ready"] is True and done["subscription"]["payments"]["stripe_enabled"] is True
+    assert "payments.stripe" in done["subscription"]["features"]
+
+    senegal = client.post(
+        "/api/v1/shops",
+        json={"name": "Boutique Moussa", "country": "SN"},
+        headers=auth_headers(tokens, MOUSSA),
+    ).json()
+    sn_owner = auth_headers(tokens, MOUSSA, shop_id=senegal["id"], role=Role.OWNER)
+    assert client.post("/api/v1/shop/stripe/onboarding", headers=sn_owner).status_code == 403  # SPI there
