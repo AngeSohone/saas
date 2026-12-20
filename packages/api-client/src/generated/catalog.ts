@@ -112,6 +112,23 @@ export interface paths {
         patch: operations["patch_product_api_v1_products__product_id__patch"];
         trace?: never;
     };
+    "/api/v1/products/discounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put a sale (Soldes d'hiver, Black Friday…) on many products, or end it with `discount: null` */
+        put: operations["set_discounts_api_v1_products_discounts_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/products/{product_id}/variants": {
         parameters: {
             query?: never;
@@ -298,6 +315,65 @@ export interface components {
          * @enum {string}
          */
         Currency: "XOF" | "EUR" | "USD";
+        /**
+         * DiscountBulkIn
+         * @description Put a sale on many products at once (Black Friday on the whole shop); `discount: null` ends it.
+         */
+        DiscountBulkIn: {
+            /** Product Ids */
+            product_ids?: string[] | null;
+            /**
+             * Category Id
+             * @description Every product of this category
+             */
+            category_id?: string | null;
+            /**
+             * All Products
+             * @description Every active product of the shop
+             * @default false
+             */
+            all_products: boolean;
+            discount?: components["schemas"]["DiscountIn"] | null;
+        };
+        /** DiscountBulkOut */
+        DiscountBulkOut: {
+            /** Updated */
+            updated: number;
+        };
+        /** DiscountIn */
+        DiscountIn: {
+            /**
+             * Percent
+             * @description Price cut, in percent
+             */
+            percent: number;
+            /**
+             * Label
+             * @description Shown to customers: Soldes d'hiver, Black Friday…
+             */
+            label?: string | null;
+            /**
+             * Starts At
+             * @description The sale begins then (null: now)
+             */
+            starts_at?: string | null;
+            /**
+             * Ends At
+             * @description The sale ends then (null: until removed)
+             */
+            ends_at?: string | null;
+        };
+        /** DiscountOut */
+        DiscountOut: {
+            /** Percent */
+            percent: number;
+            /** Label */
+            label?: string | null;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -451,6 +527,7 @@ export interface components {
             unit: components["schemas"]["Unit"];
             /** Tax Rate */
             tax_rate?: number | string | null;
+            discount?: components["schemas"]["DiscountIn"] | null;
             /** Images */
             images?: string[];
             /**
@@ -488,6 +565,7 @@ export interface components {
             unit: components["schemas"]["Unit"];
             /** Tax Rate */
             tax_rate: string | null;
+            discount?: components["schemas"]["DiscountOut"] | null;
             /** Images */
             images: string[];
             /** Video */
@@ -519,6 +597,8 @@ export interface components {
             unit?: components["schemas"]["Unit"] | null;
             /** Tax Rate */
             tax_rate?: number | string | null;
+            /** @description The sale; null ends it */
+            discount?: components["schemas"]["DiscountIn"] | null;
             /** Images */
             images?: string[] | null;
             /**
@@ -1013,6 +1093,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_discounts_api_v1_products_discounts_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscountBulkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountBulkOut"];
                 };
             };
             /** @description Validation Error */

@@ -970,6 +970,8 @@ export interface components {
              * @default false
              */
             several_prices: boolean;
+            /** @description The sale running on this product */
+            sale?: components["schemas"]["PromoOut"] | null;
             /** Available */
             available: boolean;
             /** Category Id */
@@ -1250,6 +1252,19 @@ export interface components {
             quantity: number;
             unit_price: components["schemas"]["MoneyModel"];
             total: components["schemas"]["MoneyModel"];
+            /**
+             * Image
+             * @description Thumbnail: the product's first photo
+             */
+            image?: string | null;
+            /**
+             * Tax Rate
+             * @description VAT (%) included in the price
+             * @default 0
+             */
+            tax_rate: string;
+            /** @description VAT included in this line's total */
+            tax?: components["schemas"]["MoneyModel"] | null;
         };
         /**
          * ManualDetailsOut
@@ -1644,6 +1659,18 @@ export interface components {
             average?: number | null;
             /** Reviews */
             reviews: components["schemas"]["ReviewOut"][];
+        };
+        /**
+         * PromoOut
+         * @description A sale running now on a product (Soldes d'hiver, Black Friday…).
+         */
+        PromoOut: {
+            /** Percent */
+            percent: number;
+            /** Label */
+            label?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
         };
         /**
          * PublicOrderOut
@@ -2097,6 +2124,8 @@ export interface components {
              * @description Clip of the product (15 seconds at most)
              */
             video?: string | null;
+            /** @description The sale running on this product */
+            sale?: components["schemas"]["PromoOut"] | null;
             /** Variants */
             variants: components["schemas"]["VariantPublicOut"][];
             /**
@@ -2147,7 +2176,10 @@ export interface components {
             variant_id: string;
             /** Label */
             label: string;
+            /** @description What the customer pays now (sale included) */
             price: components["schemas"]["MoneyModel"] | null;
+            /** @description The price before the sale */
+            compare_at?: components["schemas"]["MoneyModel"] | null;
             /** Available */
             available: boolean;
         };

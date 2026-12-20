@@ -635,6 +635,58 @@
         }
       }
     },
+    "/api/v1/products/discounts": {
+      "put": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Put a sale (Soldes d'hiver, Black Friday…) on many products, or end it with `discount: null`",
+        "operationId": "set_discounts_api_v1_products_discounts_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscountBulkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscountBulkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
     "/api/v1/products/{product_id}/variants": {
       "post": {
         "tags": [
@@ -1430,6 +1482,174 @@
         ],
         "title": "Currency"
       },
+      "DiscountBulkIn": {
+        "properties": {
+          "product_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Ids"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id",
+            "description": "Every product of this category"
+          },
+          "all_products": {
+            "type": "boolean",
+            "title": "All Products",
+            "description": "Every active product of the shop",
+            "default": false
+          },
+          "discount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiscountIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "DiscountBulkIn",
+        "description": "Put a sale on many products at once (Black Friday on the whole shop); `discount: null` ends it."
+      },
+      "DiscountBulkOut": {
+        "properties": {
+          "updated": {
+            "type": "integer",
+            "title": "Updated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "updated"
+        ],
+        "title": "DiscountBulkOut"
+      },
+      "DiscountIn": {
+        "properties": {
+          "percent": {
+            "type": "integer",
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Percent",
+            "description": "Price cut, in percent"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "Shown to customers: Soldes d'hiver, Black Friday…"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At",
+            "description": "The sale begins then (null: now)"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At",
+            "description": "The sale ends then (null: until removed)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "percent"
+        ],
+        "title": "DiscountIn"
+      },
+      "DiscountOut": {
+        "properties": {
+          "percent": {
+            "type": "integer",
+            "title": "Percent"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "percent"
+        ],
+        "title": "DiscountOut"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1728,6 +1948,16 @@
             ],
             "title": "Tax Rate"
           },
+          "discount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiscountIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "images": {
             "items": {
               "type": "string"
@@ -1850,6 +2080,16 @@
               }
             ],
             "title": "Tax Rate"
+          },
+          "discount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiscountOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "images": {
             "items": {
@@ -1995,6 +2235,17 @@
               }
             ],
             "title": "Tax Rate"
+          },
+          "discount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiscountIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sale; null ends it"
           },
           "images": {
             "anyOf": [

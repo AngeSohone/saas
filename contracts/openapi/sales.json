@@ -3255,6 +3255,17 @@
             "description": "The variants do not all cost the same",
             "default": false
           },
+          "sale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PromoOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sale running on this product"
+          },
           "available": {
             "type": "boolean",
             "title": "Available"
@@ -4007,6 +4018,35 @@
           },
           "total": {
             "$ref": "#/components/schemas/MoneyModel"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image",
+            "description": "Thumbnail: the product's first photo"
+          },
+          "tax_rate": {
+            "type": "string",
+            "title": "Tax Rate",
+            "description": "VAT (%) included in the price",
+            "default": "0"
+          },
+          "tax": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "VAT included in this line's total"
           }
         },
         "type": "object",
@@ -5153,6 +5193,43 @@
           "reviews"
         ],
         "title": "ProductReviewsOut"
+      },
+      "PromoOut": {
+        "properties": {
+          "percent": {
+            "type": "integer",
+            "title": "Percent"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "percent"
+        ],
+        "title": "PromoOut",
+        "description": "A sale running now on a product (Soldes d'hiver, Black Friday…)."
       },
       "PublicOrderOut": {
         "properties": {
@@ -6486,6 +6563,17 @@
             "title": "Video",
             "description": "Clip of the product (15 seconds at most)"
           },
+          "sale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PromoOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sale running on this product"
+          },
           "variants": {
             "items": {
               "$ref": "#/components/schemas/VariantPublicOut"
@@ -6624,7 +6712,19 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "What the customer pays now (sale included)"
+          },
+          "compare_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The price before the sale"
           },
           "available": {
             "type": "boolean",
