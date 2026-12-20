@@ -40,6 +40,7 @@ class ShopProfileRow(Timestamped, Table, table=True):
     tax_rate: Decimal = Field(default=Decimal(0), sa_type=Numeric(5, 2))
     slug: str | None = Field(default=None, max_length=40, index=True)
     logo: str | None = Field(default=None, max_length=512)
+    manual_payments: dict[str, Any] = Field(default_factory=dict, sa_type=JSON)
 
 
 class ProductRefRow(Timestamped, Table, table=True):

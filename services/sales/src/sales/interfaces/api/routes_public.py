@@ -133,7 +133,9 @@ def public_order(token: str, request: Request) -> Response:
     summary="Start paying online: returns where to pay (checkout_url); paying again reuses the pending one",
 )
 def start_payment(token: str, body: PayIn, request: Request) -> Response:
-    payment = od.StartPayment(_uow(request), _gateway(request), _clock(request))(token, body.method)
+    payment = od.StartPayment(
+        _uow(request), _gateway(request), _clock(request), request.app.state.settings.web_app_url
+    )(token, body.method)
     return _json(PaymentOut.of(payment), status_code=201)
 
 

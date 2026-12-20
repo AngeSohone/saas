@@ -1089,3 +1089,59 @@ def test_the_variant_title_is_what_the_customer_reads(client, uow):
     )  # fmt: skip
     page = client.get(f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}").json()
     assert [v["label"] for v in page["variants"]] == ["Pack de 4"]
+
+
+def test_the_customer_pays_by_paypal_or_bank_with_a_link_and_a_qr_code_and_the_owner_confirms(
+    client, uow, owner
+):
+    page = f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}"
+    assert "paypal" not in client.get(page).json()["methods"]  # nothing given: not offered
+    OnShopChanged(uow)(
+        ev(
+            "account.shop.updated.v1",
+            {
+                "manual_payments": {
+                    "paypal": "https://paypal.me/boutiqueawa",
+                    "bank": {
+                        "holder": "Awa Diop",
+                        "account": "FR7630006000011234567890189",
+                        "bic": "AGRIFRPP",
+                    },
+                },
+            },
+        )
+    )
+    methods = client.get(page).json()["methods"]
+    assert "paypal" in methods and "bank_transfer" in methods
+    body = {"variant_id": str(VARIANT), "quantity": 1, "phone": "77 123 45 67", "name": "Fatou",
+            "channel": "whatsapp", "delivery": {"line": "Rue 1", "city": "Dakar"}}  # fmt: skip
+    placed = client.post(f"/api/v1/public/shops/{SHOP}/orders", json=body, headers={"Idempotency-Key": "m1"})
+    assert placed.status_code == 201, placed.text
+    token = placed.json()["token"]
+    order_id = client.get("/api/v1/orders", headers=owner).json()["items"][0]["id"]
+    _held(uow, order_id)
+
+    paypal = client.post(f"/api/v1/public/orders/{token}/payments", json={"method": "paypal"})
+    assert paypal.status_code == 201, paypal.text
+    link = paypal.json()["checkout_url"]
+    assert link == "https://paypal.me/boutiqueawa"  # XOF: PayPal cannot take it, no amount in the link
+    qr = client.get(f"/api/v1/public/payments/{paypal.json()['id']}/qr.svg", params={"t": token})
+    assert qr.status_code == 200 and b"<svg" in qr.content
+    shown = client.get(f"/api/v1/public/orders/{token}").json()
+    assert shown["manual_details"]["paypal"] == "https://paypal.me/boutiqueawa"
+    assert shown["manual_details"]["reference"] == shown["number"]
+    assert "sales.order.hold-extended.v1" in uow.event_types()  # the units wait for the transfer
+
+    bank = client.post(f"/api/v1/public/orders/{token}/payments", json={"method": "bank_transfer"})
+    assert bank.status_code == 201, bank.text
+    detail = client.get(f"/api/v1/public/orders/{token}").json()["manual_details"]
+    assert detail["account"] == "FR7630006000011234567890189" and detail["holder"] == "Awa Diop"
+    qr = client.get(f"/api/v1/public/payments/{bank.json()['id']}/qr.svg", params={"t": token})
+    assert qr.status_code == 200 and b"<svg" in qr.content  # the SEPA transfer QR
+
+    done = client.post(f"/api/v1/orders/{order_id}/confirm-payment", headers=owner)
+    assert done.status_code == 200, done.text
+    assert done.json()["status"] == "paid"
+    assert "sales.order.paid.v1" in uow.event_types()
+    again = client.post(f"/api/v1/orders/{order_id}/confirm-payment", headers=owner)
+    assert again.status_code == 409 or again.status_code == 422

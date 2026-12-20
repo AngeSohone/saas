@@ -141,6 +141,7 @@ class SqlShops:
             tax_rate=r.tax_rate,
             slug=r.slug,
             logo=r.logo,
+            manual_payments=dict(r.manual_payments or {}),
         )
 
     def get(self, shop_id: UUID) -> ShopProfile | None:
@@ -166,6 +167,7 @@ class SqlShops:
         row.tax_rate = shop.tax_rate
         row.slug = shop.slug
         row.logo = shop.logo
+        row.manual_payments = dict(shop.manual_payments)
         self._s.add(row)
 
 

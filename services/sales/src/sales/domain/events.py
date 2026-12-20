@@ -83,3 +83,11 @@ class CustomerChanged(DomainEvent):
     phone: str
     name: str
     socials: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, kw_only=True)
+class OrderHoldExtended(DomainEvent):
+    """The customer chose to pay by transfer: inventory keeps the units until the new deadline."""
+
+    TYPE = "sales.order.hold-extended.v1"
+    expires_at: str

@@ -53,6 +53,8 @@ class OnShopChanged(_Consumer):
         shop.slug = data.get("slug") or shop.slug  # additive field of account.shop.*.v1
         if "logo" in data:
             shop.logo = data["logo"] or None
+        if "manual_payments" in data:  # additive field: how the owner is paid directly (PayPal, bank)
+            shop.manual_payments = dict(data["manual_payments"] or {})
         if data.get("currency"):
             shop.currency = Currency(data["currency"])
         if data.get("country"):

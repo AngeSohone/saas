@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sales.application.orders import MAX_ONLINE_UNITS, Catalog, OrderView, Storefront
 from sales.application.reviews import ProductReviews, ReviewForm
 from sales.domain.model import (
+    MANUAL_METHODS,
     Buyer,
     Channel,
     ConsentSource,
@@ -633,6 +634,35 @@ class PlaceOrderIn(BaseModel):
     language: str = Field("fr", pattern="^(fr|en)$", description="The language of the customer's emails")
 
 
+def _manual_details(v: OrderView) -> ManualDetailsOut | None:
+    last = v.payments[-1] if v.payments else None
+    if last is None or last.status is not PaymentStatus.PENDING or last.method not in MANUAL_METHODS:
+        return None
+    d = v.shop.manual_payments
+    if last.method is PaymentMethod.PAYPAL:
+        return ManualDetailsOut(reference=v.order.number, paypal=d.get("paypal"))
+    bank = d.get("bank") or {}
+    return ManualDetailsOut(
+        reference=v.order.number,
+        holder=bank.get("holder"),
+        account=bank.get("account"),
+        bic=bank.get("bic"),
+        bank_name=bank.get("name"),
+    )
+
+
+class ManualDetailsOut(BaseModel):
+    """Where to send the money when the customer chose PayPal or a bank transfer: the owner's details and
+    the reference to write on the payment (the order number)."""
+
+    reference: str
+    paypal: str | None = Field(default=None, description="PayPal.me link or PayPal email")
+    holder: str | None = None
+    account: str | None = Field(default=None, description="IBAN or account number")
+    bic: str | None = None
+    bank_name: str | None = None
+
+
 class PublicOrderOut(BaseModel):
     """What the customer sees: no internal ids beyond the order's, phone masked."""
 
@@ -664,6 +694,9 @@ class PublicOrderOut(BaseModel):
     delivery: DeliveryOut | None = None
     methods: list[PaymentMethod]
     payment: PaymentOut | None = Field(description="The latest payment attempt")
+    manual_details: ManualDetailsOut | None = Field(
+        None, description="Set while a PayPal or bank payment waits for the owner's confirmation"
+    )
     receipt_token: str | None
 
     @classmethod
@@ -701,6 +734,7 @@ class PublicOrderOut(BaseModel):
             delivery=DeliveryOut.of(o.delivery),
             methods=v.methods,
             payment=PaymentOut.of(v.payments[-1]) if v.payments else None,
+            manual_details=_manual_details(v),
             receipt_token=v.sale.token if v.sale else None,
         )
 

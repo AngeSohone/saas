@@ -256,6 +256,21 @@ def get_order(order_id: UUID, request: Request, actor: Actor = Depends(READ)) ->
     return conditional_json(request, out, etag=etag)
 
 
+@router.post(
+    "/orders/{order_id}/confirm-payment",
+    response_model=OrderOut,
+    tags=["orders"],
+    summary="The owner received the PayPal or bank payment: the order is paid",
+)
+def confirm_manual_payment(
+    order_id: UUID, request: Request, actor: Actor = Depends(require(Permission.ORDERS_MANAGE))
+) -> Response:
+    order = od.ConfirmManualPayment(_uow(request), _clock(request))(actor, order_id)
+    return conditional_json(
+        request, OrderOut.of(order), etag=strong_etag(order.version), cache_control=NO_STORE
+    )
+
+
 @router.post("/orders/{order_id}/cancel", response_model=OrderOut, tags=["orders"])
 def cancel_order(
     order_id: UUID,

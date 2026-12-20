@@ -22,6 +22,8 @@ from gnango_kernel.permissions import Actor, Permission
 from sales.application.customers import customer_for, page_size
 from sales.application.ports import PaymentGateway, ReceiptRenderer, SalesUnitOfWork, UowFactory
 from sales.domain.model import (
+    MANUAL_HOLD,
+    MANUAL_METHODS,
     OPEN_STATUSES,
     SOCIAL_CHANNELS,
     Buyer,
@@ -165,7 +167,8 @@ class OrderView:
 
 def _methods(shop: ShopProfile, gateway: PaymentGateway, now: datetime) -> list[PaymentMethod]:
     """Allowed for the shop (plan, approved payouts, not blocked) and supported by the gateway."""
-    return [m for m in shop.online_methods(now) if gateway.available(m)]
+    online = [m for m in shop.online_methods(now) if gateway.available(m)]
+    return [*online, *shop.manual_methods(now)]  # PayPal / bank: the owner's own details, no gateway
 
 
 def _check_pay_on_delivery(shop: ShopProfile, gateway: PaymentGateway, now: datetime, wanted: bool) -> None:
@@ -466,6 +469,7 @@ class StartPayment:
     uow: UowFactory
     gateway: PaymentGateway
     clock: Clock
+    web_url: str = ""  # the web app, for the order page a transfer's QR code leads to
 
     def __call__(self, token: str, method: PaymentMethod) -> Payment:
         found = _by_token(self.uow, token)
@@ -487,9 +491,21 @@ class StartPayment:
             ]
             if pending:
                 return pending[0]  # paying again: same checkout
-            payment = Payment.online(order=order, method=method, now=now)
-            checkout = self.gateway.start(payment, order, shop)
-            payment.started(checkout.provider_ref, checkout.checkout_url, checkout.qr_payload)
+            if method in MANUAL_METHODS:
+                # the customer pays the owner directly: no gateway, the units wait longer for the transfer
+                payment = Payment.manual(
+                    order=order,
+                    method=method,
+                    now=now,
+                    shop=shop,
+                    page_url=f"{self.web_url.rstrip('/')}/o/{order.token}",
+                )
+                if order.extend_hold(now + MANUAL_HOLD):
+                    uow.orders.save(order)
+            else:
+                payment = Payment.online(order=order, method=method, now=now)
+                checkout = self.gateway.start(payment, order, shop)
+                payment.started(checkout.provider_ref, checkout.checkout_url, checkout.qr_payload)
             uow.payments.add(payment)
             uow.commit()
         return payment
@@ -855,6 +871,41 @@ class SettleCourier:
 
 
 @dataclass(frozen=True)
+class ConfirmManualPayment:
+    """The owner checked their PayPal or bank account: the money arrived. The order becomes a sale with its
+    receipt, like any paid order."""
+
+    uow: UowFactory
+    clock: Clock
+
+    def __call__(self, actor: Actor, order_id: UUID) -> Order:
+        actor.require(Permission.ORDERS_MANAGE)
+        with self.uow(actor.shop_id) as uow:
+            order = uow.orders.get(order_id)
+            if order is None:
+                raise NotFound("order not found")
+            waiting = [
+                p
+                for p in uow.payments.for_order(order_id)
+                if p.status is PaymentStatus.PENDING and p.method in MANUAL_METHODS
+            ]
+            if not waiting:
+                raise InvalidOrderState("no PayPal or bank payment is waiting for this order")
+            payment_id = waiting[-1].id  # the way the customer chose last
+        ConfirmPayment(self.uow, self.clock)(actor.shop_id, payment_id, paid=True)
+        with self.uow(actor.shop_id) as uow:
+            for other in waiting[:-1]:  # the customer tried another way too: it is not needed any more
+                stale = uow.payments.get(other.id)
+                if stale is not None and stale.status is PaymentStatus.PENDING:
+                    stale.fail("paid another way")
+                    uow.payments.save(stale)
+            uow.commit()
+            paid = uow.orders.get(order_id)
+            assert paid is not None
+            return paid
+
+
+@dataclass(frozen=True)
 class CancelOrder:
     uow: UowFactory
 
@@ -864,8 +915,12 @@ class CancelOrder:
             order = uow.orders.get(order_id, for_update=True)
             if order is None:
                 raise NotFound("order not found")
-            if any(p.status is PaymentStatus.PENDING for p in uow.payments.for_order(order_id)):
+            pending = [p for p in uow.payments.for_order(order_id) if p.status is PaymentStatus.PENDING]
+            if any(p.method not in MANUAL_METHODS for p in pending):
                 raise InvalidOrderState("a payment is in progress: wait for its result")
+            for payment in pending:  # a transfer the owner is not waiting for any more
+                payment.fail("cancelled")
+                uow.payments.save(payment)
             order.cancel((reason or "").strip() or "cancelled")
             uow.orders.save(order)
             uow.commit()

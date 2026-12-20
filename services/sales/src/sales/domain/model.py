@@ -25,6 +25,7 @@ from gnango_kernel.money import Currency, Money
 from sales.domain.events import (
     CustomerChanged,
     OrderCancelled,
+    OrderHoldExtended,
     OrderPaid,
     OrderPlaced,
     OrderShipped,
@@ -60,10 +61,42 @@ class PaymentMethod(StrEnum):
     CARD = "card"  # Stripe, online (Europe, rest of the world)
     CASH = "cash"  # in the shop
     MOBILE_MONEY = "mobile_money"  # received directly by the shop (Wave, Orange Money…), in the shop
+    PAYPAL = "paypal"  # the customer pays the owner's PayPal; the owner confirms when it arrived
+    BANK_TRANSFER = "bank_transfer"  # the customer pays the owner's bank account; the owner confirms
 
 
 ONLINE_METHODS = frozenset({PaymentMethod.SPI, PaymentMethod.CARD})
 SHOP_METHODS = frozenset({PaymentMethod.CASH, PaymentMethod.MOBILE_MONEY})
+#: money goes straight to the owner, outside Gnango: nothing confirms it but the owner
+MANUAL_METHODS = frozenset({PaymentMethod.PAYPAL, PaymentMethod.BANK_TRANSFER})
+MANUAL_HOLD = timedelta(hours=48)  # the units wait this long for a transfer, once the customer chose it
+
+
+def manual_checkout(
+    details: dict[str, Any], method: PaymentMethod, order: Order, shop_name: str, page_url: str
+) -> tuple[str, str | None]:
+    """(link, QR content) of a manual payment."""
+    total = order.total
+    if method is PaymentMethod.PAYPAL:
+        target = str(details.get("paypal") or "")
+        if target.startswith("https://"):
+            # paypal.me/<name>/<amount><CUR> opens PayPal with the amount filled in
+            amount = f"{total.to_decimal():.{total.currency.exponent}f}"
+            if total.currency.value in {"EUR", "USD"}:
+                return f"{target.rstrip('/')}/{amount}{total.currency.value}", None
+            return target, None
+        return page_url, None  # an email has no link: the page shows it
+    bank = details.get("bank") or {}
+    account = str(bank.get("account") or "")
+    if total.currency.value == "EUR" and account[:2].isalpha() and len(account) >= 15:
+        epc = "\n".join(
+            [
+                "BCD", "002", "1", "SCT", str(bank.get("bic") or ""), str(bank.get("holder") or "")[:70],
+                account, f"EUR{total.to_decimal():.2f}", "", order.number[:35], "",
+            ]
+        )  # fmt: skip
+        return page_url, epc
+    return page_url, None
 
 
 def online_methods(market: Market | None) -> list[PaymentMethod]:
@@ -125,6 +158,8 @@ class ShopProfile:
     tax_rate: Decimal = Decimal(0)  # standard VAT (%) of the shop, from account.shop.*.v1; prices include it
     logo: str | None = None  # the shop's logo address, from account.shop.*.v1
     slug: str | None = None  # the shop's subdomain (`<slug>.example.com`), from account.shop.*.v1
+    # how the owner is paid directly, from account.shop.*.v1: {"paypal": ..., "bank": {holder, account, ...}}
+    manual_payments: dict[str, Any] = field(default_factory=dict)
 
     def collects_email(self) -> bool:
         """Europe: the customer gives an email, and gets the order's emails (received, shipped)."""
@@ -151,6 +186,17 @@ class ShopProfile:
         if self.free_delivery_from is not None and subtotal.amount_minor >= self.free_delivery_from:
             return None
         return Money(self.delivery_fee, self.currency)
+
+    def manual_methods(self, now: datetime) -> list[PaymentMethod]:
+        """PayPal and bank transfer, once the owner gave the details (their own money: no approval)."""
+        if self.blocked or (self.plan_ends_at is not None and now >= self.plan_ends_at):
+            return []
+        found = []
+        if self.manual_payments.get("paypal"):
+            found.append(PaymentMethod.PAYPAL)
+        if (self.manual_payments.get("bank") or {}).get("account"):
+            found.append(PaymentMethod.BANK_TRANSFER)
+        return found
 
     def online_methods(self, now: datetime) -> list[PaymentMethod]:
         """The methods a customer may pay this shop with online: none until its payouts are approved, so no
@@ -706,6 +752,21 @@ class Order(AggregateRoot):
                 "out_of_stock",
             )
 
+    def extend_hold(self, until: datetime) -> bool:
+        """The customer pays by transfer: the units wait longer. True when the deadline moved."""
+        if self.status is not OrderStatus.AWAITING_PAYMENT or (self.expires_at and self.expires_at >= until):
+            return False
+        self.expires_at = until
+        self.record(
+            OrderHoldExtended(
+                shop_id=self.shop_id,
+                aggregate_id=self.id,
+                aggregate_version=self.version + 1,
+                expires_at=until.isoformat(),
+            )
+        )
+        return True
+
     def can_pay(self, now: datetime) -> bool:
         return self.status is OrderStatus.AWAITING_PAYMENT and not self.is_overdue(now)
 
@@ -852,6 +913,20 @@ class Payment(AggregateRoot):
         if method not in ONLINE_METHODS:
             raise DomainError("choose an online payment method", code="INVALID_PAYMENT_METHOD")
         return cls(new_id(), order.shop_id, order.id, method, order.total, now)
+
+    @classmethod
+    def manual(
+        cls, *, order: Order, method: PaymentMethod, now: datetime, shop: ShopProfile, page_url: str
+    ) -> Payment:
+        """The customer will pay the owner directly (PayPal, bank): pending until the owner confirms.
+        Like any payment it has a link and a QR code: the PayPal.me link with the amount, the SEPA transfer
+        QR (EPC) of a euro IBAN, else the order page that shows the details."""
+        if method not in MANUAL_METHODS:
+            raise DomainError("choose PayPal or bank transfer", code="INVALID_PAYMENT_METHOD")
+        payment = cls(new_id(), order.shop_id, order.id, method, order.total, now)
+        link, qr = manual_checkout(shop.manual_payments, method, order, shop.name, page_url)
+        payment.started(order.number, link, qr)  # the reference the customer writes on their payment
+        return payment
 
     @classmethod
     def in_shop(cls, *, order: Order, method: PaymentMethod, now: datetime) -> Payment:
