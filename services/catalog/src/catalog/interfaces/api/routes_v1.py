@@ -33,6 +33,8 @@ from catalog.interfaces.api.schemas import (
     CategoryIn,
     CategoryOut,
     CategoryPatchIn,
+    DiscountBulkIn,
+    DiscountBulkOut,
     ImportOut,
     ImportRowOut,
     PhotoOut,
@@ -256,6 +258,7 @@ def create_product(body: ProductCreateIn, request: Request, actor: Actor = Depen
         description=body.description,
         unit=body.unit,
         tax_rate=body.tax_rate,
+        discount=body.discount.model_dump() if body.discount else None,
         images=body.images,
         provider_id=body.provider_id,
         published=body.published,
@@ -302,6 +305,23 @@ def patch_product(
         actor, product_id, expected_version=expected_version(request), **body.model_dump(exclude_unset=True)
     )
     return _resource(request, ProductOut.of(product, actor), product.version)
+
+
+@router.put(
+    "/products/discounts",
+    response_model=DiscountBulkOut,
+    tags=["products"],
+    summary="Put a sale (Soldes d'hiver, Black Friday…) on many products, or end it with `discount: null`",
+)
+def set_discounts(body: DiscountBulkIn, request: Request, actor: Actor = Depends(WRITE)) -> DiscountBulkOut:
+    count = uc.SetDiscounts(_uow(request), _cache(request))(
+        actor,
+        product_ids=body.product_ids,
+        category_id=body.category_id,
+        all_products=body.all_products,
+        discount=body.discount.model_dump() if body.discount else None,
+    )
+    return DiscountBulkOut(updated=count)
 
 
 @router.delete(

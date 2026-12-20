@@ -85,6 +85,7 @@ def _product(row: ProductRow, variants: list[VariantRow]) -> Product:
         description=row.description,
         unit=Unit(row.unit),
         tax_rate=row.tax_rate,
+        discount=dict(row.discount) if row.discount else None,
         images=list(row.images),
         video=row.video,
         active=row.active,
@@ -211,6 +212,7 @@ class SqlProductRepository(TrackingRepository):
         row.description, row.unit, row.tax_rate = product.description, product.unit.value, product.tax_rate
         row.images, row.active, row.version = list(product.images), product.active, product.version
         row.video = product.video
+        row.discount = dict(product.discount) if product.discount else None
         row.published = product.published
         row.provider_id = product.provider_id
         self._s.add(row)

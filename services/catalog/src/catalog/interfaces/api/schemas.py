@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -59,10 +60,40 @@ class ProductCreateIn(BaseModel):
     description: str | None = Field(default=None, max_length=5000)
     unit: Unit = Unit.PIECE
     tax_rate: Decimal | None = Field(default=None, ge=0, le=100)
+    discount: DiscountIn | None = None
     images: list[str] = Field(default_factory=list, max_length=MAX_IMAGES)
     provider_id: UUID | None = Field(default=None, description="Main (usual) provider of this product")
     published: bool = Field(default=True, description="Shown in the public catalogue")
     video: str | None = Field(default=None, max_length=512, description="URL from POST /products/videos")
+
+
+class DiscountIn(BaseModel):
+    percent: int = Field(ge=1, le=90, description="Price cut, in percent")
+    label: str | None = Field(
+        default=None, max_length=40, description="Shown to customers: Soldes d'hiver, Black Friday…"
+    )
+    starts_at: datetime | None = Field(default=None, description="The sale begins then (null: now)")
+    ends_at: datetime | None = Field(default=None, description="The sale ends then (null: until removed)")
+
+
+class DiscountOut(BaseModel):
+    percent: int
+    label: str | None = None
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+
+
+class DiscountBulkIn(BaseModel):
+    """Put a sale on many products at once (Black Friday on the whole shop); `discount: null` ends it."""
+
+    product_ids: list[UUID] | None = Field(default=None, max_length=500)
+    category_id: UUID | None = Field(default=None, description="Every product of this category")
+    all_products: bool = Field(default=False, description="Every active product of the shop")
+    discount: DiscountIn | None = None
+
+
+class DiscountBulkOut(BaseModel):
+    updated: int
 
 
 class ProductPatchIn(BaseModel):
@@ -72,6 +103,7 @@ class ProductPatchIn(BaseModel):
     description: str | None = Field(default=None, max_length=5000)
     unit: Unit | None = None
     tax_rate: Decimal | None = Field(default=None, ge=0, le=100)
+    discount: DiscountIn | None = Field(default=None, description="The sale; null ends it")
     images: list[str] | None = Field(default=None, max_length=MAX_IMAGES)
     video: str | None = Field(
         default=None, max_length=512, description="URL from POST /products/videos; null removes it"
@@ -117,6 +149,7 @@ class ProductOut(BaseModel):
     description: str | None
     unit: Unit
     tax_rate: Decimal | None
+    discount: DiscountOut | None = None
     images: list[str]
     video: str | None = None
     active: bool
@@ -136,6 +169,7 @@ class ProductOut(BaseModel):
             description=p.description,
             unit=p.unit,
             tax_rate=p.tax_rate,
+            discount=DiscountOut(**p.discount) if p.discount else None,
             images=p.images,
             video=p.video,
             active=p.active,

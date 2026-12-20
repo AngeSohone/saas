@@ -351,3 +351,50 @@ def test_video_longer_than_15_seconds_or_not_a_video_is_refused(client, owner):
         "/api/v1/products/videos", content=_mp4(5), headers=owner | {"Content-Type": "image/png"}
     )
     assert wrong.status_code == 422
+
+
+def test_a_sale_goes_on_one_product_or_on_many_at_once_with_a_name_and_dates(client, owner):
+    first = client.post("/api/v1/products", json=PRODUCT, headers=owner).json()
+    other = {**PRODUCT, "name": "Bazin", "variants": [{**PRODUCT["variants"][0], "sku": "BAZ-001"}]}
+    second = client.post("/api/v1/products", json=other, headers=owner).json()
+    assert first["discount"] is None
+
+    sale = {
+        "percent": 20,
+        "label": "Soldes d'hiver",
+        "starts_at": "2027-01-06T00:00:00Z",
+        "ends_at": "2027-02-03T00:00:00Z",
+    }
+    one = client.patch(
+        f"/api/v1/products/{first['id']}", json={"discount": sale}, headers=owner | {"If-Match": '"1"'}
+    )
+    assert one.status_code == 200, one.text
+    assert one.json()["discount"]["percent"] == 20 and one.json()["discount"]["label"] == "Soldes d'hiver"
+    assert "catalog.product.updated.v1" in [e.TYPE for e in client.uow.published]
+
+    for bad in ({"percent": 0}, {"percent": 95}):
+        assert (
+            client.patch(
+                f"/api/v1/products/{first['id']}", json={"discount": bad}, headers=owner | {"If-Match": '"2"'}
+            ).status_code
+            == 422
+        )
+    backwards = {**sale, "starts_at": sale["ends_at"], "ends_at": sale["starts_at"]}
+    refused = client.patch(
+        f"/api/v1/products/{first['id']}", json={"discount": backwards}, headers=owner | {"If-Match": '"2"'}
+    )
+    assert refused.status_code == 422 and refused.json()["code"] == "INVALID_DISCOUNT"
+
+    bulk = {"all_products": True, "discount": {"percent": 30, "label": "Black Friday"}}
+    done = client.put("/api/v1/products/discounts", json=bulk, headers=owner)
+    assert done.status_code == 200 and done.json() == {"updated": 2}
+    for p in (first, second):
+        got = client.get(f"/api/v1/products/{p['id']}", headers=owner).json()
+        assert got["discount"]["percent"] == 30 and got["discount"]["label"] == "Black Friday"
+
+    assert client.put("/api/v1/products/discounts", json={"discount": None}, headers=owner).status_code == 422
+    ended = client.put(
+        "/api/v1/products/discounts", json={"all_products": True, "discount": None}, headers=owner
+    )
+    assert ended.json() == {"updated": 2}
+    assert client.get(f"/api/v1/products/{second['id']}", headers=owner).json()["discount"] is None

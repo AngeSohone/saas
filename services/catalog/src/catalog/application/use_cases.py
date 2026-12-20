@@ -192,6 +192,7 @@ class CreateProduct:
         provider_id: UUID | None = None,
         published: bool = True,
         video: str | None = None,
+        discount: dict[str, Any] | None = None,
     ) -> Product:
         actor.require(Permission.CATALOG_WRITE)
         with self.uow(actor.shop_id) as uow:
@@ -212,6 +213,7 @@ class CreateProduct:
                 provider_id=provider_id,
                 published=published,
                 video=video,
+                discount=discount,
             )
             _ensure_unique_skus(uow, product)
             uow.products.add(product)
@@ -310,6 +312,53 @@ class UpdateProduct(_ProductChange):
             return product
 
         return self._change(actor, product_id, expected_version, apply)
+
+
+@dataclass(frozen=True)
+class SetDiscounts:
+    """A sale on many products at once: the chosen ones, a category, or the whole shop. `discount=None` ends
+    it. Each product follows the usual path (version, `catalog.product.updated.v1`), so sales sees it."""
+
+    uow: UowFactory
+    cache: ProductCache = field(default_factory=NullProductCache)
+
+    def __call__(
+        self,
+        actor: Actor,
+        *,
+        product_ids: list[UUID] | None,
+        category_id: UUID | None,
+        all_products: bool,
+        discount: dict[str, Any] | None,
+    ) -> int:
+        actor.require(Permission.CATALOG_WRITE)
+        if not (product_ids or category_id or all_products):
+            raise DomainError("choose products, a category, or the whole shop", code="NOTHING_SELECTED")
+        changed: list[UUID] = []
+        with self.uow(actor.shop_id) as uow:
+            if product_ids:
+                found = [p for pid in product_ids if (p := uow.products.get(pid)) is not None]
+            else:
+                found = []
+                after: UUID | None = None
+                while True:
+                    page = uow.products.search(
+                        q=None, category_id=category_id, active=True, after=after, limit=200
+                    )
+                    found += page
+                    if len(page) < 200:
+                        break
+                    after = page[-1].id
+            for product in found:
+                if not product.active:
+                    continue
+                product.update(discount=discount)
+                uow.products.save(product)
+                changed.append(product.id)
+            uow.commit()
+        for pid in changed:
+            self.cache.evict(actor.shop_id, pid)
+        return len(changed)
 
 
 @dataclass(frozen=True)

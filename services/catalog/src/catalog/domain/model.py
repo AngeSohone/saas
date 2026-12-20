@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -42,6 +43,34 @@ def _text(value: str | None, field_name: str, max_len: int, *, required: bool = 
             f"{field_name} must be at most {max_len} characters", code="TOO_LONG", field=field_name
         )
     return cleaned
+
+
+def check_discount(raw: dict[str, Any]) -> dict[str, Any]:
+    """A sale on a product: a percentage (1-90), a name shown to customers, and optional start and end
+    (ISO datetimes). Outside its dates the discount simply does not apply: nothing to switch on or off."""
+    try:
+        percent = int(raw["percent"])
+    except (KeyError, TypeError, ValueError):
+        raise DomainError("give the discount in percent", code="INVALID_DISCOUNT") from None
+    if not 1 <= percent <= 90:
+        raise DomainError("a discount is between 1 and 90 %", code="INVALID_DISCOUNT")
+    label = _text(raw.get("label"), "label", 40) or None
+    dates: dict[str, str | None] = {}
+    for key in ("starts_at", "ends_at"):
+        value = raw.get(key)
+        if value in (None, ""):
+            dates[key] = None
+            continue
+        try:
+            parsed = value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
+        except ValueError:
+            raise DomainError(f"{key} is not a date", code="INVALID_DISCOUNT") from None
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=UTC)
+        dates[key] = parsed.isoformat()
+    if dates["starts_at"] and dates["ends_at"] and dates["ends_at"] <= dates["starts_at"]:
+        raise DomainError("the sale must end after it starts", code="INVALID_DISCOUNT")
+    return {"percent": percent, "label": label, **dates}
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -248,6 +277,8 @@ class Product(AggregateRoot):
     description: str | None = None
     unit: Unit = Unit.PIECE
     tax_rate: Decimal | None = None  # None: shop default
+    #: {percent, label, starts_at, ends_at}: a sale (Soldes d'hiver, Black Friday…); None: no sale
+    discount: dict[str, Any] | None = None
     images: list[str] = field(default_factory=list)
     video: str | None = None  # one short clip (15 s at most), uploaded with POST /products/videos
     active: bool = True
@@ -272,6 +303,7 @@ class Product(AggregateRoot):
         provider_id: UUID | None = None,
         published: bool = True,
         video: str | None = None,
+        discount: dict[str, Any] | None = None,
     ) -> Product:
         clean_name = _text(name, "name", 160, required=True) or ""
         if not variants:
@@ -294,6 +326,7 @@ class Product(AggregateRoot):
             images=images or [],
             provider_id=provider_id,
             video=video,
+            discount=discount,
         )
         product._check_variants(base_currency)
         product.record(
@@ -309,6 +342,7 @@ class Product(AggregateRoot):
                 variants=[v.snapshot() for v in product.variants],
                 provider_id=product.provider_id,
                 tax_rate=product.tax_rate,
+                discount=product.discount,
                 published=product.published,
             )
         )
@@ -389,6 +423,8 @@ class Product(AggregateRoot):
                 self.description = _text(value, "description", 5000)
             elif key == "unit":
                 self.unit = Unit(value)
+            elif key == "discount":
+                self.discount = None if value is None else check_discount(value)
             elif key == "tax_rate":
                 if value is not None and not Decimal(0) <= Decimal(value) <= Decimal(100):
                     raise DomainError("tax rate must be between 0 and 100", code="INVALID_TAX_RATE")
@@ -448,6 +484,7 @@ class Product(AggregateRoot):
                 variants=[v.snapshot() for v in self.variants],
                 provider_id=self.provider_id,
                 tax_rate=self.tax_rate,
+                discount=self.discount,
             )
         )
 

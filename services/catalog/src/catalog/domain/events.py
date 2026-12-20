@@ -30,6 +30,7 @@ class ProductCreated(DomainEvent):
     tax_rate: Decimal | None = None  # the product's own VAT (%); null: the shop's rate (additive: still v1)
     published: bool = True  # shown in the public catalogue (additive: still v1)
     video: str | None = None  # the product's clip, when it is given at creation (additive: still v1)
+    discount: dict[str, Any] | None = None  # the sale on this product (additive: still v1)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -46,6 +47,7 @@ class ProductUpdated(DomainEvent):
     variants: list[dict[str, Any]] = field(default_factory=list)
     provider_id: UUID | None = None
     tax_rate: Decimal | None = None
+    discount: dict[str, Any] | None = None  # additive field (still v1)
 
 
 @dataclass(frozen=True, kw_only=True)
