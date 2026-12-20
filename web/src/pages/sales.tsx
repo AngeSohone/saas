@@ -41,6 +41,7 @@ import { locale } from "@/i18n";
 import {
   useAssignCourier,
   useCancelOrder,
+  useConfirmManualPayment,
   useOrder,
   useOrders,
   usePayments,
@@ -322,6 +323,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
   const toast = useToast();
   const order = useOrder(orderId);
   const cancel = useCancelOrder();
+  const confirmPaid = useConfirmManualPayment();
   if (order.isLoading) return <Spinner />;
   if (!order.data)
     return (
@@ -329,7 +331,17 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
     );
   const o = order.data;
   const open = o.status === "placed" || o.status === "awaiting_payment";
-  const pending = o.payments.some((p) => p.status === "pending");
+  const pending = o.payments.some(
+    (p) =>
+      p.status === "pending" &&
+      p.method !== "paypal" &&
+      p.method !== "bank_transfer",
+  );
+  const manualWaiting = o.payments.some(
+    (p) =>
+      p.status === "pending" &&
+      (p.method === "paypal" || p.method === "bank_transfer"),
+  );
 
   return (
     <>
@@ -365,6 +377,19 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
                 </Button>
               </Link>
             )}
+            {manualWaiting && shop.can("sales.orders.manage") && (
+              <Button
+                loading={confirmPaid.isPending}
+                onClick={() =>
+                  confirm(t("orders.confirmPaymentAsk")) &&
+                  confirmPaid.mutate(o.id, {
+                    onSuccess: () => toast(t("orders.paymentConfirmed")),
+                  })
+                }
+              >
+                {t("orders.confirmPayment")}
+              </Button>
+            )}
             {open && shop.can("sales.orders.manage") && (
               <Button
                 variant="ghost"
@@ -385,7 +410,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
           </>
         }
       />
-      <ErrorBanner error={cancel.error} />
+      <ErrorBanner error={cancel.error ?? confirmPaid.error} />
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="flex flex-col gap-6">
           <Table>

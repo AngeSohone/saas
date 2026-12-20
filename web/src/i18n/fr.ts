@@ -20,6 +20,7 @@ const fr = {
     platform: "Plateforme",
     integrations: "Intégrations",
     adminPlans: "Offres et tarifs",
+    adminEarnings: "Revenus et TVA",
     adminPortfolio: "Lien portfolio",
     shops: "Boutiques",
     billing: "Abonnement",
@@ -77,6 +78,10 @@ const fr = {
     date: "Date",
   },
   orders: {
+    confirmPayment: "Marquer payé",
+    confirmPaymentAsk:
+      "Avez-vous bien reçu le paiement (PayPal ou virement) ? La commande sera marquée payée.",
+    paymentConfirmed: "Paiement confirmé",
     title: "Commandes",
     subtitle:
       "Commandes passées depuis les liens de paiement et les réseaux sociaux.",
@@ -283,7 +288,7 @@ const fr = {
     error: { title: "Portfolio indisponible", body: "Le portfolio n'a pas pu être chargé. Réessayez dans un instant." },
   },
   public: {
-    poweredBy: "Paiement sécurisé avec Gnango",
+    poweredBy: "Paiement sécurisé avec Stripe",
     notFound: "Ce lien n'existe pas ou n'est plus valable.",
   },
   delivery: {
@@ -406,7 +411,7 @@ const fr = {
       "Cet article n'est plus disponible : retirez-le pour commander.",
     clear: "Vider le panier",
     order: "Commander",
-    secure: "Paiement sécurisé avec Gnango",
+    secure: "Paiement sécurisé avec Stripe",
     details: "Vos coordonnées",
   },
   catalogShare: {
@@ -449,7 +454,9 @@ const fr = {
     methods: "Paiement : {{methods}}",
     methodNames: {
       spi: "portefeuille mobile (SPI) ou QR code",
-      card: "carte bancaire, Apple Pay, PayPal ou QR code",
+      card: "carte bancaire, Apple Pay, Google Pay ou QR code",
+      paypal: "PayPal ou QR code",
+      bank_transfer: "virement bancaire ou QR code",
     },
     noOnlinePayment:
       "Le paiement en ligne n'est pas encore disponible pour cette boutique.",
@@ -457,6 +464,16 @@ const fr = {
       "Vos coordonnées servent uniquement à cette boutique pour votre commande.",
   },
   orderPage: {
+    manualPending:
+      "Envoyez le montant avec la référence ci-dessous. La boutique confirme dès réception, cette page se met alors à jour.",
+    manual: {
+      paypal: "PayPal",
+      holder: "Titulaire",
+      account: "IBAN / compte",
+      bic: "BIC",
+      bank: "Banque",
+      reference: "Référence à indiquer",
+    },
     shipped: "Votre commande est expédiée",
     backToCatalog: "Retour au catalogue",
     backSoon: "Vous revenez au catalogue dans quelques secondes.",
@@ -473,19 +490,25 @@ const fr = {
     failed: "Le paiement n'a pas abouti. Vous pouvez réessayer.",
     payWith: {
       spi: "Payer {{amount}} avec mon portefeuille mobile",
-      card: "Payer {{amount}} par carte, Apple Pay ou PayPal",
+      card: "Payer {{amount}} par carte, Apple Pay ou Google Pay",
+      paypal: "Payer {{amount}} avec PayPal",
+      bank_transfer: "Payer {{amount}} par virement",
       cash: "Payer {{amount}}",
       mobile_money: "Payer {{amount}}",
     },
     payQr: "Payer par QR code",
     payHint: {
       spi: "Wave, Orange Money, MTN… : le paiement passe par le système instantané de la BCEAO (SPI).",
-      card: "Apple Pay et PayPal s'affichent quand votre appareil et la boutique les acceptent. Paiement sécurisé par Stripe.",
+      card: "Apple Pay et Google Pay s'affichent quand votre appareil les accepte. Paiement sécurisé avec Stripe.",
+      paypal: "Le montant va directement sur le compte PayPal de la boutique, qui confirme la réception.",
+      bank_transfer: "Virement vers le compte de la boutique, qui confirme la réception (1 à 2 jours). Votre commande est réservée 48 h.",
     },
     qrAlt: "QR code de paiement",
     qrHint: {
       spi: "Scannez ce code avec l'application de votre portefeuille mobile. Cette page se met à jour dès que le paiement est reçu.",
       card: "Scannez ce code avec l'appareil photo de votre téléphone pour payer. Cette page se met à jour dès que le paiement est reçu.",
+      paypal: "Scannez ce code pour ouvrir PayPal avec le montant. La boutique confirme dès réception.",
+      bank_transfer: "Scannez ce code avec l'application de votre banque (virement SEPA), ou utilisez les coordonnées ci-dessus. La boutique confirme dès réception.",
     },
     paid: "Merci {{name}}, votre paiement est confirmé !",
     receipt: "Voir le reçu",
@@ -561,7 +584,7 @@ const fr = {
     months_other: "{{count}} mois",
     total: "Total",
     pay: "Payer {{amount}}",
-    payWith: "Paiement sécurisé par {{method}}",
+    payWith: "Paiement sécurisé avec Stripe",
     unavailable:
       "Le paiement en ligne n'est pas encore disponible. Contactez Gnango pour régler par mobile money, virement ou espèces : votre boutique sera réactivée dès réception.",
     extendHint:
@@ -591,7 +614,22 @@ const fr = {
       "Seul le propriétaire de la boutique peut la réactiver. Prévenez-le.",
     contact: "Pour en savoir plus, contactez Gnango.",
   },
+  stripeConnect: {
+    title: "Paiements par carte",
+    ready: "Votre compte est prêt : vos clients peuvent payer par carte, Apple Pay et Google Pay.",
+    notReady: "Le formulaire de Stripe n'est pas terminé. Reprenez-le pour activer les paiements par carte.",
+    resume: "Reprendre le formulaire",
+    back: "Retour aux paramètres",
+  },
   payout: {
+    stripeStart: "Activer les paiements par carte",
+    stripeResume: "Terminer l'inscription chez Stripe",
+    stripeStartHint: "Gnango crée votre compte de paiement. Stripe vous demande votre identité et votre IBAN (quelques minutes) : les paiements par carte, Apple Pay et Google Pay arrivent ensuite sur votre compte bancaire.",
+    confirmedTitle: "Compte confirmé",
+    confirmedBody: "Vos paiements en ligne sont actifs.",
+    confirmFailedTitle: "Lien invalide",
+    confirmFailedBody: "Ce lien a expiré ou a déjà servi. Saisissez à nouveau le compte dans vos paramètres.",
+    backToApp: "Ouvrir Gnango",
     title: "Recevoir vos paiements",
     spiHint:
       "Gnango vous reverse l'argent de vos ventes par le SPI de la BCEAO. Indiquez l'identifiant marchand que votre banque ou votre établissement de monnaie électronique vous a donné.",
@@ -602,14 +640,14 @@ const fr = {
     submit: "Enregistrer",
     update: "Modifier le compte",
     saved: "Compte enregistré",
-    savedBody: "Gnango le vérifie avant d'activer vos versements.",
+    savedBody: "Un e-mail de confirmation vient d'être envoyé aux propriétaires : les paiements en ligne s'activent dès que vous cliquez sur le lien (24 h).",
     changeWarning:
-      "Changer de compte suspend vos versements jusqu'à la vérification par Gnango.",
+      "Changer de compte coupe les paiements en ligne jusqu'à ce qu'un propriétaire confirme depuis l'e-mail reçu.",
     pendingBody:
-      "Envoyé le {{date}} : Gnango vérifie ce compte. Vos versements commenceront dès qu'il sera validé.",
+      "Enregistré le {{date}} : cliquez sur le lien de l'e-mail de confirmation pour activer ce compte.",
     state: {
       active: "Actif",
-      pending: "En vérification",
+      pending: "À confirmer",
       none: "À renseigner",
     },
   },
@@ -1436,7 +1474,21 @@ const fr = {
     },
     invited: "Invitation créée : partagez le lien",
   },
+  directPayments: {
+    title: "Recevoir des paiements directs",
+    hint: "PayPal et virement bancaire : l'argent arrive directement chez vous. Le client reçoit un lien et un QR code, la commande est réservée 48 h et vous la marquez payée à la réception.",
+    paypal: "PayPal",
+    paypalHint: "Votre lien PayPal.me ou l'e-mail de votre compte PayPal.",
+    holder: "Titulaire du compte",
+    account: "IBAN ou numéro de compte",
+    accountHint: "Un IBAN en euros donne aussi un QR code de virement.",
+    bic: "BIC",
+    bankName: "Banque",
+    clearHint: "Videz un champ puis enregistrez pour retirer ce moyen de paiement.",
+  },
   settings: {
+    siret: "SIRET",
+    siretHint: "Les 14 chiffres de votre entreprise (France). Laissez vide si vous n'en avez pas.",
     plan: "Votre offre",
     planEnds: "Jusqu'au {{date}}",
     expiredBanner:
@@ -1639,6 +1691,26 @@ const fr = {
         expired: "Expirée",
         suspended: "Suspendue",
       },
+    },
+    earnings: {
+      title: "Revenus et TVA",
+      subtitle:
+        "Ce que Gnango a encaissé des boutiques, par pays : le résumé à remettre à l'administration fiscale. Seuls les paiements reçus comptent, enregistrés à la main ou en ligne.",
+      csv: "Exporter en CSV",
+      from: "Du",
+      to: "Au",
+      country: "Pays",
+      perCountry: "Total par pays",
+      lines: "Détail des paiements",
+      none: "Aucun paiement reçu sur cette période.",
+      payments: "Paiements",
+      net: "Hors taxe",
+      vat: "TVA",
+      gross: "TTC",
+      rate: "TVA {{rate}} %",
+      date: "Date",
+      shop: "Boutique",
+      reference: "Référence",
     },
     plansPage: {
       title: "Offres et tarifs",

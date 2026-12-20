@@ -22,6 +22,7 @@ const en: Messages = {
     platform: "Platform",
     integrations: "Integrations",
     adminPlans: "Plans and pricing",
+    adminEarnings: "Earnings and VAT",
     adminPortfolio: "Portfolio link",
     shops: "Shops",
     billing: "Billing",
@@ -79,6 +80,10 @@ const en: Messages = {
     date: "Date",
   },
   orders: {
+    confirmPayment: "Mark as paid",
+    confirmPaymentAsk:
+      "Did the payment (PayPal or transfer) arrive? The order will be marked paid.",
+    paymentConfirmed: "Payment confirmed",
     title: "Orders",
     subtitle: "Orders placed from payment links and social networks.",
     status: {
@@ -283,7 +288,7 @@ const en: Messages = {
     error: { title: "Portfolio unavailable", body: "The portfolio could not be loaded. Try again in a moment." },
   },
   public: {
-    poweredBy: "Secure payment with Gnango",
+    poweredBy: "Secure payment with Stripe",
     notFound: "This link doesn't exist or is no longer valid.",
   },
   delivery: {
@@ -406,7 +411,7 @@ const en: Messages = {
     unavailable: "This item is no longer available: remove it to order.",
     clear: "Empty the cart",
     order: "Order",
-    secure: "Secure payment with Gnango",
+    secure: "Secure payment with Stripe",
     details: "Your details",
   },
   catalogShare: {
@@ -448,12 +453,24 @@ const en: Messages = {
     methods: "Payment: {{methods}}",
     methodNames: {
       spi: "mobile wallet (SPI) or QR code",
-      card: "bank card, Apple Pay, PayPal or QR code",
+      card: "bank card, Apple Pay, Google Pay or QR code",
+      paypal: "PayPal or QR code",
+      bank_transfer: "bank transfer or QR code",
     },
     noOnlinePayment: "Online payment isn't available for this shop yet.",
     privacy: "Your details are only used by this shop for your order.",
   },
   orderPage: {
+    manualPending:
+      "Send the amount with the reference below. The shop confirms once it arrives, and this page updates.",
+    manual: {
+      paypal: "PayPal",
+      holder: "Account holder",
+      account: "IBAN / account",
+      bic: "BIC",
+      bank: "Bank",
+      reference: "Reference to write",
+    },
     shipped: "Your order has shipped",
     backToCatalog: "Back to the catalogue",
     backSoon: "You are going back to the catalogue in a few seconds.",
@@ -470,19 +487,25 @@ const en: Messages = {
     failed: "The payment didn't go through. You can try again.",
     payWith: {
       spi: "Pay {{amount}} with my mobile wallet",
-      card: "Pay {{amount}} by card, Apple Pay or PayPal",
+      card: "Pay {{amount}} by card, Apple Pay or Google Pay",
+      paypal: "Pay {{amount}} with PayPal",
+      bank_transfer: "Pay {{amount}} by bank transfer",
       cash: "Pay {{amount}}",
       mobile_money: "Pay {{amount}}",
     },
     payQr: "Pay with a QR code",
     payHint: {
       spi: "Wave, Orange Money, MTN…: the payment goes through the BCEAO instant payment system (SPI).",
-      card: "Apple Pay and PayPal show when your device and the shop accept them. Secure payment by Stripe.",
+      card: "Apple Pay and Google Pay show when your device supports them. Secure payment with Stripe.",
+      paypal: "The amount goes straight to the shop's PayPal account, which confirms receipt.",
+      bank_transfer: "Transfer to the shop's bank account, which confirms receipt (1 to 2 days). Your order is held for 48 h.",
     },
     qrAlt: "Payment QR code",
     qrHint: {
       spi: "Scan this code with your mobile wallet app. This page updates as soon as the payment is received.",
       card: "Scan this code with your phone's camera to pay. This page updates as soon as the payment is received.",
+      paypal: "Scan this code to open PayPal with the amount. The shop confirms once it arrives.",
+      bank_transfer: "Scan this code with your bank app (SEPA transfer), or use the details above. The shop confirms once it arrives.",
     },
     paid: "Thank you {{name}}, your payment is confirmed!",
     receipt: "See receipt",
@@ -558,7 +581,7 @@ const en: Messages = {
     months_other: "{{count}} months",
     total: "Total",
     pay: "Pay {{amount}}",
-    payWith: "Secure payment by {{method}}",
+    payWith: "Secure payment with Stripe",
     unavailable:
       "Online payment is not available yet. Contact Gnango to pay by mobile money, bank transfer or cash: your shop is reactivated as soon as it is received.",
     extendHint:
@@ -587,7 +610,22 @@ const en: Messages = {
     askOwner: "Only the shop owner can reactivate it. Let them know.",
     contact: "To learn more, contact Gnango.",
   },
+  stripeConnect: {
+    title: "Card payments",
+    ready: "Your account is ready: customers can pay by card, Apple Pay and Google Pay.",
+    notReady: "Stripe's form is not finished. Resume it to turn card payments on.",
+    resume: "Resume the form",
+    back: "Back to settings",
+  },
   payout: {
+    stripeStart: "Turn on card payments",
+    stripeResume: "Finish signing up with Stripe",
+    stripeStartHint: "Gnango creates your payment account. Stripe asks for your identity and IBAN (a few minutes): card, Apple Pay and Google Pay payments then land on your bank account.",
+    confirmedTitle: "Account confirmed",
+    confirmedBody: "Your online payments are on.",
+    confirmFailedTitle: "Invalid link",
+    confirmFailedBody: "This link expired or was already used. Enter the account again in your settings.",
+    backToApp: "Open Gnango",
     title: "Get paid",
     spiHint:
       "Gnango pays out your sales through the BCEAO SPI. Enter the merchant id your bank or e-money provider gave you.",
@@ -598,12 +636,12 @@ const en: Messages = {
     submit: "Save",
     update: "Change account",
     saved: "Account saved",
-    savedBody: "Gnango checks it before turning your payouts on.",
+    savedBody: "A confirmation email was just sent to the owners: online payments turn on once you click its link (24 h).",
     changeWarning:
-      "Changing the account pauses your payouts until Gnango checks it.",
+      "Changing the account pauses online payments until an owner confirms from the email.",
     pendingBody:
-      "Sent on {{date}}: Gnango is checking this account. Payouts start once it is approved.",
-    state: { active: "Active", pending: "Being checked", none: "Not set" },
+      "Saved on {{date}}: click the link in the confirmation email to turn this account on.",
+    state: { active: "Active", pending: "To confirm", none: "Not set" },
   },
   pagination: {
     label: "Pagination",
@@ -1416,7 +1454,21 @@ const en: Messages = {
     },
     invited: "Invitation created: share the link",
   },
+  directPayments: {
+    title: "Get paid directly",
+    hint: "PayPal and bank transfer: the money goes straight to you. The customer gets a link and a QR code, the order is held for 48 h and you mark it paid when it arrives.",
+    paypal: "PayPal",
+    paypalHint: "Your PayPal.me link or your PayPal account email.",
+    holder: "Account holder",
+    account: "IBAN or account number",
+    accountHint: "A euro IBAN also gives a transfer QR code.",
+    bic: "BIC",
+    bankName: "Bank",
+    clearHint: "Empty a field and save to remove that way of paying.",
+  },
   settings: {
+    siret: "SIRET",
+    siretHint: "Your company's 14 digits (France). Leave empty if you have none.",
     plan: "Your plan",
     planEnds: "Until {{date}}",
     expiredBanner:
@@ -1616,6 +1668,26 @@ const en: Messages = {
         expired: "Expired",
         suspended: "Suspended",
       },
+    },
+    earnings: {
+      title: "Earnings and VAT",
+      subtitle:
+        "What Gnango received from the shops, per country: the summary for the tax authority. Only money received counts, recorded by hand or online.",
+      csv: "Export CSV",
+      from: "From",
+      to: "To",
+      country: "Country",
+      perCountry: "Total per country",
+      lines: "Payment details",
+      none: "No payment received in this period.",
+      payments: "Payments",
+      net: "Excl. VAT",
+      vat: "VAT",
+      gross: "Incl. VAT",
+      rate: "VAT {{rate}}%",
+      date: "Date",
+      shop: "Shop",
+      reference: "Reference",
     },
     plansPage: {
       title: "Plans and pricing",

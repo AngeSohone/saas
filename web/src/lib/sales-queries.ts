@@ -200,6 +200,20 @@ export function useCancelOrder() {
   });
 }
 
+/** The owner received the PayPal or bank payment: the order is paid. */
+export function useConfirmManualPayment() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(
+        api.sales.POST("/api/v1/orders/{order_id}/confirm-payment", {
+          params: { path: { order_id: id } },
+        }),
+      ),
+    onSettled: () => invalidate("orders", "stock", "payments"),
+  });
+}
+
 export function useAssignCourier(orderId: string) {
   const invalidate = useInvalidate();
   return useMutation({

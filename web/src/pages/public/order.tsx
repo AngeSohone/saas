@@ -9,10 +9,12 @@ import {
   Clock,
   CreditCard,
   FlaskConical,
+  Landmark,
   PackageX,
   QrCode,
   Receipt,
   Smartphone,
+  Wallet,
   XCircle,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -40,6 +42,8 @@ const METHOD_ICON: Record<SalePaymentMethod, typeof QrCode> = {
   card: CreditCard,
   cash: CreditCard,
   mobile_money: CreditCard,
+  paypal: Wallet,
+  bank_transfer: Landmark,
 };
 
 /** `/o/{token}`: the order after "Commander": stock being reserved, then payment, then the receipt. */
@@ -319,7 +323,8 @@ function Pay({ order }: { order: PublicOrder }) {
     start.mutate(method, {
       onSuccess: (p) => {
         if (asQr) setQr(true);
-        else if (p.checkout_url) window.location.assign(p.checkout_url);
+        else if (p.checkout_url && isExternal(p.checkout_url))
+          window.location.assign(p.checkout_url);
       },
     });
 
@@ -336,7 +341,16 @@ function Pay({ order }: { order: PublicOrder }) {
       )}
       {payment?.status === "pending" && payment.checkout_url ? (
         <>
-          <p className="text-sm">{t("orderPage.pending")}</p>
+          <p className="text-sm">
+            {t(
+              order.manual_details
+                ? "orderPage.manualPending"
+                : "orderPage.pending",
+            )}
+          </p>
+          {order.manual_details && (
+            <ManualDetails details={order.manual_details} />
+          )}
           {qr ? (
             <PaymentQr
               paymentId={payment.id}
@@ -353,9 +367,11 @@ function Pay({ order }: { order: PublicOrder }) {
               {t("orderPage.payQr")}
             </Button>
           )}
-          <a href={payment.checkout_url}>
-            <Button className="w-full">{t("orderPage.resume")}</Button>
-          </a>
+          {isExternal(payment.checkout_url) && (
+            <a href={payment.checkout_url}>
+              <Button className="w-full">{t("orderPage.resume")}</Button>
+            </a>
+          )}
         </>
       ) : order.methods.length ? (
         order.methods.map((m) => {
@@ -394,6 +410,44 @@ function Pay({ order }: { order: PublicOrder }) {
       )}
       <ErrorBanner error={start.error} />
     </Card>
+  );
+}
+
+/** A payment link that leaves this page (PayPal.me, the card checkout), not the order page itself. */
+function isExternal(url: string) {
+  try {
+    return new URL(url, window.location.href).origin !== window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+/** Where to send the money (PayPal or bank), with the reference to write on the payment. */
+function ManualDetails({
+  details,
+}: {
+  details: NonNullable<PublicOrder["manual_details"]>;
+}) {
+  const { t } = useTranslation();
+  const rows: [string, string | null | undefined][] = [
+    [t("orderPage.manual.paypal"), details.paypal],
+    [t("orderPage.manual.holder"), details.holder],
+    [t("orderPage.manual.account"), details.account],
+    [t("orderPage.manual.bic"), details.bic],
+    [t("orderPage.manual.bank"), details.bank_name],
+    [t("orderPage.manual.reference"), details.reference],
+  ];
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg border border-line p-3 text-sm">
+      {rows
+        .filter(([, v]) => v)
+        .map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-muted">{label}</dt>
+            <dd className="break-all font-medium">{value}</dd>
+          </div>
+        ))}
+    </dl>
   );
 }
 

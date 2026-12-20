@@ -39,6 +39,8 @@ import { CatalogPage } from "@/pages/public/catalog";
 import { CourierPage } from "@/pages/public/courier";
 import { OrderStatusPage, SalesSandboxPage } from "@/pages/public/order";
 import { ReceiptPage } from "@/pages/public/receipt";
+import { PayoutConfirmPage } from "@/pages/payout-confirm";
+import { StripeRefreshPage, StripeReturnPage } from "@/pages/stripe-return";
 import { ReviewPage } from "@/pages/public/review";
 import {
   type StorefrontSearch,
@@ -58,6 +60,7 @@ import { TeamPage } from "@/pages/team";
 import { TransfersPage } from "@/pages/transfers";
 import { IntegrationPage } from "@/pages/admin/integration";
 import { IntegrationsPage } from "@/pages/admin/integrations";
+import { AdminEarningsPage } from "@/pages/admin/earnings";
 import { AdminPlansPage } from "@/pages/admin/plans";
 import { AdminCustomersPage } from "@/pages/admin/customers";
 import { AdminShopPage } from "@/pages/admin/shop";
@@ -300,6 +303,14 @@ const reviewRoute = createRoute({
     return <ReviewPage token={token} />;
   },
 });
+const payoutConfirmRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/payout/confirm/$token",
+  component: function PayoutConfirm() {
+    const { token } = payoutConfirmRoute.useParams();
+    return <PayoutConfirmPage token={token} />;
+  },
+});
 const connectRoute = createRoute({
   getParentRoute: () => root,
   path: "/connect/callback",
@@ -338,6 +349,7 @@ const routeTree = root.addChildren([
   cartRoute,
   receiptRoute,
   reviewRoute,
+  payoutConfirmRoute,
   route("/", DashboardPage),
   route("/getting-started", GettingStartedPage),
   route("/products", ProductsPage),
@@ -354,6 +366,8 @@ const routeTree = root.addChildren([
   route("/notifications", NotificationsPage),
   orderRoute,
   connectRoute,
+  route("/connect/stripe/return", StripeReturnPage),
+  route("/connect/stripe/refresh", StripeRefreshPage),
   route("/customers", CustomersPage),
   customerRoute,
   route("/payments", PaymentsPage),
@@ -371,6 +385,11 @@ const routeTree = root.addChildren([
   route("/admin/customers", () => (
     <AdminOnly>
       <AdminCustomersPage />
+    </AdminOnly>
+  )),
+  route("/admin/earnings", () => (
+    <AdminOnly>
+      <AdminEarningsPage />
     </AdminOnly>
   )),
   route("/admin/plans", () => (

@@ -698,6 +698,8 @@ export function useSetShopLogo(shop: { version: number }) {
         clear_free_delivery: false,
         clear_express: false,
         clear_logo: false,
+        clear_paypal: false,
+        clear_bank: false,
       };
       let body: ShopPatch = { ...none, clear_logo: true };
       if (file) {
@@ -853,6 +855,55 @@ export function useConfigureIntegration(integration: Integration | undefined) {
   });
 }
 
+export type EarningsRange = { start: string; end: string; country: string };
+
+/** What Gnango received from the shops, per country (VAT split), for the tax filings. */
+export function useAdminEarnings(range: EarningsRange) {
+  return useQuery({
+    queryKey: ["admin", "earnings", range],
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      unwrap(
+        api.account.GET("/api/v1/admin/earnings", {
+          params: {
+            query: {
+              start: range.start || undefined,
+              end: range.end || undefined,
+              country: range.country || undefined,
+            },
+          },
+        }),
+      ),
+  });
+}
+
+/** The same lines as a CSV file (the browser saves it). */
+export function useDownloadEarnings() {
+  return useMutation({
+    mutationFn: async (range: EarningsRange) => {
+      const blob = await unwrap(
+        api.account.GET("/api/v1/admin/earnings", {
+          params: {
+            query: {
+              start: range.start || undefined,
+              end: range.end || undefined,
+              country: range.country || undefined,
+              format: "csv",
+            },
+          },
+          parseAs: "blob",
+        }),
+      );
+      const url = URL.createObjectURL(blob as Blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `gnango-earnings-${range.start || "year"}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    },
+  });
+}
+
 export function useAdminShops(q: string) {
   return useQuery({
     queryKey: ["admin", "shops", q],
@@ -969,6 +1020,39 @@ export function useSubmitPayoutAccount() {
       ),
     onSuccess: (updated) =>
       queryClient.setQueryData(key("subscription"), updated),
+  });
+}
+
+/** Card payments: Gnango creates the shop's Stripe account and returns Stripe's form (identity, IBAN). */
+export function useStartStripeOnboarding() {
+  return useMutation({
+    mutationFn: () =>
+      unwrap(api.account.POST("/api/v1/shop/stripe/onboarding")),
+    onSuccess: ({ url }) => window.location.assign(url),
+  });
+}
+
+/** Back from Stripe's form: card payments turn on once Stripe says the account is ready. */
+export function useCheckStripeOnboarding() {
+  const queryClient = useQueryClient();
+  const key = useKey();
+  return useMutation({
+    mutationFn: () =>
+      unwrap(api.account.POST("/api/v1/shop/stripe/onboarding/check")),
+    onSuccess: ({ subscription }) =>
+      queryClient.setQueryData(key("subscription"), subscription),
+  });
+}
+
+/** The owner opened the emailed link: the payout account is confirmed (public, the link is the proof). */
+export function useConfirmPayoutAccount() {
+  return useMutation({
+    mutationFn: (token: string) =>
+      unwrap(
+        api.account.POST("/api/v1/meta/payout-confirmations/{token}", {
+          params: { path: { token } },
+        }),
+      ),
   });
 }
 

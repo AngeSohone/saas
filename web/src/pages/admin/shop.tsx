@@ -13,7 +13,6 @@ import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
   Check,
-  CreditCard,
   Megaphone,
   Plus,
   Receipt,
@@ -43,7 +42,6 @@ import { PRODUCT_TYPES } from "@/lib/product-types";
 import {
   useAdminShop,
   useChangeSubscription,
-  useIntegrations,
   usePlans,
   useRecordPayment,
   useReinstateShop,
@@ -129,7 +127,6 @@ export function AdminShopPage({ shopId }: { shopId: string }) {
             <CardTitle>{t("admin.shops.owners")}</CardTitle>
             <Owners shop={s} />
           </Card>
-          <PaymentsCard key={`pay-${s.subscription?.version}`} shop={s} />
           <SocialChannelsCard shopId={s.id} />
         </div>
       </div>
@@ -510,128 +507,6 @@ function FeaturesCard({ shop }: { shop: AdminShop }) {
           );
         })}
       </ul>
-    </Card>
-  );
-}
-
-/** One click: SPI for UEMOA shops, Stripe elsewhere (ADR-0010), with the shop's id at the provider. */
-function PaymentsCard({ shop }: { shop: AdminShop }) {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const change = useChangeSubscription(shop);
-  const integrations = useIntegrations();
-  const sub = shop.subscription;
-  const spi = shop.market === "uemoa";
-  const enabled = spi
-    ? !!sub?.payments.spi_enabled
-    : !!sub?.payments.stripe_enabled;
-  const saved =
-    (spi ? sub?.payments.spi_merchant_id : sub?.payments.stripe_account_id) ??
-    "";
-  const pending = spi
-    ? !!sub?.payments.spi_pending
-    : !!sub?.payments.stripe_pending;
-  const [accountId, setAccountId] = useState(saved);
-  const platform = integrations.data?.find(
-    (i) => i.provider === (spi ? "spi" : "stripe"),
-  );
-  if (!sub) return null;
-
-  const send = async (on: boolean) => {
-    const id = accountId.trim();
-    const sw = { enabled: on, account_id: id && id !== saved ? id : undefined };
-    await change.mutateAsync(spi ? { spi: sw } : { stripe: sw });
-    toast(t("admin.payments.saved"));
-  };
-
-  return (
-    <Card>
-      <CardTitle
-        action={
-          <Badge tone={enabled ? "brand" : pending ? "warning" : "neutral"}>
-            {t(
-              enabled
-                ? "admin.payments.enabled"
-                : pending
-                  ? "admin.payments.pending"
-                  : "admin.payments.disabled",
-            )}
-          </Badge>
-        }
-      >
-        <span className="inline-flex items-center gap-2">
-          <CreditCard className="size-5 text-brand-text" aria-hidden />
-          {t(`admin.providers.${spi ? "spi" : "stripe"}.name`)}
-        </span>
-      </CardTitle>
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send(!enabled).catch(() => {});
-        }}
-      >
-        <p className="text-sm text-muted">
-          {t(spi ? "admin.payments.spiHint" : "admin.payments.stripeHint")}
-        </p>
-        {pending && (
-          <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
-            {t("admin.payments.pendingBody", {
-              date: formatDate(sub.payments.submitted_at, locale()),
-            })}
-          </p>
-        )}
-        {platform && !platform.enabled && (
-          <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
-            {t("admin.payments.platformOff", {
-              name: t(`admin.providers.${platform.provider}.name`),
-            })}
-          </p>
-        )}
-        <ErrorBanner error={change.error} />
-        <Field
-          label={t(spi ? "admin.payments.spiId" : "admin.payments.stripeId")}
-          error={fieldError(
-            change.error,
-            spi ? "spi_merchant_id" : "stripe_account_id",
-          )}
-        >
-          {(p) => (
-            <Input
-              {...p}
-              value={accountId}
-              placeholder={spi ? "MERCH-SN-0042" : "acct_1A2b3C4d5E6f"}
-              onChange={(e) => setAccountId(e.target.value)}
-            />
-          )}
-        </Field>
-        <div className="flex flex-wrap justify-end gap-2">
-          {enabled && accountId.trim() !== saved && (
-            <Button
-              type="button"
-              variant="secondary"
-              loading={change.isPending}
-              onClick={() => void send(true).catch(() => {})}
-            >
-              {t("common.save")}
-            </Button>
-          )}
-          <Button
-            type="submit"
-            variant={enabled ? "danger" : "primary"}
-            loading={change.isPending}
-            disabled={!enabled && !accountId.trim()}
-          >
-            {t(
-              enabled
-                ? "admin.payments.disable"
-                : pending
-                  ? "admin.payments.approve"
-                  : "admin.payments.enable",
-            )}
-          </Button>
-        </div>
-      </form>
     </Card>
   );
 }

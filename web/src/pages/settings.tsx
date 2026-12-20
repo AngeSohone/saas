@@ -7,6 +7,7 @@ import {
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DirectPaymentsCard } from "@/components/direct-payments";
 import { OwnSocialAccountsCard } from "@/components/own-social";
 import { ShopLogoCard } from "@/components/shop-logo";
 import { PayoutCard, SubscriptionCard } from "@/components/plan";
@@ -39,6 +40,7 @@ export function SettingsPage() {
       <PageHeader title={t("settings.title")} />
       <SubscriptionCard />
       <PayoutCard />
+      <DirectPaymentsCard key={`pay-${shop.data.version}`} shop={shop.data} />
       <OwnSocialAccountsCard />
       <ShopLogoCard key={`logo-${shop.data.version}`} shop={shop.data} />
       <ShopForm key={shop.data.version} shop={shop.data} />
@@ -66,6 +68,7 @@ function ShopForm({ shop }: { shop: Shop }) {
   const [expressFee, setExpressFee] = useState(
     amountToInput(shop.express_fee, shop.currency),
   );
+  const [siret, setSiret] = useState(shop.siret ?? "");
   const currencies = allowedCurrencies(shop.market);
   const feeMinor = deliveryFee.trim() ? parseAmount(deliveryFee, currency) : 0;
   const freeMinor = freeFrom.trim() ? parseAmount(freeFrom, currency) : null;
@@ -97,6 +100,9 @@ function ShopForm({ shop }: { shop: Shop }) {
           expressMinor && expressMinor > 0 ? expressMinor : undefined,
         clear_express: !expressFee.trim(),
         clear_logo: false,
+        clear_paypal: false,
+        clear_bank: false,
+        siret: shop.market === "europe" ? siret.trim() : undefined,
       },
     });
     toast(t("settings.saved"));
@@ -123,6 +129,24 @@ function ShopForm({ shop }: { shop: Shop }) {
             />
           )}
         </Field>
+        {shop.market === "europe" && (
+          <Field
+            label={t("settings.siret")}
+            hint={t("settings.siretHint")}
+            error={fieldError(update.error, "siret")}
+          >
+            {(p) => (
+              <Input
+                {...p}
+                inputMode="numeric"
+                maxLength={20}
+                placeholder="732 829 320 00074"
+                value={siret}
+                onChange={(e) => setSiret(e.target.value)}
+              />
+            )}
+          </Field>
+        )}
         <Field
           label={t("settings.slug")}
           hint={

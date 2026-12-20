@@ -7,7 +7,11 @@ import { useToast } from "@/components/toast";
 import { Badge, Button, Card, CardTitle, ErrorBanner, Field, Input } from "@/components/ui";
 import { fieldError } from "@/lib/errors";
 import { locale } from "@/i18n";
-import { useMySubscription, useSubmitPayoutAccount } from "@/lib/queries";
+import {
+  useMySubscription,
+  useStartStripeOnboarding,
+  useSubmitPayoutAccount,
+} from "@/lib/queries";
 import { formatDate } from "@/lib/utils";
 import { useShop } from "@/shop";
 
@@ -69,8 +73,8 @@ export function SubscriptionCard() {
 
 /**
  * Owners: where Gnango pays the shop. SPI merchant id in the UEMOA, Stripe connected account elsewhere.
- * A new or changed account waits for Gnango to check it before payouts start (protects against a hijacked
- * session redirecting the money).
+ * The owner is in charge: a new or changed account is confirmed by the owner from the emailed link, with no
+ * admin check (a hijacked session cannot redirect the money alone).
  */
 export function PayoutCard() {
   const shop = useShop();
@@ -83,6 +87,7 @@ function PayoutForm({ subscription: sub }: { subscription: NonNullable<ReturnTyp
   const { t } = useTranslation();
   const toast = useToast();
   const submit = useSubmitPayoutAccount();
+  const startStripe = useStartStripeOnboarding();
   const p = sub.payments;
   const spi = p.provider === "spi";
   const saved = (spi ? p.spi_merchant_id : p.stripe_account_id) ?? "";
@@ -113,6 +118,17 @@ function PayoutForm({ subscription: sub }: { subscription: NonNullable<ReturnTyp
         <p className="mb-4 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
           {t("payout.pendingBody", { date: formatDate(p.submitted_at, locale()) })}
         </p>
+      )}
+      {!spi && !enabled && (
+        <div className="mb-4 flex flex-col gap-2 rounded-md bg-brand-soft px-3 py-3 text-sm">
+          <p>{t("payout.stripeStartHint")}</p>
+          <div>
+            <Button loading={startStripe.isPending} onClick={() => startStripe.mutate()}>
+              {t(p.stripe_account_id ? "payout.stripeResume" : "payout.stripeStart")}
+            </Button>
+          </div>
+          <ErrorBanner error={startStripe.error} />
+        </div>
       )}
       <form className="flex flex-col gap-4 sm:flex-row sm:items-end" onSubmit={(e) => void onSubmit(e).catch(() => {})}>
         <Field

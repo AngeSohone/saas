@@ -16,6 +16,7 @@ import {
   Menu,
   Package,
   Plug,
+  Landmark,
   Tag,
   CreditCard,
   Store,
@@ -247,6 +248,12 @@ export function AppShell() {
       admin: true,
     },
     { to: "/admin/plans", label: t("nav.adminPlans"), icon: Tag, admin: true },
+    {
+      to: "/admin/earnings",
+      label: t("nav.adminEarnings"),
+      icon: Landmark,
+      admin: true,
+    },
     {
       to: "/admin/integrations",
       label: t("nav.integrations"),
