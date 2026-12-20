@@ -197,7 +197,7 @@
           "account"
         ],
         "summary": "Owner: the account the shop is paid on (SPI or Stripe by market); requires If-Match",
-        "description": "Payouts stay off until a platform admin checks the account and enables it.",
+        "description": "Online payments stay off until an owner confirms from the emailed link.",
         "operationId": "put_payout_account_api_v1_shop_payout_account_put",
         "requestBody": {
           "content": {
@@ -242,6 +242,113 @@
             "GatewayRole": []
           }
         ]
+      }
+    },
+    "/api/v1/shop/stripe/onboarding": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Owner: start taking card payments. Creates the shop's Stripe account and returns Stripe's form",
+        "operationId": "start_stripe_onboarding_api_v1_shop_stripe_onboarding_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StripeOnboardingOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
+    "/api/v1/shop/stripe/onboarding/check": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Owner: back from Stripe's form: card payments turn on once Stripe says the account is ready",
+        "operationId": "check_stripe_onboarding_api_v1_shop_stripe_onboarding_check_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StripeStatusOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
+    "/api/v1/meta/payout-confirmations/{token}": {
+      "post": {
+        "tags": [
+          "account",
+          "meta"
+        ],
+        "summary": "Open the emailed link: the shop's new payout account becomes active (public, once, 24 h)",
+        "operationId": "confirm_payout_account_api_v1_meta_payout_confirmations__token__post",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/members": {
@@ -1627,6 +1734,107 @@
           }
         }
       }
+    },
+    "/api/v1/admin/earnings": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "What Gnango received from the shops, per country and currency, VAT split: for tax filings",
+        "description": "`start` and `end` are days (end included); default: the current year. `format=csv` downloads every payment line as a spreadsheet.",
+        "operationId": "earnings_api_v1_admin_earnings_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(json|csv)$",
+              "default": "json",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EarningsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1893,6 +2101,95 @@
         ],
         "title": "AuthzOut"
       },
+      "BankIn": {
+        "properties": {
+          "holder": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Holder",
+            "description": "Name of the account holder"
+          },
+          "account": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 8,
+            "title": "Account",
+            "description": "IBAN (checked) or local account number"
+          },
+          "bic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 11
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bic"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Name of the bank"
+          }
+        },
+        "type": "object",
+        "required": [
+          "holder",
+          "account"
+        ],
+        "title": "BankIn"
+      },
+      "BankOut": {
+        "properties": {
+          "holder": {
+            "type": "string",
+            "title": "Holder"
+          },
+          "account": {
+            "type": "string",
+            "title": "Account"
+          },
+          "bic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bic"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "holder",
+          "account"
+        ],
+        "title": "BankOut"
+      },
       "BillingOut": {
         "properties": {
           "subscription": {
@@ -1952,6 +2249,50 @@
           "min_supported_app_version"
         ],
         "title": "ClientConfigOut"
+      },
+      "CountryEarningOut": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "vat_rate": {
+            "type": "string",
+            "title": "Vat Rate",
+            "description": "Standard VAT of the country, in percent"
+          },
+          "payments": {
+            "type": "integer",
+            "title": "Payments"
+          },
+          "gross": {
+            "type": "integer",
+            "title": "Gross",
+            "description": "Received, VAT included, in minor units"
+          },
+          "vat": {
+            "type": "integer",
+            "title": "Vat"
+          },
+          "net": {
+            "type": "integer",
+            "title": "Net"
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "currency",
+          "vat_rate",
+          "payments",
+          "gross",
+          "vat",
+          "net"
+        ],
+        "title": "CountryEarningOut"
       },
       "CountryOut": {
         "properties": {
@@ -2019,6 +2360,118 @@
           "USD"
         ],
         "title": "Currency"
+      },
+      "EarningLineOut": {
+        "properties": {
+          "paid_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Paid At"
+          },
+          "shop_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Shop Id"
+          },
+          "shop_name": {
+            "type": "string",
+            "title": "Shop Name"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "months": {
+            "type": "integer",
+            "title": "Months"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "gross": {
+            "type": "integer",
+            "title": "Gross"
+          },
+          "vat": {
+            "type": "integer",
+            "title": "Vat"
+          },
+          "net": {
+            "type": "integer",
+            "title": "Net"
+          }
+        },
+        "type": "object",
+        "required": [
+          "paid_at",
+          "shop_id",
+          "shop_name",
+          "country",
+          "currency",
+          "plan",
+          "months",
+          "method",
+          "reference",
+          "gross",
+          "vat",
+          "net"
+        ],
+        "title": "EarningLineOut"
+      },
+      "EarningsOut": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/CountryEarningOut"
+            },
+            "type": "array",
+            "title": "Totals"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/EarningLineOut"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "totals",
+          "lines"
+        ],
+        "title": "EarningsOut"
       },
       "Feature": {
         "type": "string",
@@ -2552,7 +3005,7 @@
           "spi_pending": {
             "type": "boolean",
             "title": "Spi Pending",
-            "description": "Entered by the owner, waiting for a platform admin",
+            "description": "Entered by the owner, waiting for the owner to confirm the emailed link",
             "default": false
           },
           "stripe_pending": {
@@ -3144,6 +3597,41 @@
             "title": "Logo",
             "description": "Address of the shop's logo"
           },
+          "paypal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paypal",
+            "description": "PayPal.me link or email customers can pay"
+          },
+          "bank": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BankOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bank account customers can pay by transfer"
+          },
+          "siret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siret",
+            "description": "The shop's SIRET, 14 digits"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -3323,6 +3811,55 @@
             "title": "Clear Logo",
             "description": "true: remove the logo",
             "default": false
+          },
+          "paypal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paypal",
+            "description": "PayPal.me link or PayPal email: customers may pay there"
+          },
+          "clear_paypal": {
+            "type": "boolean",
+            "title": "Clear Paypal",
+            "description": "true: stop offering PayPal",
+            "default": false
+          },
+          "bank": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BankIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bank account: customers may pay by transfer"
+          },
+          "clear_bank": {
+            "type": "boolean",
+            "title": "Clear Bank",
+            "description": "true: stop offering bank transfer",
+            "default": false
+          },
+          "siret": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siret",
+            "description": "French SIRET (14 digits); empty text removes it"
           }
         },
         "type": "object",
@@ -3360,6 +3897,38 @@
           "suspended"
         ],
         "title": "Status"
+      },
+      "StripeOnboardingOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Stripe's form: identity and bank account, then back to the app"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "StripeOnboardingOut"
+      },
+      "StripeStatusOut": {
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "title": "Ready",
+            "description": "Stripe accepts card payments for this shop"
+          },
+          "subscription": {
+            "$ref": "#/components/schemas/SubscriptionOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ready",
+          "subscription"
+        ],
+        "title": "StripeStatusOut"
       },
       "SubscriptionOut": {
         "properties": {

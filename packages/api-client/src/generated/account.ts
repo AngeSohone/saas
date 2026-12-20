@@ -83,10 +83,61 @@ export interface paths {
         get?: never;
         /**
          * Owner: the account the shop is paid on (SPI or Stripe by market); requires If-Match
-         * @description Payouts stay off until a platform admin checks the account and enables it.
+         * @description Online payments stay off until an owner confirms from the emailed link.
          */
         put: operations["put_payout_account_api_v1_shop_payout_account_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop/stripe/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Owner: start taking card payments. Creates the shop's Stripe account and returns Stripe's form */
+        post: operations["start_stripe_onboarding_api_v1_shop_stripe_onboarding_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop/stripe/onboarding/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Owner: back from Stripe's form: card payments turn on once Stripe says the account is ready */
+        post: operations["check_stripe_onboarding_api_v1_shop_stripe_onboarding_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meta/payout-confirmations/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open the emailed link: the shop's new payout account becomes active (public, once, 24 h) */
+        post: operations["confirm_payout_account_api_v1_meta_payout_confirmations__token__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -493,6 +544,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/earnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What Gnango received from the shops, per country and currency, VAT split: for tax filings
+         * @description `start` and `end` are days (end included); default: the current year. `format=csv` downloads every payment line as a spreadsheet.
+         */
+        get: operations["earnings_api_v1_admin_earnings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -630,6 +701,37 @@ export interface components {
              */
             features?: string[];
         };
+        /** BankIn */
+        BankIn: {
+            /**
+             * Holder
+             * @description Name of the account holder
+             */
+            holder: string;
+            /**
+             * Account
+             * @description IBAN (checked) or local account number
+             */
+            account: string;
+            /** Bic */
+            bic?: string | null;
+            /**
+             * Name
+             * @description Name of the bank
+             */
+            name?: string | null;
+        };
+        /** BankOut */
+        BankOut: {
+            /** Holder */
+            holder: string;
+            /** Account */
+            account: string;
+            /** Bic */
+            bic?: string | null;
+            /** Name */
+            name?: string | null;
+        };
         /** BillingOut */
         BillingOut: {
             subscription: components["schemas"]["SubscriptionOut"];
@@ -651,6 +753,28 @@ export interface components {
             api_versions: string[];
             /** Min Supported App Version */
             min_supported_app_version: string;
+        };
+        /** CountryEarningOut */
+        CountryEarningOut: {
+            /** Country */
+            country: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * Vat Rate
+             * @description Standard VAT of the country, in percent
+             */
+            vat_rate: string;
+            /** Payments */
+            payments: number;
+            /**
+             * Gross
+             * @description Received, VAT included, in minor units
+             */
+            gross: number;
+            /** Vat */
+            vat: number;
+            /** Net */
+            net: number;
         };
         /**
          * CountryOut
@@ -696,6 +820,55 @@ export interface components {
          * @enum {string}
          */
         Currency: "XOF" | "EUR" | "USD";
+        /** EarningLineOut */
+        EarningLineOut: {
+            /**
+             * Paid At
+             * Format: date-time
+             */
+            paid_at: string;
+            /**
+             * Shop Id
+             * Format: uuid
+             */
+            shop_id: string;
+            /** Shop Name */
+            shop_name: string;
+            /** Country */
+            country: string;
+            currency: components["schemas"]["Currency"];
+            /** Plan */
+            plan: string;
+            /** Months */
+            months: number;
+            /** Method */
+            method: string;
+            /** Reference */
+            reference: string | null;
+            /** Gross */
+            gross: number;
+            /** Vat */
+            vat: number;
+            /** Net */
+            net: number;
+        };
+        /** EarningsOut */
+        EarningsOut: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Totals */
+            totals: components["schemas"]["CountryEarningOut"][];
+            /** Lines */
+            lines: components["schemas"]["EarningLineOut"][];
+        };
         /**
          * Feature
          * @enum {string}
@@ -919,7 +1092,7 @@ export interface components {
             stripe_account_id: string | null;
             /**
              * Spi Pending
-             * @description Entered by the owner, waiting for a platform admin
+             * @description Entered by the owner, waiting for the owner to confirm the emailed link
              * @default false
              */
             spi_pending: boolean;
@@ -1191,6 +1364,18 @@ export interface components {
              * @description Address of the shop's logo
              */
             logo?: string | null;
+            /**
+             * Paypal
+             * @description PayPal.me link or email customers can pay
+             */
+            paypal?: string | null;
+            /** @description Bank account customers can pay by transfer */
+            bank?: components["schemas"]["BankOut"] | null;
+            /**
+             * Siret
+             * @description The shop's SIRET, 14 digits
+             */
+            siret?: string | null;
             /** Version */
             version: number;
         };
@@ -1248,6 +1433,30 @@ export interface components {
              * @default false
              */
             clear_logo: boolean;
+            /**
+             * Paypal
+             * @description PayPal.me link or PayPal email: customers may pay there
+             */
+            paypal?: string | null;
+            /**
+             * Clear Paypal
+             * @description true: stop offering PayPal
+             * @default false
+             */
+            clear_paypal: boolean;
+            /** @description Bank account: customers may pay by transfer */
+            bank?: components["schemas"]["BankIn"] | null;
+            /**
+             * Clear Bank
+             * @description true: stop offering bank transfer
+             * @default false
+             */
+            clear_bank: boolean;
+            /**
+             * Siret
+             * @description French SIRET (14 digits); empty text removes it
+             */
+            siret?: string | null;
         };
         /**
          * StartPaymentIn
@@ -1266,6 +1475,23 @@ export interface components {
          * @enum {string}
          */
         Status: "trial" | "active" | "expired" | "suspended";
+        /** StripeOnboardingOut */
+        StripeOnboardingOut: {
+            /**
+             * Url
+             * @description Stripe's form: identity and bank account, then back to the app
+             */
+            url: string;
+        };
+        /** StripeStatusOut */
+        StripeStatusOut: {
+            /**
+             * Ready
+             * @description Stripe accepts card payments for this shop
+             */
+            ready: boolean;
+            subscription: components["schemas"]["SubscriptionOut"];
+        };
         /** SubscriptionOut */
         SubscriptionOut: {
             plan: components["schemas"]["Plan"];
@@ -1528,6 +1754,77 @@ export interface operations {
                 "application/json": components["schemas"]["PayoutAccountIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_stripe_onboarding_api_v1_shop_stripe_onboarding_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StripeOnboardingOut"];
+                };
+            };
+        };
+    };
+    check_stripe_onboarding_api_v1_shop_stripe_onboarding_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StripeStatusOut"];
+                };
+            };
+        };
+    };
+    confirm_payout_account_api_v1_meta_payout_confirmations__token__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -2403,6 +2700,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminShopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    earnings_api_v1_admin_earnings_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                country?: string | null;
+                format?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EarningsOut"];
                 };
             };
             /** @description Validation Error */

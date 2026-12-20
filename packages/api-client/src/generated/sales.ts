@@ -537,6 +537,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{order_id}/confirm-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The owner received the PayPal or bank payment: the order is paid */
+        post: operations["confirm_manual_payment_api_v1_orders__order_id__confirm_payment_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders/{order_id}/cancel": {
         parameters: {
             query?: never;
@@ -1235,6 +1252,31 @@ export interface components {
             total: components["schemas"]["MoneyModel"];
         };
         /**
+         * ManualDetailsOut
+         * @description Where to send the money when the customer chose PayPal or a bank transfer: the owner's details and
+         *     the reference to write on the payment (the order number).
+         */
+        ManualDetailsOut: {
+            /** Reference */
+            reference: string;
+            /**
+             * Paypal
+             * @description PayPal.me link or PayPal email
+             */
+            paypal?: string | null;
+            /** Holder */
+            holder?: string | null;
+            /**
+             * Account
+             * @description IBAN or account number
+             */
+            account?: string | null;
+            /** Bic */
+            bic?: string | null;
+            /** Bank Name */
+            bank_name?: string | null;
+        };
+        /**
          * MoneyModel
          * @description `amount` is in minor units: XOF francs, EUR/USD cents.
          * @example {
@@ -1491,7 +1533,7 @@ export interface components {
          * PaymentMethod
          * @enum {string}
          */
-        PaymentMethod: "spi" | "card" | "cash" | "mobile_money";
+        PaymentMethod: "spi" | "card" | "cash" | "mobile_money" | "paypal" | "bank_transfer";
         /** PaymentOut */
         PaymentOut: {
             /**
@@ -1660,6 +1702,8 @@ export interface components {
             methods: components["schemas"]["PaymentMethod"][];
             /** @description The latest payment attempt */
             payment: components["schemas"]["PaymentOut"] | null;
+            /** @description Set while a PayPal or bank payment waits for the owner's confirmation */
+            manual_details?: components["schemas"]["ManualDetailsOut"] | null;
             /** Receipt Token */
             receipt_token: string | null;
         };
@@ -3188,6 +3232,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_manual_payment_api_v1_orders__order_id__confirm_payment_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
                 };
             };
             /** @description Validation Error */

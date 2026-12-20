@@ -1799,6 +1799,60 @@
         }
       }
     },
+    "/api/v1/orders/{order_id}/confirm-payment": {
+      "post": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "The owner received the PayPal or bank payment: the order is paid",
+        "operationId": "confirm_manual_payment_api_v1_orders__order_id__confirm_payment_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/orders/{order_id}/cancel": {
       "post": {
         "tags": [
@@ -3966,6 +4020,77 @@
         ],
         "title": "LineOut"
       },
+      "ManualDetailsOut": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "paypal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paypal",
+            "description": "PayPal.me link or PayPal email"
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account",
+            "description": "IBAN or account number"
+          },
+          "bic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bic"
+          },
+          "bank_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference"
+        ],
+        "title": "ManualDetailsOut",
+        "description": "Where to send the money when the customer chose PayPal or a bank transfer: the owner's details and\nthe reference to write on the payment (the order number)."
+      },
       "MoneyModel": {
         "properties": {
           "amount": {
@@ -4774,7 +4899,9 @@
           "spi",
           "card",
           "cash",
-          "mobile_money"
+          "mobile_money",
+          "paypal",
+          "bank_transfer"
         ],
         "title": "PaymentMethod"
       },
@@ -5208,6 +5335,17 @@
               }
             ],
             "description": "The latest payment attempt"
+          },
+          "manual_details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ManualDetailsOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while a PayPal or bank payment waits for the owner's confirmation"
           },
           "receipt_token": {
             "anyOf": [
