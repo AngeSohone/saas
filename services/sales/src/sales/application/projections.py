@@ -165,6 +165,7 @@ class OnProductChanged(_Consumer):
                 version=version,
                 tax_rate=Decimal(str(data["tax_rate"])) if data.get("tax_rate") is not None else None,
                 category_id=UUID(data["category_id"]) if data.get("category_id") else None,
+                discount=data.get("discount") or None,
             )
         )
 

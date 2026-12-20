@@ -1145,3 +1145,40 @@ def test_the_customer_pays_by_paypal_or_bank_with_a_link_and_a_qr_code_and_the_o
     assert "sales.order.paid.v1" in uow.event_types()
     again = client.post(f"/api/v1/orders/{order_id}/confirm-payment", headers=owner)
     assert again.status_code == 409 or again.status_code == 422
+
+
+def test_a_sale_cuts_the_price_the_customer_sees_and_pays_only_while_it_runs(client, uow):
+    page = f"/api/v1/public/shops/{SHOP}/products/{PRODUCT}"
+    assert client.get(page).json()["sale"] is None
+    versions = {"n": 1}
+
+    def put_sale(starts, ends):
+        sale = {"percent": 20, "label": "Black Friday", "starts_at": starts, "ends_at": ends}
+        envelope = ev(
+            "catalog.product.updated.v1",
+            {"name": "Wax", "images": ["https://img/w.jpg"], "discount": sale,
+             "variants": [{"variant_id": str(VARIANT), "prices": [{"amount": 15000, "currency": "XOF"}]}]},
+            PRODUCT,
+        )  # fmt: skip
+        versions["n"] += 1
+        OnProductChanged(uow)(envelope | {"aggregateversion": versions["n"]})
+
+    put_sale("2026-12-01T00:00:00+00:00", "2026-12-31T00:00:00+00:00")  # NOW is 6 December: running
+    shown = client.get(page).json()
+    assert shown["sale"]["percent"] == 20 and shown["sale"]["label"] == "Black Friday"
+    [v] = shown["variants"]
+    assert v["price"]["amount"] == 12000 and v["compare_at"]["amount"] == 15000
+    catalogue = client.get(f"/api/v1/public/shops/{SHOP}/catalog").json()["items"][0]
+    assert catalogue["price_from"]["amount"] == 12000 and catalogue["sale"]["percent"] == 20
+
+    body = {"variant_id": str(VARIANT), "quantity": 2, "phone": "77 123 45 67", "name": "Fatou",
+            "channel": "whatsapp", "delivery": {"line": "Rue 1", "city": "Dakar"}}  # fmt: skip
+    placed = client.post(f"/api/v1/public/shops/{SHOP}/orders", json=body, headers={"Idempotency-Key": "s1"})
+    assert placed.status_code == 201, placed.text
+    assert placed.json()["total"]["amount"] >= 24000  # 2 x 12000, delivery excluded or added
+    assert placed.json()["lines"][0]["unit_price"]["amount"] == 12000
+
+    put_sale("2027-01-06T00:00:00+00:00", "2027-02-03T00:00:00+00:00")  # not started yet
+    after = client.get(page).json()
+    assert after["sale"] is None and after["variants"][0]["price"]["amount"] == 15000
+    assert after["variants"][0]["compare_at"] is None

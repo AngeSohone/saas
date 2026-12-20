@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
 from gnango_kernel.money import Money
@@ -145,6 +146,9 @@ class LineOut(BaseModel):
     quantity: int
     unit_price: MoneyModel
     total: MoneyModel
+    image: str | None = Field(default=None, description="Thumbnail: the product's first photo")
+    tax_rate: Decimal = Field(default=Decimal(0), description="VAT (%) included in the price")
+    tax: MoneyModel | None = Field(default=None, description="VAT included in this line's total")
 
     @classmethod
     def of(cls, x: OrderLine) -> LineOut:
@@ -155,6 +159,9 @@ class LineOut(BaseModel):
             quantity=x.quantity,
             unit_price=MoneyModel.of(x.unit_price),  # type: ignore[arg-type]
             total=MoneyModel.of(x.total),  # type: ignore[arg-type]
+            image=x.image,
+            tax_rate=x.tax_rate,
+            tax=MoneyModel.of(x.tax) if x.tax_rate else None,
         )
 
 
@@ -434,10 +441,19 @@ class ShopPublicOut(BaseModel):
     logo: str | None = None
 
 
+class PromoOut(BaseModel):
+    """A sale running now on a product (Soldes d'hiver, Black Friday…)."""
+
+    percent: int
+    label: str | None = None
+    ends_at: datetime | None = None
+
+
 class VariantPublicOut(BaseModel):
     variant_id: UUID
     label: str
-    price: MoneyModel | None
+    price: MoneyModel | None = Field(description="What the customer pays now (sale included)")
+    compare_at: MoneyModel | None = Field(default=None, description="The price before the sale")
     available: bool
 
 
@@ -449,6 +465,7 @@ class CatalogItemOut(BaseModel):
     image: str | None
     price_from: MoneyModel | None = Field(None, description="Lowest variant price")
     several_prices: bool = Field(False, description="The variants do not all cost the same")
+    sale: PromoOut | None = Field(default=None, description="The sale running on this product")
     available: bool
     category_id: UUID | None = None
     rating: float | None = Field(None, description="Average of the visible reviews (1 to 5)")
@@ -483,11 +500,7 @@ class CatalogOut(BaseModel):
     def of(cls, c: Catalog) -> CatalogOut:
         items = []
         for i in c.items:
-            prices = {
-                m.amount_minor
-                for v in i.product.variants.values()
-                if (m := v.price(c.shop.currency)) is not None
-            }
+            prices = {m.amount_minor for v in i.variants if (m := v.price) is not None}
             items.append(
                 CatalogItemOut(
                     product_id=i.product.product_id,
@@ -496,6 +509,9 @@ class CatalogOut(BaseModel):
                     image=i.product.images[0] if i.product.images else None,
                     price_from=MoneyModel.of(i.price_from) if i.price_from else None,
                     several_prices=len(prices) > 1,
+                    sale=PromoOut(percent=i.sale.percent, label=i.sale.label, ends_at=i.sale.ends_at)
+                    if i.sale
+                    else None,
                     available=i.available,
                     category_id=i.category.category_id if i.category else None,
                     rating=i.reviews.average if i.reviews else None,
@@ -505,6 +521,7 @@ class CatalogOut(BaseModel):
                             variant_id=v.variant_id,
                             label=v.label,
                             price=MoneyModel.of(v.price),
+                            compare_at=MoneyModel.of(v.compare_at) if v.compare_at else None,
                             available=v.available,
                         )
                         for v in i.variants
@@ -547,6 +564,7 @@ class StorefrontOut(BaseModel):
     brand: str | None
     images: list[str]
     video: str | None = Field(None, description="Clip of the product (15 seconds at most)")
+    sale: PromoOut | None = Field(default=None, description="The sale running on this product")
     variants: list[VariantPublicOut]
     methods: list[PaymentMethod] = Field(description="Online payment methods of the shop's market")
     max_quantity: int
@@ -577,11 +595,15 @@ class StorefrontOut(BaseModel):
             brand=p.brand,
             images=p.images[:4],
             video=p.video,
+            sale=PromoOut(percent=s.sale.percent, label=s.sale.label, ends_at=s.sale.ends_at)
+            if s.sale
+            else None,
             variants=[
                 VariantPublicOut(
                     variant_id=v.variant_id,
                     label=v.label,
                     price=MoneyModel.of(v.price),
+                    compare_at=MoneyModel.of(v.compare_at) if v.compare_at else None,
                     available=v.available,
                 )
                 for v in s.variants

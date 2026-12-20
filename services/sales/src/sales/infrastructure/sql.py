@@ -72,6 +72,7 @@ def _lines_dict(lines: list[OrderLine]) -> list[dict[str, Any]]:
             "quantity": x.quantity,
             "unit_price": x.unit_price.as_dict(),
             "tax_rate": str(x.tax_rate),
+            "image": x.image,
         }
         for x in lines
     ]
@@ -86,6 +87,7 @@ def _lines_of(rows: list[dict[str, Any]]) -> list[OrderLine]:
             int(x["quantity"]),
             _money(x["unit_price"]),
             Decimal(str(x.get("tax_rate") or 0)),
+            x.get("image"),
         )
         for x in rows
     ]

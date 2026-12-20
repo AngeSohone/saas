@@ -11,7 +11,7 @@ import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Any
 from uuid import UUID, uuid5
@@ -220,6 +220,19 @@ class VariantInfo:
         return self.title or " / ".join(v for v in self.attributes.values() if v)
 
 
+@dataclass(frozen=True)
+class Promo:
+    """A running sale on a product: Soldes d'hiver, Black Friday…"""
+
+    percent: int
+    label: str | None = None
+    ends_at: datetime | None = None
+
+    def apply(self, price: Money) -> Money:
+        cut = Decimal(price.amount_minor) * (100 - self.percent) / 100
+        return Money(int(cut.quantize(Decimal(1), rounding=ROUND_HALF_EVEN)), price.currency)
+
+
 @dataclass
 class CategoryRef:
     """A category of the shop's catalogue (from catalog.category.upserted.v1): a name and its parent."""
@@ -248,6 +261,26 @@ class ProductRef:
     version: int = 0
     tax_rate: Decimal | None = None  # the product's own VAT (%); None: the shop's rate applies
     category_id: UUID | None = None
+    discount: dict[str, Any] | None = None  # the sale: {percent, label, starts_at, ends_at}
+
+    def sale(self, now: datetime) -> Promo | None:
+        """The sale running now (percentage, name, end), if any; outside its dates there is none."""
+        d = self.discount
+        if not d:
+            return None
+        starts, ends = d.get("starts_at"), d.get("ends_at")
+        if starts and now < datetime.fromisoformat(starts):
+            return None
+        if ends and now >= datetime.fromisoformat(ends):
+            return None
+        return Promo(int(d["percent"]), d.get("label"), datetime.fromisoformat(ends) if ends else None)
+
+    def price_at(self, variant_id: UUID, currency: Currency | None, now: datetime) -> Money | None:
+        """The price a customer pays now: the catalogue price less the running sale."""
+        variant = self.variants.get(variant_id)
+        base = variant.price(currency) if variant else None
+        sale = self.sale(now)
+        return base if base is None or sale is None else sale.apply(base)
 
     def title(self, variant_id: UUID) -> str:
         variant = self.variants.get(variant_id)
@@ -485,6 +518,7 @@ class OrderLine:
     quantity: int
     unit_price: Money
     tax_rate: Decimal = Decimal(0)  # VAT (%) included in the price, as it was when the order was placed
+    image: str | None = None  # the product's first photo when the order was placed (thumbnail)
 
     @property
     def total(self) -> Money:

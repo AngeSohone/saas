@@ -42,6 +42,7 @@ from sales.domain.model import (
     PaymentMethod,
     PaymentStatus,
     ProductRef,
+    Promo,
     ReviewSummary,
     Sale,
     ShopProfile,
@@ -84,16 +85,24 @@ def _handle(channel: Channel, handle: str | None) -> str | None:
 
 
 def _line(
-    product: ProductRef | None, variant_id: UUID, quantity: int, shop: ShopProfile, price: Money | None
+    product: ProductRef | None,
+    variant_id: UUID,
+    quantity: int,
+    shop: ShopProfile,
+    price: Money | None,
+    now: datetime,
 ):
     variant = product.variants.get(variant_id) if product and product.active else None
     if product is None or variant is None:
         raise ProductUnavailable("this product is not on sale", variant_id=variant_id)
-    unit_price = price if price is not None else variant.price(shop.currency)
+    unit_price = price if price is not None else product.price_at(variant_id, shop.currency, now)
     if unit_price is None:
         raise ProductUnavailable("this product has no price in the shop currency", variant_id=variant_id)
     rate = product.tax_rate if product.tax_rate is not None else shop.tax_rate  # the price includes this VAT
-    return OrderLine(variant_id, product.product_id, product.title(variant_id), quantity, unit_price, rate)
+    image = product.images[0] if product.images else None
+    return OrderLine(
+        variant_id, product.product_id, product.title(variant_id), quantity, unit_price, rate, image
+    )
 
 
 def _buyer(
@@ -145,6 +154,7 @@ class StorefrontVariant:
     label: str
     price: Money | None
     available: bool
+    compare_at: Money | None = None  # the price before the sale, when one is running
 
 
 @dataclass(frozen=True)
@@ -154,6 +164,7 @@ class Storefront:
     variants: list[StorefrontVariant]
     methods: list[PaymentMethod]
     max_quantity: int = MAX_ONLINE_UNITS
+    sale: Promo | None = None
 
 
 @dataclass(frozen=True)
@@ -215,16 +226,19 @@ class GetStorefront:
             if product is None or not product.active or not product.variants:
                 raise NotFound("product not found")
             available = uow.availability.available(list(product.variants))
+        now = self.clock.now()
+        sale = product.sale(now)
         variants = [
             StorefrontVariant(
                 variant_id=variant_id,
                 label=info.label() or product.name,
-                price=info.price(shop.currency),
+                price=product.price_at(variant_id, shop.currency, now),
                 available=available.get(variant_id, 0) > 0,
+                compare_at=info.price(shop.currency) if sale else None,
             )
             for variant_id, info in product.variants.items()
         ]
-        return Storefront(shop, product, variants, _methods(shop, self.gateway, self.clock.now()))
+        return Storefront(shop, product, variants, _methods(shop, self.gateway, now), sale=sale)
 
 
 CATALOG_MAX = 100
@@ -238,6 +252,7 @@ class CatalogItem:
     category: CategoryRef | None = None
     variants: list[StorefrontVariant] = field(default_factory=list)
     reviews: ReviewSummary | None = None
+    sale: Promo | None = None
 
 
 @dataclass(frozen=True)
@@ -279,8 +294,10 @@ class GetCatalog:
             available = uow.availability.available([v for p in products for v in p.variants])
             summaries = uow.reviews.summaries([shop_id, *(p.product_id for p in products)])
         items = []
+        now = self.clock.now()
         for p in products:
-            prices = [m for v in p.variants.values() if (m := v.price(shop.currency)) is not None]
+            sale = p.sale(now)
+            prices = [m for v in p.variants if (m := p.price_at(v, shop.currency, now)) is not None]
             items.append(
                 CatalogItem(
                     p,
@@ -291,12 +308,14 @@ class GetCatalog:
                         StorefrontVariant(
                             variant_id=v,
                             label=info.label() or p.name,
-                            price=info.price(shop.currency),
+                            price=p.price_at(v, shop.currency, now),
                             available=available.get(v, 0) > 0,
+                            compare_at=info.price(shop.currency) if sale else None,
                         )
                         for v, info in p.variants.items()
                     ],
                     summaries.get(p.product_id),
+                    sale,
                 )
             )
         used: dict[UUID, CategoryRef] = {}
@@ -357,7 +376,9 @@ class PlaceOrder:
             address = clean_email(email)
             if shop.collects_email() and address is None:
                 raise DomainError("give an email address for the order's emails", code="EMAIL_REQUIRED")
-            order_lines = [_line(uow.products.by_variant(v), v, q, shop, None) for v, q in wanted.items()]
+            order_lines = [
+                _line(uow.products.by_variant(v), v, q, shop, None, now) for v, q in wanted.items()
+            ]
             subtotal = _subtotal(order_lines, shop)
             handle = _handle(channel, social_handle)
             customer = customer_for(
@@ -676,7 +697,9 @@ class RecordShopSale:
         with self.uow(actor.shop_id) as uow:
             shop = _shop(uow, actor.shop_id)
             order_lines = [
-                _line(uow.products.by_variant(x.variant_id), x.variant_id, x.quantity, shop, x.unit_price)
+                _line(
+                    uow.products.by_variant(x.variant_id), x.variant_id, x.quantity, shop, x.unit_price, now
+                )
                 for x in lines
             ]
             handle = _handle(channel, social_handle)
@@ -742,7 +765,9 @@ class StartShopCheckout:
                     "give the courier's phone and amount before the link", code="COURIER_REQUIRED"
                 )
             order_lines = [
-                _line(uow.products.by_variant(x.variant_id), x.variant_id, x.quantity, shop, x.unit_price)
+                _line(
+                    uow.products.by_variant(x.variant_id), x.variant_id, x.quantity, shop, x.unit_price, now
+                )
                 for x in lines
             ]
             address = clean_email(email)
