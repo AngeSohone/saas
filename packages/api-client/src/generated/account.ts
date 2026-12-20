@@ -873,7 +873,7 @@ export interface components {
          * Feature
          * @enum {string}
          */
-        Feature: "social.share" | "social.facebook" | "social.whatsapp" | "social.tiktok" | "payments.spi" | "payments.stripe";
+        Feature: "social.share" | "social.facebook" | "social.whatsapp" | "social.tiktok" | "payments.spi" | "payments.stripe" | "analytics";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */

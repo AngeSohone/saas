@@ -347,6 +347,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/supplies/monthly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What was spent on supplies each month (received supplies), for the monthly analysis */
+        get: operations["monthly_supplies_api_v1_supplies_monthly_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/supplies": {
         parameters: {
             query?: never;
@@ -654,6 +671,18 @@ export interface components {
              */
             amount: number;
             currency: components["schemas"]["Currency"];
+        };
+        /** MonthlySpendingOut */
+        MonthlySpendingOut: {
+            /**
+             * Month
+             * @description YYYY-MM, the month the supplies were received
+             */
+            month: string;
+            /** Supplies */
+            supplies: number;
+            /** @description Cost of the supplies received that month (fees and discount included) */
+            total: components["schemas"]["MoneyModel"];
         };
         /** MovementOut */
         MovementOut: {
@@ -1883,6 +1912,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdjustmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    monthly_supplies_api_v1_supplies_monthly_get: {
+        parameters: {
+            query?: {
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlySpendingOut"][];
                 };
             };
             /** @description Validation Error */

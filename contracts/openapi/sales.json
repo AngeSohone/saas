@@ -2349,6 +2349,397 @@
         }
       }
     },
+    "/api/v1/analytics": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "summary": "The shop's analysis: revenue, best and worst sellers over a period (default: the last 30 days)",
+        "operationId": "analytics_api_v1_analytics_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/monthly": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "summary": "Month by month: revenue, VAT, charges, carts started/paid/abandoned (Business plan, owner)",
+        "operationId": "analytics_monthly_api_v1_analytics_monthly_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "months",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 24,
+              "minimum": 1,
+              "default": 12,
+              "title": "Months"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyReportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/customers": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "summary": "Customers by country and city, amount spent, best customers (Business plan)",
+        "operationId": "analytics_customers_api_v1_analytics_customers_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerZonesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/expenses": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "summary": "The shop's charges in a period",
+        "operationId": "list_expenses_api_v1_expenses_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExpenseOut"
+                  },
+                  "title": "Response List Expenses Api V1 Expenses Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "summary": "Record a charge",
+        "operationId": "record_expense_api_v1_expenses_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/expenses/{expense_id}": {
+      "delete": {
+        "tags": [
+          "sales"
+        ],
+        "summary": "Delete a charge",
+        "operationId": "delete_expense_api_v1_expenses__expense_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "expense_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Expense Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sales/{sale_id}": {
       "get": {
         "tags": [
@@ -3078,6 +3469,75 @@
         ],
         "title": "AdminCustomerOut"
       },
+      "AnalyticsOut": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "revenue": {
+            "$ref": "#/components/schemas/MoneyModel",
+            "description": "Money received in the period, VAT included"
+          },
+          "vat": {
+            "$ref": "#/components/schemas/MoneyModel"
+          },
+          "orders": {
+            "type": "integer",
+            "title": "Orders"
+          },
+          "average_basket": {
+            "$ref": "#/components/schemas/MoneyModel"
+          },
+          "previous_revenue": {
+            "$ref": "#/components/schemas/MoneyModel",
+            "description": "The same length of time just before the period"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayRevenueOut"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "top": {
+            "items": {
+              "$ref": "#/components/schemas/ProductFigureOut"
+            },
+            "type": "array",
+            "title": "Top",
+            "description": "Best sellers by revenue (10)"
+          },
+          "flop": {
+            "items": {
+              "$ref": "#/components/schemas/ProductFigureOut"
+            },
+            "type": "array",
+            "title": "Flop",
+            "description": "Products on sale that sold least (10, unsold first)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "revenue",
+          "vat",
+          "orders",
+          "average_basket",
+          "previous_revenue",
+          "days",
+          "top",
+          "flop"
+        ],
+        "title": "AnalyticsOut"
+      },
       "BuyerOut": {
         "properties": {
           "customer_id": {
@@ -3605,6 +4065,44 @@
         ],
         "title": "Currency"
       },
+      "CustomerFigureOut": {
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Customer Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "orders": {
+            "type": "integer",
+            "title": "Orders"
+          },
+          "spent": {
+            "$ref": "#/components/schemas/MoneyModel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "name",
+          "country",
+          "city",
+          "orders",
+          "spent"
+        ],
+        "title": "CustomerFigureOut"
+      },
       "CustomerIn": {
         "properties": {
           "phone": {
@@ -3853,6 +4351,73 @@
         ],
         "title": "CustomerUpdateIn"
       },
+      "CustomerZonesOut": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneOut"
+            },
+            "type": "array",
+            "title": "Countries"
+          },
+          "cities": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneOut"
+            },
+            "type": "array",
+            "title": "Cities"
+          },
+          "top_customers": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerFigureOut"
+            },
+            "type": "array",
+            "title": "Top Customers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "countries",
+          "cities",
+          "top_customers"
+        ],
+        "title": "CustomerZonesOut"
+      },
+      "DayRevenueOut": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "revenue": {
+            "$ref": "#/components/schemas/MoneyModel"
+          },
+          "orders": {
+            "type": "integer",
+            "title": "Orders"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "revenue",
+          "orders"
+        ],
+        "title": "DayRevenueOut"
+      },
       "DeliveredIn": {
         "properties": {
           "cash": {
@@ -3972,6 +4537,83 @@
           "city"
         ],
         "title": "DeliveryOut"
+      },
+      "ExpenseCategory": {
+        "type": "string",
+        "enum": [
+          "rent",
+          "salaries",
+          "transport",
+          "marketing",
+          "utilities",
+          "taxes",
+          "other"
+        ],
+        "title": "ExpenseCategory"
+      },
+      "ExpenseIn": {
+        "properties": {
+          "spent_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Spent On"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ExpenseCategory"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Label",
+            "default": ""
+          },
+          "amount_minor": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Amount Minor",
+            "description": "In the shop's currency, minor units"
+          }
+        },
+        "type": "object",
+        "required": [
+          "spent_on",
+          "category",
+          "amount_minor"
+        ],
+        "title": "ExpenseIn"
+      },
+      "ExpenseOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "spent_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Spent On"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ExpenseCategory"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyModel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "spent_on",
+          "category",
+          "label",
+          "amount"
+        ],
+        "title": "ExpenseOut"
       },
       "HTTPValidationError": {
         "properties": {
@@ -4153,6 +4795,91 @@
           "amount": 15000,
           "currency": "XOF"
         }
+      },
+      "MonthFiguresOut": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month",
+            "description": "YYYY-MM"
+          },
+          "revenue": {
+            "$ref": "#/components/schemas/MoneyModel",
+            "description": "Received, VAT included"
+          },
+          "vat": {
+            "$ref": "#/components/schemas/MoneyModel"
+          },
+          "net_revenue": {
+            "$ref": "#/components/schemas/MoneyModel",
+            "description": "Revenue without VAT"
+          },
+          "orders": {
+            "type": "integer",
+            "title": "Orders"
+          },
+          "charges": {
+            "$ref": "#/components/schemas/MoneyModel",
+            "description": "Entered by the owner (rent, salaries, transport…)"
+          },
+          "carts": {
+            "type": "integer",
+            "title": "Carts",
+            "description": "Online carts started"
+          },
+          "carts_paid": {
+            "type": "integer",
+            "title": "Carts Paid"
+          },
+          "carts_abandoned": {
+            "type": "integer",
+            "title": "Carts Abandoned",
+            "description": "Expired, cancelled or refused for lack of stock"
+          },
+          "abandoned_value": {
+            "$ref": "#/components/schemas/MoneyModel"
+          },
+          "average_cart": {
+            "$ref": "#/components/schemas/MoneyModel"
+          },
+          "conversion": {
+            "type": "number",
+            "title": "Conversion",
+            "description": "Paid carts / carts started, 0 to 1"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "revenue",
+          "vat",
+          "net_revenue",
+          "orders",
+          "charges",
+          "carts",
+          "carts_paid",
+          "carts_abandoned",
+          "abandoned_value",
+          "average_cart",
+          "conversion"
+        ],
+        "title": "MonthFiguresOut"
+      },
+      "MonthlyReportOut": {
+        "properties": {
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MonthFiguresOut"
+            },
+            "type": "array",
+            "title": "Months"
+          }
+        },
+        "type": "object",
+        "required": [
+          "months"
+        ],
+        "title": "MonthlyReportOut"
       },
       "NewsAudienceOut": {
         "properties": {
@@ -5160,6 +5887,53 @@
           "delivery"
         ],
         "title": "PlaceOrderIn"
+      },
+      "ProductFigureOut": {
+        "properties": {
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "units": {
+            "type": "integer",
+            "title": "Units"
+          },
+          "revenue": {
+            "$ref": "#/components/schemas/MoneyModel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product_id",
+          "name",
+          "image",
+          "units",
+          "revenue"
+        ],
+        "title": "ProductFigureOut"
       },
       "ProductReviewsOut": {
         "properties": {
@@ -6765,6 +7539,40 @@
           "granted"
         ],
         "title": "WhatsAppConsentIn"
+      },
+      "ZoneOut": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "title": "Country",
+            "description": "ISO 3166-1 alpha-2, empty when unknown"
+          },
+          "city": {
+            "type": "string",
+            "title": "City",
+            "description": "Empty when unknown or when the line is the country's total"
+          },
+          "customers": {
+            "type": "integer",
+            "title": "Customers"
+          },
+          "orders": {
+            "type": "integer",
+            "title": "Orders"
+          },
+          "spent": {
+            "$ref": "#/components/schemas/MoneyModel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "city",
+          "customers",
+          "orders",
+          "spent"
+        ],
+        "title": "ZoneOut"
       }
     },
     "securitySchemes": {

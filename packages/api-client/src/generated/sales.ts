@@ -657,6 +657,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The shop's analysis: revenue, best and worst sellers over a period (default: the last 30 days) */
+        get: operations["analytics_api_v1_analytics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/monthly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Month by month: revenue, VAT, charges, carts started/paid/abandoned (Business plan, owner) */
+        get: operations["analytics_monthly_api_v1_analytics_monthly_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customers by country and city, amount spent, best customers (Business plan) */
+        get: operations["analytics_customers_api_v1_analytics_customers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The shop's charges in a period */
+        get: operations["list_expenses_api_v1_expenses_get"];
+        put?: never;
+        /** Record a charge */
+        post: operations["record_expense_api_v1_expenses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/{expense_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a charge */
+        delete: operations["delete_expense_api_v1_expenses__expense_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/{sale_id}": {
         parameters: {
             query?: never;
@@ -895,6 +981,39 @@ export interface components {
              */
             person_id: string;
         };
+        /** AnalyticsOut */
+        AnalyticsOut: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** @description Money received in the period, VAT included */
+            revenue: components["schemas"]["MoneyModel"];
+            vat: components["schemas"]["MoneyModel"];
+            /** Orders */
+            orders: number;
+            average_basket: components["schemas"]["MoneyModel"];
+            /** @description The same length of time just before the period */
+            previous_revenue: components["schemas"]["MoneyModel"];
+            /** Days */
+            days: components["schemas"]["DayRevenueOut"][];
+            /**
+             * Top
+             * @description Best sellers by revenue (10)
+             */
+            top: components["schemas"]["ProductFigureOut"][];
+            /**
+             * Flop
+             * @description Products on sale that sold least (10, unsold first)
+             */
+            flop: components["schemas"]["ProductFigureOut"][];
+        };
         /** BuyerOut */
         BuyerOut: {
             /**
@@ -1104,6 +1223,23 @@ export interface components {
          * @enum {string}
          */
         Currency: "XOF" | "EUR" | "USD";
+        /** CustomerFigureOut */
+        CustomerFigureOut: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Name */
+            name: string;
+            /** Country */
+            country: string;
+            /** City */
+            city: string;
+            /** Orders */
+            orders: number;
+            spent: components["schemas"]["MoneyModel"];
+        };
         /** CustomerIn */
         CustomerIn: {
             /**
@@ -1178,6 +1314,36 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /** CustomerZonesOut */
+        CustomerZonesOut: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Countries */
+            countries: components["schemas"]["ZoneOut"][];
+            /** Cities */
+            cities: components["schemas"]["ZoneOut"][];
+            /** Top Customers */
+            top_customers: components["schemas"]["CustomerFigureOut"][];
+        };
+        /** DayRevenueOut */
+        DayRevenueOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            revenue: components["schemas"]["MoneyModel"];
+            /** Orders */
+            orders: number;
+        };
         /** DeliveredIn */
         DeliveredIn: {
             /**
@@ -1231,6 +1397,47 @@ export interface components {
              * @description A landmark: near the market, blue gate…
              */
             landmark?: string | null;
+        };
+        /**
+         * ExpenseCategory
+         * @enum {string}
+         */
+        ExpenseCategory: "rent" | "salaries" | "transport" | "marketing" | "utilities" | "taxes" | "other";
+        /** ExpenseIn */
+        ExpenseIn: {
+            /**
+             * Spent On
+             * Format: date
+             */
+            spent_on: string;
+            category: components["schemas"]["ExpenseCategory"];
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Amount Minor
+             * @description In the shop's currency, minor units
+             */
+            amount_minor: number;
+        };
+        /** ExpenseOut */
+        ExpenseOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Spent On
+             * Format: date
+             */
+            spent_on: string;
+            category: components["schemas"]["ExpenseCategory"];
+            /** Label */
+            label: string;
+            amount: components["schemas"]["MoneyModel"];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1306,6 +1513,47 @@ export interface components {
              */
             amount: number;
             currency: components["schemas"]["Currency"];
+        };
+        /** MonthFiguresOut */
+        MonthFiguresOut: {
+            /**
+             * Month
+             * @description YYYY-MM
+             */
+            month: string;
+            /** @description Received, VAT included */
+            revenue: components["schemas"]["MoneyModel"];
+            vat: components["schemas"]["MoneyModel"];
+            /** @description Revenue without VAT */
+            net_revenue: components["schemas"]["MoneyModel"];
+            /** Orders */
+            orders: number;
+            /** @description Entered by the owner (rent, salaries, transport…) */
+            charges: components["schemas"]["MoneyModel"];
+            /**
+             * Carts
+             * @description Online carts started
+             */
+            carts: number;
+            /** Carts Paid */
+            carts_paid: number;
+            /**
+             * Carts Abandoned
+             * @description Expired, cancelled or refused for lack of stock
+             */
+            carts_abandoned: number;
+            abandoned_value: components["schemas"]["MoneyModel"];
+            average_cart: components["schemas"]["MoneyModel"];
+            /**
+             * Conversion
+             * @description Paid carts / carts started, 0 to 1
+             */
+            conversion: number;
+        };
+        /** MonthlyReportOut */
+        MonthlyReportOut: {
+            /** Months */
+            months: components["schemas"]["MonthFiguresOut"][];
         };
         /** NewsAudienceOut */
         NewsAudienceOut: {
@@ -1647,6 +1895,18 @@ export interface components {
              * @default fr
              */
             language: string;
+        };
+        /** ProductFigureOut */
+        ProductFigureOut: {
+            /** Product Id */
+            product_id: string | null;
+            /** Name */
+            name: string;
+            /** Image */
+            image: string | null;
+            /** Units */
+            units: number;
+            revenue: components["schemas"]["MoneyModel"];
         };
         /** ProductReviewsOut */
         ProductReviewsOut: {
@@ -2197,6 +2457,24 @@ export interface components {
              * @description true: the customer agreed (told the shop); false: they stopped (STOP) or withdrew
              */
             granted: boolean;
+        };
+        /** ZoneOut */
+        ZoneOut: {
+            /**
+             * Country
+             * @description ISO 3166-1 alpha-2, empty when unknown
+             */
+            country: string;
+            /**
+             * City
+             * @description Empty when unknown or when the line is the country's total
+             */
+            city: string;
+            /** Customers */
+            customers: number;
+            /** Orders */
+            orders: number;
+            spent: components["schemas"]["MoneyModel"];
         };
     };
     responses: never;
@@ -3532,6 +3810,195 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SaleOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analytics_api_v1_analytics_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analytics_monthly_api_v1_analytics_monthly_get: {
+        parameters: {
+            query?: {
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analytics_customers_api_v1_analytics_customers_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerZonesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_expenses_api_v1_expenses_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_expense_api_v1_expenses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_expense_api_v1_expenses__expense_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

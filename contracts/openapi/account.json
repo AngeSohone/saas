@@ -2481,7 +2481,8 @@
           "social.whatsapp",
           "social.tiktok",
           "payments.spi",
-          "payments.stripe"
+          "payments.stripe",
+          "analytics"
         ],
         "title": "Feature"
       },
