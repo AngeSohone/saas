@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -383,6 +384,26 @@ class GetSupply:
         if supply is None:
             raise NotFound("supply not found")
         return supply
+
+
+@dataclass(frozen=True)
+class MonthlySupplySpending:
+    """What the shop spent on supplies each month (by the day they were received): the cost side of the
+    monthly analysis. Returns (month "YYYY-MM", number of supplies, total) in the shop's currency order."""
+
+    uow: UowFactory
+
+    def __call__(self, actor: Actor, *, start: datetime, end: datetime) -> list[tuple[str, int, Money]]:
+        actor.require(Permission.STOCK_READ)
+        with self.uow(actor.shop_id) as uow:
+            supplies = uow.supplies.received_between(start, end)
+        months: dict[tuple[str, Currency], tuple[int, Money]] = {}
+        for s in supplies:
+            assert s.received_at is not None
+            key = (s.received_at.strftime("%Y-%m"), s.currency)
+            count, total = months.get(key, (0, Money.zero(s.currency)))
+            months[key] = (count + 1, total + s.total)
+        return [(m, count, total) for (m, _), (count, total) in sorted(months.items())]
 
 
 @dataclass(frozen=True)

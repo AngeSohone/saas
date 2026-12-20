@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -392,6 +393,10 @@ class SqlSupplies(TrackingRepository):
         row.fees_amount, row.discount_amount = s.fees.amount_minor, s.discount.amount_minor
         row.location_id, row.received_at, row.version = s.location_id, s.received_at, s.version
         self._s.add(row)
+
+    def received_between(self, start: datetime, end: datetime) -> list[Supply]:
+        stmt = select(SupplyRow).where(col(SupplyRow.received_at) >= start, col(SupplyRow.received_at) < end)
+        return [_supply(r) for r in self._s.exec(stmt.order_by(col(SupplyRow.received_at))).all()]
 
     def search(
         self, *, status: SupplyStatus | None, provider_id: UUID | None, after: UUID | None, limit: int

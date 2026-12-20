@@ -91,6 +91,9 @@ class SupplyRepository(Protocol):
     def search(
         self, *, status: SupplyStatus | None, provider_id: UUID | None, after: UUID | None, limit: int
     ) -> list[Supply]: ...
+    def received_between(self, start: datetime, end: datetime) -> list[Supply]:
+        """Supplies received (fully or partly) with `start <= received_at < end`."""
+        ...
 
 
 class VariantRefRepository(Protocol):

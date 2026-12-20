@@ -253,3 +253,11 @@ def test_reservation_count_transfer_return_and_valuation_over_http(client, owner
     assert back.status_code == 200, back.text
     assert back.json()["lines"][0]["quantity_returned"] == 1
     assert client.get(f"/api/v1/stock/{VARIANT}", headers=owner).json()["on_hand"] == 3 + 3  # shop 3, depot 3
+
+
+def test_the_monthly_spending_adds_up_the_supplies_received_each_month(client, owner):
+    assert client.get("/api/v1/supplies/monthly", headers=owner).json() == []
+    sid = client.post("/api/v1/supplies", json=SUPPLY, headers=owner).json()["id"]
+    client.post(f"/api/v1/supplies/{sid}/receive", headers=owner | {"Idempotency-Key": "m-1"})
+    rows = client.get("/api/v1/supplies/monthly?months=3", headers=owner).json()
+    assert rows == [{"month": "2026-12", "supplies": 1, "total": {"amount": 152000, "currency": "XOF"}}]

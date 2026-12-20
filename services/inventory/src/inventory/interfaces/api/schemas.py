@@ -285,3 +285,11 @@ class SupplyOut(BaseModel):
 class ReceptionOut(BaseModel):
     supply: SupplyOut
     stock: list[StockItemOut]
+
+
+class MonthlySpendingOut(BaseModel):
+    month: str = Field(description="YYYY-MM, the month the supplies were received")
+    supplies: int
+    total: MoneyModel = Field(
+        description="Cost of the supplies received that month (fees and discount included)"
+    )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
@@ -35,6 +36,7 @@ from inventory.interfaces.api.schemas import (
     AvailabilityOut,
     LocationIn,
     LocationOut,
+    MonthlySpendingOut,
     MovementOut,
     ProvenanceOut,
     ReceiveIn,
@@ -273,6 +275,28 @@ def adjust_stock(
 
 
 # --- supplies --------------------------------------------------------------------------------------------
+@router.get(
+    "/supplies/monthly",
+    response_model=list[MonthlySpendingOut],
+    tags=["supplies"],
+    summary="What was spent on supplies each month (received supplies), for the monthly analysis",
+)
+def monthly_supplies(
+    request: Request, actor: Actor = Depends(READ), months: int = Query(12, ge=1, le=36)
+) -> list[MonthlySpendingOut]:
+    now = request.app.state.clock.now()
+    first = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    start = first
+    for _ in range(months - 1):
+        start = (start - timedelta(days=1)).replace(day=1)
+    end = (first + timedelta(days=32)).replace(day=1)
+    rows = uc.MonthlySupplySpending(_uow(request))(actor, start=start, end=end)
+    return [
+        MonthlySpendingOut(month=m, supplies=n, total=MoneyModel.of(total))  # type: ignore[arg-type]
+        for m, n, total in rows
+    ]
+
+
 @router.get("/supplies", response_model=Page[SupplyOut], tags=["supplies"])
 def list_supplies(
     request: Request,

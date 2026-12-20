@@ -287,6 +287,13 @@ class MemSupplies(TrackingRepository):
         _save(self._s.supplies, supply)
         self._track(supply)
 
+    def received_between(self, start: datetime, end: datetime) -> list[Supply]:
+        return [
+            copy.deepcopy(s)
+            for s in self._s.supplies.values()
+            if s.received_at is not None and start <= s.received_at < end
+        ]
+
     def search(
         self, *, status: SupplyStatus | None, provider_id: UUID | None, after: UUID | None, limit: int
     ) -> list[Supply]:
