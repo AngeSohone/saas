@@ -475,6 +475,15 @@ export function useStockByCategory(filters: {
   });
 }
 
+/** What the shop spent on supplies each month (received supplies, fees and discount included). */
+export function useSupplySpending(months: number) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("supplies", "monthly", months),
+    queryFn: () => unwrap(api.inventory.GET("/api/v1/supplies/monthly", { params: { query: { months } } })),
+  });
+}
+
 export function useStock(filters: {
   low_only?: boolean;
   location_id?: string;

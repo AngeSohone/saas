@@ -64,6 +64,7 @@ const FEATURES: Feature[] = [
   "social.tiktok",
   "payments.spi",
   "payments.stripe",
+  "analytics",
 ];
 const featureKey = (f: Feature) => f.replace(".", "_");
 

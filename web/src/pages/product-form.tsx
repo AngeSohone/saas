@@ -348,7 +348,7 @@ function ProductForm({ product }: { product?: Product }) {
                     <span className="hidden size-8 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold text-brand-dark md:flex" aria-hidden>
                       {variants.slice(0, i + 1).filter((x) => x.active).length}
                     </span>
-                    <Field label={t("products.variantTitle")} optional>
+                    <Field label={t("products.variantTitle")} hint={t("products.variantTitleHint")} optional>
                       {(p) => (
                         <Input
                           {...p}

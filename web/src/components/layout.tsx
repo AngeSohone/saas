@@ -6,6 +6,7 @@ import {
   BookUser,
   ClipboardCheck,
   ClipboardList,
+  BarChart3,
   Gauge,
   ShoppingCart,
   Wallet,
@@ -148,6 +149,12 @@ export function AppShell() {
 
   const items: (NavItem | NavGroup)[] = [
     { to: "/", label: t("nav.dashboard"), icon: Home },
+    {
+      to: "/analytics",
+      label: t("nav.analytics"),
+      icon: BarChart3,
+      permission: "sales.read",
+    },
     { to: "/getting-started", label: t("nav.gettingStarted"), icon: Rocket },
     {
       id: "stock",

@@ -113,6 +113,16 @@ export function CatalogPage({
             </p>
           )}
         </div>
+        {cart.count > 0 && (
+          <Link
+            to="/c/$shopId/cart"
+            params={{ shopId }}
+            className="ml-auto inline-flex shrink-0 items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-lg"
+          >
+            <ShoppingCart className="size-4" aria-hidden />
+            {t("catalogPage.viewCart", { count: cart.count })}
+          </Link>
+        )}
       </header>
       <div
         className={
@@ -357,6 +367,9 @@ export function CatalogPage({
                     </Link>
                     {item.available && (
                       <div className="flex flex-col gap-2 px-3 pb-3">
+                        {(item.variants ?? []).length === 1 && item.variants?.[0]?.label && (
+                          <p className="text-sm text-muted">{item.variants[0].label}</p>
+                        )}
                         {(item.variants ?? []).filter((v) => v.available)
                           .length > 1 && (
                           <Select
@@ -424,18 +437,6 @@ export function CatalogPage({
             <p role="alert" className="text-sm text-danger">
               {t("catalogPage.full", { max: data.max_units })}
             </p>
-          )}
-          {cart.count > 0 && (
-            <div className="sticky bottom-3 flex justify-center">
-              <Link
-                to="/c/$shopId/cart"
-                params={{ shopId }}
-                className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-white shadow-lg"
-              >
-                <ShoppingCart className="size-4" aria-hidden />
-                {t("catalogPage.viewCart", { count: cart.count })}
-              </Link>
-            </div>
           )}
         </div>
       </div>

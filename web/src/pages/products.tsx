@@ -12,6 +12,7 @@ import { useToast } from "@/components/toast";
 import { BulkSale } from "@/components/bulk-sale";
 import { CatalogShare } from "@/components/catalog-share";
 import { useDebounced } from "@/lib/use-debounced";
+import { variantName } from "@/lib/utils";
 import { useShop } from "@/shop";
 
 export function basePrice(product: Product, currency: string | undefined) {
@@ -64,6 +65,20 @@ function CatalogueCell({ product }: { product: Product }) {
         </Button>
       )}
     </div>
+  );
+}
+
+/** The names of the variants (the customer's choices), under the product's name in the catalogue. */
+function VariantNames({ product }: { product: Product }) {
+  const names = product.variants
+    .filter((v) => v.active && (v.title?.trim() || Object.keys(v.attributes).length > 0))
+    .map(variantName);
+  if (names.length === 0) return null;
+  return (
+    <span className="mt-0.5 block text-xs text-muted">
+      {names.slice(0, 3).join(" · ")}
+      {names.length > 3 && ` +${names.length - 3}`}
+    </span>
   );
 }
 
@@ -177,6 +192,7 @@ export function ProductsPage() {
                     {p.name}
                   </Link>
                   {p.brand && <span className="block text-xs text-muted">{p.brand}</span>}
+                  <VariantNames product={p} />
                 </Td>
                 <Td className="hidden md:table-cell">{p.category_id ? categoryNames.get(p.category_id) : "—"}</Td>
                 <Td className="hidden md:table-cell">{p.provider_id ? providerNames.get(p.provider_id) ?? "…" : "—"}</Td>

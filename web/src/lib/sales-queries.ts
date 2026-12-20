@@ -295,6 +295,73 @@ export function usePayments(filters: {
   });
 }
 
+/** The analysis screen: revenue, best and worst sellers over a period (default: the last 30 days). */
+export function useAnalytics(range: { start?: string; end?: string }, enabled = true) {
+  const key = useKey();
+  return useQuery({
+    enabled,
+    queryKey: key("analytics", range),
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      unwrap(
+        api.sales.GET("/api/v1/analytics", {
+          params: { query: range },
+        }),
+      ),
+  });
+}
+
+/** Month by month: revenue, VAT, charges and carts (Business plan, owner). */
+export function useMonthlyReport(months: number) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("analytics", "monthly", months),
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      unwrap(api.sales.GET("/api/v1/analytics/monthly", { params: { query: { months } } })),
+  });
+}
+
+/** Customers by country and city, with the amount they spent (Business plan). */
+export function useCustomerZones(range: { start?: string; end?: string }) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("analytics", "customers", range),
+    placeholderData: keepPreviousData,
+    queryFn: () => unwrap(api.sales.GET("/api/v1/analytics/customers", { params: { query: range } })),
+  });
+}
+
+export function useExpenses(range: { start?: string; end?: string }) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("expenses", range),
+    queryFn: () => unwrap(api.sales.GET("/api/v1/expenses", { params: { query: range } })),
+  });
+}
+
+export function useRecordExpense() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (body: {
+      spent_on: string;
+      category: "rent" | "salaries" | "transport" | "marketing" | "utilities" | "taxes" | "other";
+      label: string;
+      amount_minor: number;
+    }) => unwrap(api.sales.POST("/api/v1/expenses", { body })),
+    onSettled: () => invalidate("expenses", "analytics"),
+  });
+}
+
+export function useDeleteExpense() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(api.sales.DELETE("/api/v1/expenses/{expense_id}", { params: { path: { expense_id: id } } })),
+    onSettled: () => invalidate("expenses", "analytics"),
+  });
+}
+
 export function useSales(filters: {
   channel?: SalesChannel;
   customer_id?: string;

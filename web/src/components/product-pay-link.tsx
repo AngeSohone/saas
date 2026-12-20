@@ -8,12 +8,14 @@ import { Badge, Button, Card, CardTitle, Input, Select } from "@/components/ui";
 import { groupLink } from "@/components/whatsapp-group-share";
 import { config } from "@/config";
 import { useStorefront } from "@/lib/sales-queries";
+import { variantName } from "@/lib/utils";
 import { useShop } from "@/shop";
 
 interface Variant {
   id: string;
   sku: string;
   attributes: Record<string, string>;
+  title?: string | null;
 }
 
 /**
@@ -41,8 +43,7 @@ export function ProductPayLink({
   const api = (config.apiBaseUrl || window.location.origin).replace(/\/$/, "");
   const qr = `${api}/api/v1/public/shops/${shopId}/products/${productId}/qr.svg${query}`;
   const methods = page.data?.methods ?? [];
-  const label = (v: Variant) =>
-    Object.values(v.attributes).filter(Boolean).join(" / ") || v.sku;
+  const label = (v: Variant) => variantName(v);
   // the share page carries the preview card (image, name, price) that chat apps show
   const shared = groupLink(link) ?? link;
   const text = `*${name}*\n\n${t("social.group.cta")}\n${shared}`;

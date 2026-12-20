@@ -33,6 +33,7 @@ const FEATURES: Feature[] = [
   "social.tiktok",
   "payments.spi",
   "payments.stripe",
+  "analytics",
 ];
 const PRICED: Currency[] = ["XOF", "EUR", "USD"];
 

@@ -31,7 +31,13 @@ export function formatAttributes(attributes: Record<string, string>): string {
   return Object.entries(attributes).map(([k, v]) => `${k}=${v}`).join(", ");
 }
 
-export function variantLabel(productName: string, attributes: Record<string, string>): string {
+/** The variant as the customer reads it: its name when it has one, else its attributes. */
+export function variantName(variant: { title?: string | null; attributes: Record<string, string>; sku?: string }): string {
+  return variant.title?.trim() || Object.values(variant.attributes).filter(Boolean).join(" / ") || variant.sku || "";
+}
+
+export function variantLabel(productName: string, attributes: Record<string, string>, title?: string | null): string {
+  if (title?.trim()) return `${productName} · ${title.trim()}`;
   const values = Object.values(attributes).filter(Boolean);
   return values.length ? `${productName} · ${values.join(" · ")}` : productName;
 }

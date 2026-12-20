@@ -119,7 +119,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
 function VariantCard({ product, variant, providerNames }: { product: Product; variant: Variant; providerNames: Map<string, string> }) {
   const { t } = useTranslation();
   const shop = useShop();
-  const label = variantLabel(product.name, variant.attributes);
+  const label = variantLabel(product.name, variant.attributes, variant.title);
   const showCost = shop.can("catalog.cost.read");
 
   return (

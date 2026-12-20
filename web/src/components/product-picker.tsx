@@ -25,7 +25,7 @@ export function ProductPicker({ onPick, exclude }: { onPick: (picked: PickedVari
       ? (products.data?.items ?? []).flatMap((product) =>
           product.variants
             .filter((v) => v.active && !exclude.has(v.id))
-            .map((variant) => ({ product, variant, label: variantLabel(product.name, variant.attributes) })),
+            .map((variant) => ({ product, variant, label: variantLabel(product.name, variant.attributes, variant.title) })),
         )
       : [];
 

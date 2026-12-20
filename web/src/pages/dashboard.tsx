@@ -1,7 +1,7 @@
 import { ProductReviewsAdmin } from "@/components/product-reviews-admin";
 import { formatMoney } from "@gnango/api-client";
 import { Link, Navigate } from "@tanstack/react-router";
-import { AlertTriangle, Package, Plus, Truck } from "lucide-react";
+import { AlertTriangle, BarChart3, Package, Plus, Truck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -43,6 +43,14 @@ function ShopDashboard() {
       />
       <GettingStartedCard />
       <div className="mb-6 flex flex-wrap gap-3">
+        {shop.can("sales.read") && (
+          <Link to="/analytics">
+            <Button variant="secondary">
+              <BarChart3 className="size-4" aria-hidden />
+              {t("analytics.open")}
+            </Button>
+          </Link>
+        )}
         {shop.can("catalog.write") && (
           <Link to="/products/new">
             <Button variant="secondary">
