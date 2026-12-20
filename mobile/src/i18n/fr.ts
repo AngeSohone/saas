@@ -79,7 +79,7 @@ const fr = {
     trialEnding: "Démo : plus que {{count}} jour(s). Contactez Gnango pour passer en Standard ou Business.",
     features: {
       social_share: "Partage manuel", social_facebook: "Facebook et Instagram", social_whatsapp: "WhatsApp",
-      social_tiktok: "TikTok Shop", payments_spi: "Paiement SPI", payments_stripe: "Paiement Stripe",
+      social_tiktok: "TikTok Shop", payments_spi: "Paiement SPI", payments_stripe: "Paiement Stripe", analytics: "Analyse",
     },
   },
   admin: {

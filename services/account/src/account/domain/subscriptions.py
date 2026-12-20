@@ -53,6 +53,7 @@ class Feature(StrEnum):
     SOCIAL_TIKTOK = "social.tiktok"  # TikTok Shop
     PAYMENTS_SPI = "payments.spi"  # BCEAO SPI (UEMOA shops)
     PAYMENTS_STRIPE = "payments.stripe"  # Stripe Connect (other markets)
+    ANALYTICS = "analytics"  # the analysis screens (Business plan)
 
 
 class Status(StrEnum):

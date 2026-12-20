@@ -81,7 +81,7 @@ const en: Messages = {
     trialEnding: "Demo: {{count}} day(s) left. Contact Gnango to move to Standard or Business.",
     features: {
       social_share: "Manual sharing", social_facebook: "Facebook and Instagram", social_whatsapp: "WhatsApp",
-      social_tiktok: "TikTok Shop", payments_spi: "SPI payments", payments_stripe: "Stripe payments",
+      social_tiktok: "TikTok Shop", payments_spi: "SPI payments", payments_stripe: "Stripe payments", analytics: "Analysis",
     },
   },
   admin: {
