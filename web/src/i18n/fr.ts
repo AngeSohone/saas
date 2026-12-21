@@ -416,6 +416,8 @@ const fr = {
     order: "Commander",
     secure: "Paiement sécurisé avec Stripe",
     details: "Vos coordonnées",
+    payWith: "Moyens de paiement acceptés",
+    payNext: "Vous choisirez le moyen de paiement à l'étape suivante, après votre commande.",
     missing: "Pour commander, renseignez : {{fields}}.",
     noMethods: "Cette boutique ne peut pas encore recevoir de paiement en ligne. Contactez-la pour commander.",
     need: { name: "votre nom", phone: "un numéro de téléphone valide", email: "votre e-mail", address: "l'adresse de livraison", city: "la ville" },

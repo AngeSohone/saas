@@ -1,6 +1,6 @@
 import { formatMoney, newUuid } from "@gnango/api-client";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Lock, Minus, Plus, Trash2 } from "lucide-react";
+import { Check, Lock, Minus, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -365,6 +365,24 @@ export function CartPage({ shopId }: { shopId: string }) {
               <span>{t("storefront.news", { shop: data.shop.name })}</span>
             </label>
             <ErrorBanner error={place.error} />
+            <section aria-labelledby="cart-pay" className="rounded-md border border-line px-3 py-2 text-sm">
+              <h3 id="cart-pay" className="mb-1 font-medium">
+                {t("cart.payWith")}
+              </h3>
+              {data.methods.length === 0 ? (
+                <p className="text-danger">{t("cart.noMethods")}</p>
+              ) : (
+                <ul className="flex flex-col gap-1 text-muted">
+                  {data.methods.map((m) => (
+                    <li key={m} className="flex items-center gap-2">
+                      <Check className="size-4 shrink-0 text-brand-text" aria-hidden />
+                      {t(`storefront.methodNames.${m}`)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-1 text-xs text-muted">{t("cart.payNext")}</p>
+            </section>
             <div className="flex flex-col gap-1 border-t border-line pt-4">
               <div className="flex justify-between text-sm text-muted">
                 <span>{t("common.subtotal")}</span>
