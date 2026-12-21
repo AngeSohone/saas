@@ -63,9 +63,10 @@ class PaymentMethod(StrEnum):
     MOBILE_MONEY = "mobile_money"  # received directly by the shop (Wave, Orange Money…), in the shop
     PAYPAL = "paypal"  # the customer pays the owner's PayPal; the owner confirms when it arrived
     BANK_TRANSFER = "bank_transfer"  # the customer pays the owner's bank account; the owner confirms
+    PAYPAL_CHECKOUT = "paypal_checkout"  # the owner connected PayPal: PayPal confirms by webhook, online
 
 
-ONLINE_METHODS = frozenset({PaymentMethod.SPI, PaymentMethod.CARD})
+ONLINE_METHODS = frozenset({PaymentMethod.SPI, PaymentMethod.CARD, PaymentMethod.PAYPAL_CHECKOUT})
 SHOP_METHODS = frozenset({PaymentMethod.CASH, PaymentMethod.MOBILE_MONEY})
 #: money goes straight to the owner, outside Gnango: nothing confirms it but the owner
 MANUAL_METHODS = frozenset({PaymentMethod.PAYPAL, PaymentMethod.BANK_TRANSFER})
@@ -186,6 +187,17 @@ class ShopProfile:
         if self.free_delivery_from is not None and subtotal.amount_minor >= self.free_delivery_from:
             return None
         return Money(self.delivery_fee, self.currency)
+
+    @property
+    def paypal_merchant_id(self) -> str | None:
+        """The owner's connected PayPal business account (through Gnango), if any."""
+        return str(self.manual_payments.get("paypal_merchant_id") or "") or None
+
+    def paypal_checkout_open(self, now: datetime) -> bool:
+        """Connected PayPal, shop live, and a currency PayPal handles (it has no CFA franc)."""
+        if self.blocked or (self.plan_ends_at is not None and now >= self.plan_ends_at):
+            return False
+        return bool(self.paypal_merchant_id) and self.currency in {Currency.EUR, Currency.USD}
 
     def manual_methods(self, now: datetime) -> list[PaymentMethod]:
         """PayPal and bank transfer, once the owner gave the details (their own money: no approval)."""

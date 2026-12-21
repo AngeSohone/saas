@@ -104,6 +104,9 @@ class RoutingGateway:
     def __init__(self, gateways: dict[PaymentMethod, Any]) -> None:
         self._by_method = gateways
 
+    def gateway_for(self, method: PaymentMethod) -> Any:
+        return self._by_method.get(method)
+
     def available(self, method: PaymentMethod) -> bool:
         gateway = self._by_method.get(method)
         return bool(gateway and gateway.available(method))

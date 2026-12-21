@@ -17,6 +17,14 @@ class SalesSettings(ServiceSettings):
     stripe_secret_key: SecretStr | None = None
     stripe_webhook_secret: SecretStr | None = None
     stripe_api_url: str = "https://api.stripe.com"
+    # PayPal for Partners (owners connect their PayPal business account in the app): the platform's REST app
+    # and the id of its webhook ("Checkout order approved", "Payment capture completed/denied"), pointing at
+    # /api/v1/public/webhooks/paypal. Sandbox: PAYPAL_API_URL=https://api-m.sandbox.paypal.com
+    paypal_client_id: str | None = None
+    paypal_client_secret: SecretStr | None = None
+    paypal_webhook_id: str | None = None
+    paypal_attribution_id: str = ""  # the BN code PayPal gives partners, optional
+    paypal_api_url: str = "https://api-m.paypal.com"
     # BCEAO SPI through YOUR participant (the bank / PSP that gives Gnango access to the instant payment
     # system). Every value below is a PLACEHOLDER: replace it with what the participant gives you, and adapt
     # `sales/infrastructure/spi.py` (the only file that knows its API) to the participant's real contract.

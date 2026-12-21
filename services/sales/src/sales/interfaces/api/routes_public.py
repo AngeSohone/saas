@@ -27,9 +27,11 @@ from gnango_web.versioning import api_router
 
 from sales.application import orders as od
 from sales.application import reviews as rv
+from sales.application.paypal_events import HandlePayPalEvent
 from sales.application.spi_events import HandleSpiNotification
 from sales.application.stripe_events import HandleStripeEvent
 from sales.application.whatsapp_consent import HandleWhatsAppReplies
+from sales.domain.model import PaymentMethod
 from sales.infrastructure import spi, whatsapp
 from sales.infrastructure.stripe import verify_signature
 from sales.interfaces.api.schemas import (
@@ -400,6 +402,33 @@ async def stripe_webhook(request: Request) -> Response:
         return JSONResponse({"error": "invalid payload"}, status_code=400)
     confirm = od.ConfirmPayment(_uow(request), _clock(request))
     outcome = await run_in_threadpool(HandleStripeEvent(_uow(request), confirm), event)
+    return JSONResponse({"received": True, "outcome": outcome})
+
+
+@router.post(
+    "/public/webhooks/paypal",
+    summary="PayPal's webhook: verified with PayPal itself, never called by the browser",
+    include_in_schema=False,
+)
+async def paypal_webhook(request: Request) -> Response:
+    state = request.app.state
+    find = getattr(state.gateway, "gateway_for", None)
+    paypal = find(PaymentMethod.PAYPAL_CHECKOUT) if find else None
+    if paypal is None:
+        raise NotFound("not found")
+    payload = await request.body()
+    if len(payload) > 1_000_000:
+        return JSONResponse({"error": "invalid payload"}, status_code=400)
+    try:
+        event = json.loads(payload)
+    except ValueError:
+        return JSONResponse({"error": "invalid payload"}, status_code=400)
+    if not isinstance(event, dict) or not await run_in_threadpool(
+        paypal.verify_webhook, request.headers, event
+    ):
+        return JSONResponse({"error": "invalid signature"}, status_code=400)
+    confirm = od.ConfirmPayment(_uow(request), _clock(request))
+    outcome = await run_in_threadpool(HandlePayPalEvent(_uow(request), confirm, paypal.capture), event)
     return JSONResponse({"received": True, "outcome": outcome})
 
 

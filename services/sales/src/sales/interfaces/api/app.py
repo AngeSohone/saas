@@ -13,6 +13,7 @@ from sqlalchemy import text
 
 from sales.domain.model import PaymentMethod
 from sales.infrastructure.gateways import NoGateway, SandboxGateway
+from sales.infrastructure.paypal import PayPalGateway
 from sales.infrastructure.receipt_pdf import PdfReceipts
 from sales.infrastructure.spi import SpiGateway
 from sales.infrastructure.sql import sql_uow_factory
@@ -48,6 +49,19 @@ def build_gateway(settings: SalesSettings) -> Any:
             client_secret=settings.spi_client_secret.get_secret_value(),
             participant_code=settings.spi_participant_code,
             ttl_seconds=settings.spi_payment_ttl_seconds,
+        )
+    if (
+        settings.paypal_client_id
+        and settings.paypal_client_secret
+        and settings.paypal_client_secret.get_secret_value()
+    ):
+        gateways[PaymentMethod.PAYPAL_CHECKOUT] = PayPalGateway(
+            settings.paypal_client_id,
+            settings.paypal_client_secret.get_secret_value(),
+            settings.web_app_url,
+            webhook_id=settings.paypal_webhook_id or "",
+            api_url=settings.paypal_api_url,
+            attribution_id=settings.paypal_attribution_id,
         )
     return RoutingGateway(gateways) if gateways else NoGateway()
 

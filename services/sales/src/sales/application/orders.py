@@ -179,7 +179,13 @@ class OrderView:
 def _methods(shop: ShopProfile, gateway: PaymentGateway, now: datetime) -> list[PaymentMethod]:
     """Allowed for the shop (plan, approved payouts, not blocked) and supported by the gateway."""
     online = [m for m in shop.online_methods(now) if gateway.available(m)]
-    return [*online, *shop.manual_methods(now)]  # PayPal / bank: the owner's own details, no gateway
+    manual = shop.manual_methods(now)  # PayPal / bank: the owner's own details, no gateway
+    if shop.paypal_checkout_open(now) and gateway.available(PaymentMethod.PAYPAL_CHECKOUT):
+        online.append(
+            PaymentMethod.PAYPAL_CHECKOUT
+        )  # connected PayPal: confirmed by PayPal, replaces the manual one
+        manual = [m for m in manual if m is not PaymentMethod.PAYPAL]
+    return [*online, *manual]
 
 
 def _check_pay_on_delivery(shop: ShopProfile, gateway: PaymentGateway, now: datetime, wanted: bool) -> None:
