@@ -415,6 +415,9 @@ const en: Messages = {
     clear: "Empty the cart",
     order: "Order",
     secure: "Secure payment with Stripe",
+    missing: "To order, fill in: {{fields}}.",
+    noMethods: "This shop cannot take online payments yet. Contact them to order.",
+    need: { name: "your name", phone: "a valid phone number", email: "your email", address: "the delivery address", city: "the city" },
     details: "Your details",
   },
   catalogShare: {

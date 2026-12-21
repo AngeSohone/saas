@@ -88,6 +88,24 @@ export function CartPage({ shopId }: { shopId: string }) {
     address.trim().length >= 3 &&
     city.trim();
 
+  // why the button is grey, in the customer's words
+  const missing = [
+    !name.trim() && t("cart.need.name"),
+    !phone.valid && t("cart.need.phone"),
+    !emailValid && t("cart.need.email"),
+    address.trim().length < 3 && t("cart.need.address"),
+    !city.trim() && t("cart.need.city"),
+  ].filter(Boolean) as string[];
+  const blocker = soldOut
+    ? t("cart.unavailable")
+    : units > data.max_units
+      ? t("catalogPage.full", { max: data.max_units })
+      : data.methods.length === 0
+        ? t("cart.noMethods")
+        : missing.length > 0
+          ? t("cart.missing", { fields: missing.join(", ") })
+          : null;
+
   const submit = () =>
     place.mutate(
       {
@@ -382,6 +400,11 @@ export function CartPage({ shopId }: { shopId: string }) {
               <Lock className="size-4" aria-hidden />
               {t("cart.order")} · {money(grand)}
             </Button>
+            {blocker && rows.length > 0 && (
+              <p role="status" className="text-center text-sm text-danger">
+                {blocker}
+              </p>
+            )}
             <p className="text-center text-xs text-muted">{t("cart.secure")}</p>
           </Card>
           <Button variant="ghost" size="sm" onClick={() => cart.clear()}>
