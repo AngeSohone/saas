@@ -14,7 +14,7 @@ export interface paths {
         /** Campaigns, newest first */
         get: operations["list_campaigns_api_v1_campaigns_get"];
         put?: never;
-        /** Owner: prepare a supply's campaign (received before marketing listened) or a product's own post; returns the existing one if any */
+        /** Owner: prepare a supply's campaign (received before marketing listened), a product's own post or the whole catalogue; returns the existing one if any */
         post: operations["prepare_campaign_api_v1_campaigns_post"];
         delete?: never;
         options?: never;
@@ -199,6 +199,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/social/space": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owner: the networks they can post on */
+        get: operations["social_space_api_v1_social_space_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/social/page/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Owner: connect one of the Pages listed by the `meta_pages` sign-in (and its Instagram account) */
+        post: operations["link_page_api_v1_social_page_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/social/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Owner: disconnect the Page */
+        delete: operations["unlink_page_api_v1_social_page_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/social/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owner: their posts, newest first */
+        get: operations["list_posts_api_v1_social_posts_get"];
+        put?: never;
+        /** Owner: save a draft, schedule a post, or publish it now */
+        post: operations["create_post_api_v1_social_posts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/social/posts/{post_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Owner: change a draft or scheduled post */
+        put: operations["update_post_api_v1_social_posts__post_id__put"];
+        post?: never;
+        /** Owner: delete a draft or scheduled post */
+        delete: operations["delete_post_api_v1_social_posts__post_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/social/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owner: the latest comments under their posts */
+        get: operations["list_comments_api_v1_social_comments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/social/comments/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Owner: answer a comment */
+        post: operations["reply_comment_api_v1_social_comments_reply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -244,6 +365,11 @@ export interface components {
             supply_id: string | null;
             /** Product Id */
             product_id: string | null;
+            /**
+             * Catalog
+             * @default false
+             */
+            catalog: boolean;
             /**
              * Created At
              * Format: date-time
@@ -304,6 +430,30 @@ export interface components {
              * @description Dev: nothing is really published
              */
             sandbox: boolean;
+        };
+        /** CommentOut */
+        CommentOut: {
+            /** Id */
+            id: string;
+            /** Network */
+            network: string;
+            /** Post Id */
+            post_id: string;
+            /** Post Excerpt */
+            post_excerpt: string;
+            /** Author */
+            author: string;
+            /** Text */
+            text: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Replied */
+            replied: boolean;
+            /** Replies */
+            replies: string[];
         };
         /** ConnectCallbackIn */
         ConnectCallbackIn: {
@@ -393,6 +543,24 @@ export interface components {
             amount: number;
             currency: components["schemas"]["Currency"];
         };
+        /** NetworkResultOut */
+        NetworkResultOut: {
+            /** Network */
+            network: string;
+            /** Post Id */
+            post_id?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Error */
+            error?: string | null;
+        };
+        /** PageLinkIn */
+        PageLinkIn: {
+            /** Ticket */
+            ticket: string;
+            /** Account Id */
+            account_id: string;
+        };
         /** Page[CampaignOut] */
         Page_CampaignOut_: {
             /** Items */
@@ -411,6 +579,12 @@ export interface components {
             lines?: components["schemas"]["PrepareLineIn"][];
             /** Product Id */
             product_id?: string | null;
+            /**
+             * Catalog
+             * @description The whole catalogue (one campaign per shop)
+             * @default false
+             */
+            catalog: boolean;
         };
         /** PrepareLineIn */
         PrepareLineIn: {
@@ -451,6 +625,15 @@ export interface components {
         PublishIn: {
             /** Channels */
             channels: components["schemas"]["Channel"][];
+        };
+        /** ReplyIn */
+        ReplyIn: {
+            /** Network */
+            network: string;
+            /** Comment Id */
+            comment_id: string;
+            /** Text */
+            text: string;
         };
         /** ShopChannelsIn */
         ShopChannelsIn: {
@@ -564,11 +747,80 @@ export interface components {
              */
             channels: components["schemas"]["Channel"][];
         };
+        /** SocialPostIn */
+        SocialPostIn: {
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Images */
+            images?: string[];
+            /** Networks */
+            networks: string[];
+            /** Link */
+            link?: string | null;
+            /** Product Id */
+            product_id?: string | null;
+            /**
+             * Scheduled At
+             * @description Future time; omit for a draft
+             */
+            scheduled_at?: string | null;
+            /**
+             * Publish Now
+             * @default false
+             */
+            publish_now: boolean;
+        };
+        /** SocialPostOut */
+        SocialPostOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
+            /** Images */
+            images: string[];
+            /** Networks */
+            networks: string[];
+            /** Link */
+            link: string | null;
+            /** Product Id */
+            product_id: string | null;
+            /** Status */
+            status: string;
+            /** Scheduled At */
+            scheduled_at: string | null;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Results */
+            results: components["schemas"]["NetworkResultOut"][];
+        };
         /**
          * SocialProvider
          * @enum {string}
          */
-        SocialProvider: "meta" | "tiktok";
+        SocialProvider: "meta" | "tiktok" | "meta_pages";
+        /** SocialSpaceOut */
+        SocialSpaceOut: {
+            /**
+             * Connected
+             * @description Networks the owner can post on: facebook, instagram
+             */
+            connected: string[];
+            /** Page Name */
+            page_name?: string | null;
+            /** Instagram Name */
+            instagram_name?: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -606,6 +858,8 @@ export interface operations {
                 supply_id?: string | null;
                 /** @description This product's own campaign (0 or 1 item) */
                 product_id?: string | null;
+                /** @description The shop's whole-catalogue campaign (0 or 1 item) */
+                catalog?: boolean;
                 cursor?: string | null;
                 limit?: number;
             };
@@ -991,6 +1245,247 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ShopChannelsOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    social_space_api_v1_social_space_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialSpaceOut"];
+                };
+            };
+        };
+    };
+    link_page_api_v1_social_page_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialSpaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlink_page_api_v1_social_page_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialSpaceOut"];
+                };
+            };
+        };
+    };
+    list_posts_api_v1_social_posts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialPostOut"][];
+                };
+            };
+        };
+    };
+    create_post_api_v1_social_posts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialPostIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialPostOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_post_api_v1_social_posts__post_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialPostIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialPostOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_post_api_v1_social_posts__post_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_comments_api_v1_social_comments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentOut"][];
+                };
+            };
+        };
+    };
+    reply_comment_api_v1_social_comments_reply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

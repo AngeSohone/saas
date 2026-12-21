@@ -93,6 +93,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shop/paypal/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Owner: connect the shop's PayPal business account. Returns PayPal's sign-up page */
+        post: operations["start_paypal_connect_api_v1_shop_paypal_connect_post"];
+        /** Owner: disconnect PayPal (payments go back to manual) */
+        delete: operations["disconnect_paypal_api_v1_shop_paypal_connect_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop/paypal/connect/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Owner: back from PayPal: payments are confirmed automatically once the account is ready */
+        post: operations["check_paypal_connect_api_v1_shop_paypal_connect_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shop/stripe/onboarding": {
         parameters: {
             query?: never;
@@ -1080,6 +1115,27 @@ export interface components {
             amount: number;
             currency: components["schemas"]["Currency"];
         };
+        /** PayPalConnectOut */
+        PayPalConnectOut: {
+            /**
+             * Url
+             * @description PayPal's sign-up page, then back to the app
+             */
+            url: string;
+        };
+        /** PayPalStatusOut */
+        PayPalStatusOut: {
+            /**
+             * Ready
+             * @description PayPal says the account can receive payments
+             */
+            ready: boolean;
+            /**
+             * Connected
+             * @description Payments to this shop are confirmed automatically
+             */
+            connected: boolean;
+        };
         /** PaymentAccountsOut */
         PaymentAccountsOut: {
             /** Spi Enabled */
@@ -1369,6 +1425,12 @@ export interface components {
              * @description PayPal.me link or email customers can pay
              */
             paypal?: string | null;
+            /**
+             * Paypal Connected
+             * @description PayPal account connected: payments confirmed by PayPal
+             * @default false
+             */
+            paypal_connected: boolean;
             /** @description Bank account customers can pay by transfer */
             bank?: components["schemas"]["BankOut"] | null;
             /**
@@ -1771,6 +1833,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_paypal_connect_api_v1_shop_paypal_connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayPalConnectOut"];
+                };
+            };
+        };
+    };
+    disconnect_paypal_api_v1_shop_paypal_connect_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    check_paypal_connect_api_v1_shop_paypal_connect_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayPalStatusOut"];
                 };
             };
         };

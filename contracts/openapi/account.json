@@ -244,6 +244,93 @@
         ]
       }
     },
+    "/api/v1/shop/paypal/connect": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Owner: connect the shop's PayPal business account. Returns PayPal's sign-up page",
+        "operationId": "start_paypal_connect_api_v1_shop_paypal_connect_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayPalConnectOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Owner: disconnect PayPal (payments go back to manual)",
+        "operationId": "disconnect_paypal_api_v1_shop_paypal_connect_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
+    "/api/v1/shop/paypal/connect/check": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Owner: back from PayPal: payments are confirmed automatically once the account is ready",
+        "operationId": "check_paypal_connect_api_v1_shop_paypal_connect_check_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayPalStatusOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
     "/api/v1/shop/stripe/onboarding": {
       "post": {
         "tags": [
@@ -2971,6 +3058,40 @@
           "currency": "XOF"
         }
       },
+      "PayPalConnectOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "PayPal's sign-up page, then back to the app"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "PayPalConnectOut"
+      },
+      "PayPalStatusOut": {
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "title": "Ready",
+            "description": "PayPal says the account can receive payments"
+          },
+          "connected": {
+            "type": "boolean",
+            "title": "Connected",
+            "description": "Payments to this shop are confirmed automatically"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ready",
+          "connected"
+        ],
+        "title": "PayPalStatusOut"
+      },
       "PaymentAccountsOut": {
         "properties": {
           "spi_enabled": {
@@ -3609,6 +3730,12 @@
             ],
             "title": "Paypal",
             "description": "PayPal.me link or email customers can pay"
+          },
+          "paypal_connected": {
+            "type": "boolean",
+            "title": "Paypal Connected",
+            "description": "PayPal account connected: payments confirmed by PayPal",
+            "default": false
           },
           "bank": {
             "anyOf": [

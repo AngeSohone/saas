@@ -63,6 +63,18 @@
             "description": "This product's own campaign (0 or 1 item)"
           },
           {
+            "name": "catalog",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "The shop's whole-catalogue campaign (0 or 1 item)",
+              "default": false,
+              "title": "Catalog"
+            },
+            "description": "The shop's whole-catalogue campaign (0 or 1 item)"
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -118,7 +130,7 @@
         "tags": [
           "marketing"
         ],
-        "summary": "Owner: prepare a supply's campaign (received before marketing listened) or a product's own post; returns the existing one if any",
+        "summary": "Owner: prepare a supply's campaign (received before marketing listened), a product's own post or the whole catalogue; returns the existing one if any",
         "operationId": "prepare_campaign_api_v1_campaigns_post",
         "security": [
           {
@@ -718,6 +730,398 @@
           }
         }
       }
+    },
+    "/api/v1/social/space": {
+      "get": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner: the networks they can post on",
+        "operationId": "social_space_api_v1_social_space_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialSpaceOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
+    "/api/v1/social/page/link": {
+      "post": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner: connect one of the Pages listed by the `meta_pages` sign-in (and its Instagram account)",
+        "operationId": "link_page_api_v1_social_page_link_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialSpaceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
+    "/api/v1/social/page": {
+      "delete": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner: disconnect the Page",
+        "operationId": "unlink_page_api_v1_social_page_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialSpaceOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
+    "/api/v1/social/posts": {
+      "get": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner: their posts, newest first",
+        "operationId": "list_posts_api_v1_social_posts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SocialPostOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Posts Api V1 Social Posts Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner: save a draft, schedule a post, or publish it now",
+        "operationId": "create_post_api_v1_social_posts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialPostIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialPostOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
+    "/api/v1/social/posts/{post_id}": {
+      "put": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner: change a draft or scheduled post",
+        "operationId": "update_post_api_v1_social_posts__post_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Post Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialPostIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialPostOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner: delete a draft or scheduled post",
+        "operationId": "delete_post_api_v1_social_posts__post_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/social/comments": {
+      "get": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner: the latest comments under their posts",
+        "operationId": "list_comments_api_v1_social_comments_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CommentOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Comments Api V1 Social Comments Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
+    },
+    "/api/v1/social/comments/reply": {
+      "post": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Owner: answer a comment",
+        "operationId": "reply_comment_api_v1_social_comments_reply_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "GatewayShopId": []
+          },
+          {
+            "GatewayRole": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -836,6 +1240,11 @@
             ],
             "title": "Product Id"
           },
+          "catalog": {
+            "type": "boolean",
+            "title": "Catalog",
+            "default": false
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -946,6 +1355,63 @@
           "sandbox"
         ],
         "title": "ChannelOut"
+      },
+      "CommentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "network": {
+            "type": "string",
+            "title": "Network"
+          },
+          "post_id": {
+            "type": "string",
+            "title": "Post Id"
+          },
+          "post_excerpt": {
+            "type": "string",
+            "title": "Post Excerpt"
+          },
+          "author": {
+            "type": "string",
+            "title": "Author"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "replied": {
+            "type": "boolean",
+            "title": "Replied"
+          },
+          "replies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Replies"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "network",
+          "post_id",
+          "post_excerpt",
+          "author",
+          "text",
+          "created_at",
+          "replied",
+          "replies"
+        ],
+        "title": "CommentOut"
       },
       "ConnectCallbackIn": {
         "properties": {
@@ -1154,6 +1620,74 @@
           "currency": "XOF"
         }
       },
+      "NetworkResultOut": {
+        "properties": {
+          "network": {
+            "type": "string",
+            "title": "Network"
+          },
+          "post_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Id"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "network"
+        ],
+        "title": "NetworkResultOut"
+      },
+      "PageLinkIn": {
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "maxLength": 40000,
+            "minLength": 1,
+            "title": "Ticket"
+          },
+          "account_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Account Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket",
+          "account_id"
+        ],
+        "title": "PageLinkIn"
+      },
       "Page_CampaignOut_": {
         "properties": {
           "items": {
@@ -1214,6 +1748,12 @@
               }
             ],
             "title": "Product Id"
+          },
+          "catalog": {
+            "type": "boolean",
+            "title": "Catalog",
+            "description": "The whole catalogue (one campaign per shop)",
+            "default": false
           }
         },
         "type": "object",
@@ -1299,6 +1839,34 @@
           "channels"
         ],
         "title": "PublishIn"
+      },
+      "ReplyIn": {
+        "properties": {
+          "network": {
+            "type": "string",
+            "pattern": "^(facebook|instagram)$",
+            "title": "Network"
+          },
+          "comment_id": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Comment Id"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "network",
+          "comment_id",
+          "text"
+        ],
+        "title": "ReplyIn"
       },
       "ShopChannelsIn": {
         "properties": {
@@ -1574,13 +2142,232 @@
         ],
         "title": "SocialOptionOut"
       },
+      "SocialPostIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 2200,
+            "title": "Text",
+            "default": ""
+          },
+          "images": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Images"
+          },
+          "networks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Networks"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled At",
+            "description": "Future time; omit for a draft"
+          },
+          "publish_now": {
+            "type": "boolean",
+            "title": "Publish Now",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "networks"
+        ],
+        "title": "SocialPostIn"
+      },
+      "SocialPostOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "images": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Images"
+          },
+          "networks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Networks"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled At"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/NetworkResultOut"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "images",
+          "networks",
+          "link",
+          "product_id",
+          "status",
+          "scheduled_at",
+          "published_at",
+          "created_at",
+          "results"
+        ],
+        "title": "SocialPostOut"
+      },
       "SocialProvider": {
         "type": "string",
         "enum": [
           "meta",
-          "tiktok"
+          "tiktok",
+          "meta_pages"
         ],
         "title": "SocialProvider"
+      },
+      "SocialSpaceOut": {
+        "properties": {
+          "connected": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Connected",
+            "description": "Networks the owner can post on: facebook, instagram"
+          },
+          "page_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Name"
+          },
+          "instagram_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instagram Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "connected"
+        ],
+        "title": "SocialSpaceOut"
       },
       "ValidationError": {
         "properties": {

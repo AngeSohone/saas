@@ -1796,7 +1796,7 @@ export interface components {
          * PaymentMethod
          * @enum {string}
          */
-        PaymentMethod: "spi" | "card" | "cash" | "mobile_money" | "paypal" | "bank_transfer";
+        PaymentMethod: "spi" | "card" | "cash" | "mobile_money" | "paypal" | "bank_transfer" | "paypal_checkout";
         /** PaymentOut */
         PaymentOut: {
             /**
