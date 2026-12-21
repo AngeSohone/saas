@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ProductPicker } from "@/components/product-picker";
+import { ShareElsewhere } from "@/components/social-networks";
 import { useToast } from "@/components/toast";
 import { Button, Card, ErrorBanner, Field, Input, Textarea } from "@/components/ui";
 import { useSavePost } from "@/lib/queries";
@@ -257,6 +258,8 @@ export function SocialComposer({
             </div>
           )}
         </Field>
+
+        <ShareElsewhere text={text} link={link} />
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">

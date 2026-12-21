@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { NetworksOverview } from "@/components/social-networks";
 import { CommentsInbox } from "@/components/social-comments";
 import { SocialComposer } from "@/components/social-composer";
 import { useToast } from "@/components/toast";
@@ -46,7 +47,7 @@ const TONE = {
 export function SocialPage() {
   const { t } = useTranslation();
   const space = useSocialSpace();
-  const [tab, setTab] = useState<"posts" | "comments">("posts");
+  const [tab, setTab] = useState<"posts" | "comments" | "networks">("posts");
   const [composing, setComposing] = useState<SocialPost | "new" | null>(null);
   const connected = space.data?.connected ?? [];
   const comments = useSocialComments(connected.length > 0);
@@ -90,7 +91,7 @@ export function SocialPage() {
                 aria-label={t("social.space.title")}
                 className="flex gap-1 border-b border-line"
               >
-                {(["posts", "comments"] as const).map((k) => (
+                {(["posts", "comments", "networks"] as const).map((k) => (
                   <button
                     key={k}
                     role="tab"
@@ -115,8 +116,10 @@ export function SocialPage() {
               </div>
               {tab === "posts" ? (
                 <Posts onEdit={setComposing} onNew={() => setComposing("new")} />
-              ) : (
+              ) : tab === "comments" ? (
                 <CommentsInbox />
+              ) : (
+                <NetworksOverview />
               )}
             </>
           )}

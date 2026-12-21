@@ -1369,6 +1369,20 @@ const fr = {
   },
   social: {
     space: {
+      tab_networks: "Autres réseaux",
+      networks: {
+        shareHint: "Autres réseaux (envoi manuel) :",
+        copy: "Copier le texte",
+        openProducts: "Ouvrir les produits",
+        linked: "Relié",
+        notLinked: "Non relié",
+        available: "Disponible",
+        unavailable: "Non disponible",
+        facebook: { post: { yes: "Publier sur votre Page" }, schedule: { yes: "Programmer une publication" }, comments: { yes: "Lire les commentaires" }, reply: { yes: "Répondre aux commentaires" } },
+        instagram: { post: { yes: "Publier sur votre compte Instagram" }, schedule: { yes: "Programmer une publication" }, comments: { yes: "Lire les commentaires" }, reply: { yes: "Répondre aux commentaires" } },
+        whatsapp: { share: { yes: "Partager le texte à vos contacts et groupes (vous choisissez les destinataires)" }, catalogue: { yes: "Publier votre catalogue WhatsApp Business (depuis la page Produits)" }, post: { no: "WhatsApp ne permet pas de publier à votre place ailleurs que dans le catalogue" }, comments: { no: "Il n'y a pas de commentaires sur WhatsApp" }, send: "Envoyer sur WhatsApp" },
+        tiktok: { catalogue: { yes: "Publier un produit ou tout le catalogue sur TikTok Shop (depuis la page Produits)" }, post: { no: "TikTok ne permet pas de publier des vidéos ou des textes à votre place : publiez depuis l'application TikTok" }, comments: { no: "TikTok ne donne pas accès aux commentaires : répondez depuis l'application TikTok" } },
+      },
       title: "Réseaux sociaux",
       subtitle: "Publiez sur votre Page Facebook et votre compte Instagram, et répondez aux commentaires, sans quitter Gnango.",
       connectTitle: "Connectez votre Page Facebook",

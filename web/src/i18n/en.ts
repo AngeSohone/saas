@@ -1354,6 +1354,20 @@ const en: Messages = {
   },
   social: {
     space: {
+      tab_networks: "Other networks",
+      networks: {
+        shareHint: "Other networks (manual send):",
+        copy: "Copy text",
+        openProducts: "Open products",
+        linked: "Linked",
+        notLinked: "Not linked",
+        available: "Available",
+        unavailable: "Not available",
+        facebook: { post: { yes: "Post on your Page" }, schedule: { yes: "Schedule a post" }, comments: { yes: "Read comments" }, reply: { yes: "Reply to comments" } },
+        instagram: { post: { yes: "Post on your Instagram account" }, schedule: { yes: "Schedule a post" }, comments: { yes: "Read comments" }, reply: { yes: "Reply to comments" } },
+        whatsapp: { share: { yes: "Share the text with your contacts and groups (you choose who receives it)" }, catalogue: { yes: "Publish your WhatsApp Business catalogue (from the Products page)" }, post: { no: "WhatsApp does not let us post for you, except in the catalogue" }, comments: { no: "WhatsApp has no comments" }, send: "Send on WhatsApp" },
+        tiktok: { catalogue: { yes: "Publish a product or the whole catalogue on TikTok Shop (from the Products page)" }, post: { no: "TikTok does not let us post videos or text for you: post from the TikTok app" }, comments: { no: "TikTok gives no access to comments: reply from the TikTok app" } },
+      },
       title: "Social media",
       subtitle: "Post on your Facebook Page and Instagram account and answer comments without leaving Gnango.",
       connectTitle: "Connect your Facebook Page",
