@@ -684,6 +684,7 @@ dependencies = [
     { name = "gnango-kernel" },
     { name = "gnango-messaging" },
     { name = "gnango-web" },
+    { name = "httpx" },
     { name = "pydantic", extra = ["email"] },
 ]
 
@@ -694,6 +695,7 @@ requires-dist = [
     { name = "gnango-kernel", editable = "libs/python/gnango-kernel" },
     { name = "gnango-messaging", editable = "libs/python/gnango-messaging" },
     { name = "gnango-web", editable = "libs/python/gnango-web" },
+    { name = "httpx", specifier = ">=0.28" },
     { name = "pydantic", extras = ["email"], specifier = ">=2.10" },
 ]
 
