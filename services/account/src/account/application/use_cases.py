@@ -378,6 +378,64 @@ class ConfirmPayoutAccount:
 
 
 @dataclass(frozen=True)
+class StartPayPalConnect:
+    """The owner asks to be paid through PayPal automatically: returns PayPal's sign-up page."""
+
+    uow: UowFactory
+    connect: Any
+    web_app_url: str = ""
+
+    def __call__(self, actor: Actor) -> str:
+        actor.require(Permission.PAYOUTS_MANAGE)
+        with self.uow(actor.shop_id) as uow:
+            if uow.shops.get(actor.shop_id) is None:
+                raise NotFound("shop not found")
+        base = self.web_app_url.rstrip("/")
+        return str(
+            self.connect.onboarding_link(
+                shop_id=str(actor.shop_id), return_url=f"{base}/connect/paypal/return"
+            )
+        )
+
+
+@dataclass(frozen=True)
+class FinishPayPalConnect:
+    """The owner came back from PayPal: the connection is kept if PayPal says the account can be paid."""
+
+    uow: UowFactory
+    connect: Any
+
+    def __call__(self, actor: Actor) -> tuple[bool, Shop]:
+        actor.require(Permission.PAYOUTS_MANAGE)
+        merchant, ready = self.connect.status(str(actor.shop_id))
+        with self.uow(actor.shop_id) as uow:
+            shop = uow.shops.get(actor.shop_id)
+            if shop is None:
+                raise NotFound("shop not found")
+            if merchant and ready and shop.manual_payments.get("paypal_merchant_id") != merchant.upper():
+                shop.connect_paypal(merchant)
+                uow.shops.save(shop)
+                uow.commit()
+        return bool(merchant and ready), shop
+
+
+@dataclass(frozen=True)
+class DisconnectPayPal:
+    uow: UowFactory
+
+    def __call__(self, actor: Actor) -> Shop:
+        actor.require(Permission.PAYOUTS_MANAGE)
+        with self.uow(actor.shop_id) as uow:
+            shop = uow.shops.get(actor.shop_id)
+            if shop is None:
+                raise NotFound("shop not found")
+            shop.connect_paypal(None)
+            uow.shops.save(shop)
+            uow.commit()
+        return shop
+
+
+@dataclass(frozen=True)
 class StartStripeOnboarding:
     """The owner asks to take card payments: Gnango creates the shop's Stripe account (once) and returns the
     address of Stripe's form, where the owner gives identity and bank account (IBAN) details."""

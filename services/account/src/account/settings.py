@@ -16,6 +16,12 @@ class AccountSettings(ServiceSettings):
     # Fernet keys encrypting platform integration secrets, comma-separated, newest first (rotation).
     # Generate one: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
     integrations_encryption_keys: SecretStr = SecretStr("")
+    # PayPal for Partners (owners connect their PayPal business account): the platform's REST app.
+    # Sandbox: PAYPAL_API_URL=https://api-m.sandbox.paypal.com
+    paypal_client_id: str = ""
+    paypal_client_secret: SecretStr = SecretStr("")
+    paypal_partner_id: str = ""  # the platform's own PayPal merchant id
+    paypal_api_url: str = "https://api-m.paypal.com"
     # Off: platform admins create shops and invite their owner. On: anyone signed in may create a shop.
     self_service_shops: bool = False
     # Dev only: online subscription payments go to a fake checkout page of the web app (no real money).

@@ -280,3 +280,39 @@ def test_the_owner_opens_the_shops_stripe_account_and_card_payments_turn_on_when
     ).json()
     sn_owner = auth_headers(tokens, MOUSSA, shop_id=senegal["id"], role=Role.OWNER)
     assert client.post("/api/v1/shop/stripe/onboarding", headers=sn_owner).status_code == 403  # SPI there
+
+
+class FakePayPalConnect:
+    def __init__(self):
+        self.merchant, self.ready = None, False
+
+    def onboarding_link(self, *, shop_id, return_url):
+        return f"https://www.paypal.com/bizsignup/partner?t={shop_id}&r={return_url}"
+
+    def status(self, shop_id):
+        return self.merchant, self.ready
+
+
+def test_the_owner_connects_paypal_and_payments_to_it_are_announced_to_the_other_services(client, tokens):
+    connect = FakePayPalConnect()
+    client.app.state.paypal_connect = connect
+    shop = client.post(
+        "/api/v1/shops", json={"name": "Boutique Awa", "country": "FR"}, headers=auth_headers(tokens, AWA)
+    ).json()
+    owner = auth_headers(tokens, AWA, shop_id=shop["id"], role=Role.OWNER)
+    vendor = auth_headers(tokens, MOUSSA, shop_id=shop["id"], role=Role.VENDOR)
+    assert client.post("/api/v1/shop/paypal/connect", headers=vendor).status_code == 403
+
+    started = client.post("/api/v1/shop/paypal/connect", headers=owner)
+    assert started.status_code == 200, started.text
+    assert shop["id"] in started.json()["url"] and "/connect/paypal/return" in started.json()["url"]
+
+    waiting = client.post("/api/v1/shop/paypal/connect/check", headers=owner).json()
+    assert waiting == {"ready": False, "connected": False}
+    connect.merchant, connect.ready = "ABCDEFGH12345", True
+    done = client.post("/api/v1/shop/paypal/connect/check", headers=owner).json()
+    assert done == {"ready": True, "connected": True}
+    assert client.get("/api/v1/shop", headers=owner).json()["paypal_connected"] is True
+
+    assert client.delete("/api/v1/shop/paypal/connect", headers=owner).status_code == 204
+    assert client.get("/api/v1/shop", headers=owner).json()["paypal_connected"] is False

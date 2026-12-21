@@ -35,6 +35,8 @@ from account.interfaces.api.schemas import (
     MeOut,
     PaymentOut,
     PayoutAccountIn,
+    PayPalConnectOut,
+    PayPalStatusOut,
     PlanPriceOut,
     PortfolioOut,
     SandboxOutcomeIn,
@@ -146,6 +148,42 @@ def put_payout_account(
         request.app.state.settings.web_app_url,
     )(actor, account_id=body.account_id, expected_version=expected_version(request))
     return SubscriptionOut.of(subscription, request.app.state.clock.now())
+
+
+@router.post(
+    "/shop/paypal/connect",
+    response_model=PayPalConnectOut,
+    summary="Owner: connect the shop's PayPal business account. Returns PayPal's sign-up page",
+)
+def start_paypal_connect(
+    request: Request, actor: Actor = Depends(require(Permission.PAYOUTS_MANAGE))
+) -> PayPalConnectOut:
+    state = request.app.state
+    return PayPalConnectOut(
+        url=uc.StartPayPalConnect(_uow(request), state.paypal_connect, state.settings.web_app_url)(actor)
+    )
+
+
+@router.post(
+    "/shop/paypal/connect/check",
+    response_model=PayPalStatusOut,
+    summary="Owner: back from PayPal: payments are confirmed automatically once the account is ready",
+)
+def check_paypal_connect(
+    request: Request, actor: Actor = Depends(require(Permission.PAYOUTS_MANAGE))
+) -> PayPalStatusOut:
+    ready, shop = uc.FinishPayPalConnect(_uow(request), request.app.state.paypal_connect)(actor)
+    return PayPalStatusOut(ready=ready, connected=bool(shop.manual_payments.get("paypal_merchant_id")))
+
+
+@router.delete(
+    "/shop/paypal/connect", status_code=204, summary="Owner: disconnect PayPal (payments go back to manual)"
+)
+def disconnect_paypal(
+    request: Request, actor: Actor = Depends(require(Permission.PAYOUTS_MANAGE))
+) -> Response:
+    uc.DisconnectPayPal(_uow(request))(actor)
+    return Response(status_code=204)
 
 
 @router.post(

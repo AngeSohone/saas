@@ -216,6 +216,19 @@ class Shop(AggregateRoot):
         """Announce the shop as it is (account.shop.updated.v1): new consumers build their projections."""
         self.update_profile()
 
+    def connect_paypal(self, merchant_id: str | None) -> None:
+        """The owner connected (or disconnected) their PayPal business account: payments to it are then
+        confirmed by PayPal itself. Announced with the profile."""
+        manual = dict(self.manual_payments)
+        if merchant_id:
+            if not merchant_id.isalnum() or not 8 <= len(merchant_id) <= 20:
+                raise DomainError("invalid PayPal merchant id", code="INVALID_PAYPAL")
+            manual["paypal_merchant_id"] = merchant_id.upper()
+        else:
+            manual.pop("paypal_merchant_id", None)
+        self.manual_payments = manual
+        self.update_profile()
+
     def set_product_types(self, values: list[str]) -> None:
         """What the shop sells: announced with the profile, so the catalogue adds the missing categories."""
         self.product_types = _product_types(values)

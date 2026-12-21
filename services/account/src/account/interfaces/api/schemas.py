@@ -115,6 +115,9 @@ class ShopOut(BaseModel):
     product_types: list[str] = Field(description="What the shop sells (chosen when an admin opened it)")
     logo: str | None = Field(default=None, description="Address of the shop's logo")
     paypal: str | None = Field(default=None, description="PayPal.me link or email customers can pay")
+    paypal_connected: bool = Field(
+        default=False, description="PayPal account connected: payments confirmed by PayPal"
+    )
     bank: BankOut | None = Field(default=None, description="Bank account customers can pay by transfer")
     siret: str | None = Field(default=None, description="The shop's SIRET, 14 digits")
     version: int
@@ -138,6 +141,7 @@ class ShopOut(BaseModel):
             logo=shop.logo,
             siret=shop.siret,
             paypal=shop.manual_payments.get("paypal"),
+            paypal_connected=bool(shop.manual_payments.get("paypal_merchant_id")),
             bank=BankOut(**shop.manual_payments["bank"]) if shop.manual_payments.get("bank") else None,
             version=shop.version,
         )
@@ -638,6 +642,15 @@ class EarningsOut(BaseModel):
     end: datetime
     totals: list[CountryEarningOut]
     lines: list[EarningLineOut]
+
+
+class PayPalConnectOut(BaseModel):
+    url: str = Field(description="PayPal's sign-up page, then back to the app")
+
+
+class PayPalStatusOut(BaseModel):
+    ready: bool = Field(description="PayPal says the account can receive payments")
+    connected: bool = Field(description="Payments to this shop are confirmed automatically")
 
 
 class StripeOnboardingOut(BaseModel):

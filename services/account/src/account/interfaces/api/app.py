@@ -22,6 +22,7 @@ from account.domain.integrations import Provider
 from account.infrastructure.identity import KeycloakProvisioner, NoProvisioner
 from account.infrastructure.mailer import NoMailer, SmtpInvitationMailer
 from account.infrastructure.payments import NoGateway, SandboxGateway
+from account.infrastructure.paypal_connect import PayPalConnect
 from account.infrastructure.secrets import FernetSecretBox
 from account.infrastructure.sql import sql_uow_factory
 from account.infrastructure.stripe_connect import StripeConnect
@@ -42,6 +43,18 @@ def build_stripe_connect(uow_factory: Any, secret_box: Any, settings: AccountSet
         return credentials.get("secret_key") if credentials else None
 
     return StripeConnect(secret_key)
+
+
+def build_paypal_connect(settings: AccountSettings) -> Any:
+    def secret(value: Any) -> Any:
+        return lambda: value.get_secret_value() if value and value.get_secret_value() else None
+
+    return PayPalConnect(
+        lambda: settings.paypal_client_id or None,
+        secret(settings.paypal_client_secret),
+        lambda: settings.paypal_partner_id or None,
+        api_url=settings.paypal_api_url,
+    )
 
 
 def build_mailer(settings: AccountSettings) -> Any:
@@ -80,6 +93,7 @@ def build_app(
     mailer: Any = None,
     provisioner: Any = None,
     stripe_connect: Any = None,
+    paypal_connect: Any = None,
 ) -> FastAPI:
     settings = settings or AccountSettings()
     readiness = []
@@ -105,6 +119,7 @@ def build_app(
             "secret_box": secret_box or FernetSecretBox(settings.encryption_keys),
             "mailer": mailer or build_mailer(settings),
             "stripe_connect": stripe_connect or build_stripe_connect(uow_factory, secret_box, settings),
+            "paypal_connect": paypal_connect or build_paypal_connect(settings),
             "provisioner": provisioner or build_provisioner(settings),
             "payment_gateway": payment_gateway
             or (SandboxGateway(settings.web_app_url) if settings.payments_sandbox else NoGateway()),
