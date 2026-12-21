@@ -44,6 +44,7 @@ const METHOD_ICON: Record<SalePaymentMethod, typeof QrCode> = {
   cash: CreditCard,
   mobile_money: CreditCard,
   paypal: Wallet,
+  paypal_checkout: Wallet,
   bank_transfer: Landmark,
 };
 

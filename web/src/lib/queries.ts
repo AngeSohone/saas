@@ -11,6 +11,10 @@ import {
   type RecordPayment,
   type SuspensionReason,
   type SocialProvider,
+  type SocialPost,
+  type SocialPostInput,
+  type SocialComment,
+  type SocialSpace,
   type SubscriptionPatch,
   type IntegrationPatch,
   idempotencyKey,
@@ -1059,6 +1063,31 @@ export function useStartStripeOnboarding() {
   });
 }
 
+/** The owner connects their PayPal business account: PayPal's sign-up page, then back to the app. */
+export function useStartPayPalConnect() {
+  return useMutation({
+    mutationFn: () => unwrap(api.account.POST("/api/v1/shop/paypal/connect")),
+    onSuccess: ({ url }) => window.location.assign(url),
+  });
+}
+
+/** Back from PayPal: payments are confirmed automatically once PayPal says the account is ready. */
+export function useCheckPayPalConnect() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: () => unwrap(api.account.POST("/api/v1/shop/paypal/connect/check")),
+    onSuccess: () => invalidate("shop", "shops"),
+  });
+}
+
+export function useDisconnectPayPal() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: () => unwrap(api.account.DELETE("/api/v1/shop/paypal/connect")),
+    onSuccess: () => invalidate("shop", "shops"),
+  });
+}
+
 /** Back from Stripe's form: card payments turn on once Stripe says the account is ready. */
 export function useCheckStripeOnboarding() {
   const queryClient = useQueryClient();
@@ -1225,7 +1254,8 @@ export function useRecordPayment(shopId: string) {
 /** Where a campaign comes from: a reception (its received products) or one product (its own post). */
 export type CampaignSource =
   | { kind: "supply"; supply: Supply }
-  | { kind: "product"; productId: string; productVersion: number };
+  | { kind: "product"; productId: string; productVersion: number }
+  | { kind: "catalog" };
 
 /** marketing learns product edits through events (about a second later): poll until it caught up. */
 const CATCH_UP_MS = 30_000;
@@ -1239,7 +1269,7 @@ export function behindProduct(
 }
 
 const sourceId = (s: CampaignSource) =>
-  s.kind === "supply" ? s.supply.id : s.productId;
+  s.kind === "supply" ? s.supply.id : s.kind === "product" ? s.productId : "catalog";
 
 export function useCampaign(source: CampaignSource, enabled: boolean) {
   const key = useKey();
@@ -1264,7 +1294,9 @@ export function useCampaign(source: CampaignSource, enabled: boolean) {
             query:
               source.kind === "supply"
                 ? { supply_id: source.supply.id }
-                : { product_id: source.productId },
+                : source.kind === "product"
+                  ? { product_id: source.productId }
+                  : { catalog: true },
           },
         }),
       );
@@ -1294,6 +1326,7 @@ export function usePrepareCampaign(source: CampaignSource) {
           body:
             source.kind === "supply"
               ? {
+                  catalog: false,
                   supply_id: source.supply.id,
                   lines: source.supply.lines.map((l) => ({
                     variant_id: l.variant_id,
@@ -1301,7 +1334,9 @@ export function usePrepareCampaign(source: CampaignSource) {
                     quantity: l.quantity_received,
                   })),
                 }
-              : { product_id: source.productId },
+              : source.kind === "product"
+                ? { product_id: source.productId, catalog: false }
+                : { catalog: true },
         }),
       ),
     onSuccess: (campaign) =>
@@ -1616,5 +1651,117 @@ export function useImportCatalog() {
     onSuccess: (plan) => {
       if (plan.applied) void invalidate("products", "categories", "providers");
     },
+  });
+}
+
+
+// -- the owner's social space: posts and comments on their own Page / Instagram account ----------------------
+
+/** Which networks the owner can post on (their Page, and the Instagram account behind it). */
+export function useSocialSpace(enabled = true) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("social-space"),
+    enabled,
+    queryFn: () => unwrap(api.marketing.GET("/api/v1/social/space")),
+  });
+}
+
+/** Step 3 of the Page sign-in: the Page the owner chose among those the network listed. */
+export function useLinkPage() {
+  const key = useKey();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { ticket: string; account_id: string }) =>
+      unwrap(api.marketing.POST("/api/v1/social/page/link", { body })),
+    onSuccess: (space: SocialSpace) => {
+      queryClient.setQueryData(key("social-space"), space);
+      void queryClient.invalidateQueries({ queryKey: key("social-comments") });
+    },
+  });
+}
+
+export function useDisconnectPage() {
+  const key = useKey();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.marketing.DELETE("/api/v1/social/page")),
+    onSuccess: (space: SocialSpace) => {
+      queryClient.setQueryData(key("social-space"), space);
+      void queryClient.invalidateQueries({ queryKey: key("social-comments") });
+    },
+  });
+}
+
+export function useSocialPosts(enabled = true) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("social-posts"),
+    enabled,
+    // scheduled posts leave on their own: the list follows them
+    refetchInterval: 60_000,
+    queryFn: () =>
+      unwrap(api.marketing.GET("/api/v1/social/posts")) as Promise<
+        SocialPost[]
+      >,
+  });
+}
+
+export function useSavePost() {
+  const key = useKey();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id?: string; body: SocialPostInput }) =>
+      v.id
+        ? unwrap(
+            api.marketing.PUT("/api/v1/social/posts/{post_id}", {
+              params: { path: { post_id: v.id } },
+              body: v.body,
+            }),
+          )
+        : unwrap(api.marketing.POST("/api/v1/social/posts", { body: v.body })),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: key("social-posts") });
+      void queryClient.invalidateQueries({ queryKey: key("social-comments") });
+    },
+  });
+}
+
+export function useDeletePost() {
+  const key = useKey();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(
+        api.marketing.DELETE("/api/v1/social/posts/{post_id}", {
+          params: { path: { post_id: id } },
+        }),
+      ),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: key("social-posts") }),
+  });
+}
+
+export function useSocialComments(enabled = true) {
+  const key = useKey();
+  return useQuery({
+    queryKey: key("social-comments"),
+    enabled,
+    refetchInterval: 90_000,
+    queryFn: () =>
+      unwrap(api.marketing.GET("/api/v1/social/comments")) as Promise<
+        SocialComment[]
+      >,
+  });
+}
+
+export function useReplyToComment() {
+  const key = useKey();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { network: string; comment_id: string; text: string }) =>
+      unwrap(api.marketing.POST("/api/v1/social/comments/reply", { body })),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: key("social-comments") }),
   });
 }

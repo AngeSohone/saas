@@ -79,6 +79,11 @@ export function ProductSocialCard({ product }: { product: Product }) {
   );
 }
 
+/** Products page: the whole catalogue as one post on the social channels (new products join it). */
+export function CatalogSocialCard() {
+  return <SocialCard source={{ kind: "catalog" }} />;
+}
+
 function SocialCard({ source }: { source: CampaignSource }) {
   const { t } = useTranslation();
   const shop = useShop();
@@ -87,9 +92,14 @@ function SocialCard({ source }: { source: CampaignSource }) {
   const owner = shop.can("marketing.campaigns.publish");
   const prepare = usePrepareCampaign(source);
   const forProduct = source.kind === "product";
+  const forCatalog = source.kind === "catalog";
+  const own = forProduct || forCatalog;
+  const kind = forCatalog ? "catalog" : forProduct ? "product" : "";
+  const text = (key: string) =>
+    t(`social.${kind ? kind + key[0]?.toUpperCase() + key.slice(1) : key}`);
 
   return (
-    <Card className={forProduct ? undefined : "mt-6"}>
+    <Card className={own ? "mb-6" : "mt-6"}>
       <div className="mb-4 flex items-start gap-3">
         <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-text">
           <Megaphone className="size-5" aria-hidden />
@@ -97,7 +107,7 @@ function SocialCard({ source }: { source: CampaignSource }) {
         <div>
           <CardTitle>{t("social.title")}</CardTitle>
           <p className="text-sm text-muted">
-            {t(forProduct ? "social.productSubtitle" : "social.subtitle")}
+            {text("subtitle")}
           </p>
         </div>
       </div>
@@ -126,11 +136,11 @@ function SocialCard({ source }: { source: CampaignSource }) {
       ) : owner ? (
         <div className="flex flex-col items-start gap-3">
           <p className="text-sm text-muted">
-            {t(forProduct ? "social.productNotPrepared" : "social.notPrepared")}
+            {text("notPrepared")}
           </p>
           <ErrorBanner error={prepare.error} />
           <Button loading={prepare.isPending} onClick={() => prepare.mutate()}>
-            {t(forProduct ? "social.prepareProduct" : "social.prepare")}
+            {t(forCatalog ? "social.prepareCatalog" : forProduct ? "social.prepareProduct" : "social.prepare")}
           </Button>
         </div>
       ) : (

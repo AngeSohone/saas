@@ -1,6 +1,6 @@
 import { formatMoney, type Product } from "@gnango/api-client";
 import { Link } from "@tanstack/react-router";
-import { Check, Eye, EyeOff, FileUp, Plus, Search } from "lucide-react";
+import { Check, Eye, EyeOff, FileUp, Megaphone, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -11,6 +11,7 @@ import { useCategories, useProducts, useProviderNames, useProviders, useUpdatePr
 import { useToast } from "@/components/toast";
 import { BulkSale } from "@/components/bulk-sale";
 import { CatalogShare } from "@/components/catalog-share";
+import { CatalogSocialCard } from "@/components/social-publish";
 import { useDebounced } from "@/lib/use-debounced";
 import { variantName } from "@/lib/utils";
 import { useShop } from "@/shop";
@@ -86,6 +87,7 @@ export function ProductsPage() {
   const { t } = useTranslation();
   const shop = useShop();
   const [q, setQ] = useState("");
+  const [publishing, setPublishing] = useState(false);
   const [categoryId, setCategoryId] = useState("");
   const [providerId, setProviderId] = useState("");
   const [showArchived, setShowArchived] = useState(false);
@@ -114,6 +116,12 @@ export function ProductsPage() {
         actions={
           <>
             <CatalogShare />
+            {shop.can("marketing.campaigns.publish") && (
+              <Button variant="secondary" onClick={() => setPublishing((v) => !v)}>
+                <Megaphone className="size-4" aria-hidden />
+                {t("products.publishCatalog")}
+              </Button>
+            )}
             {shop.can("catalog.write") && (
             <>
               <BulkSale />
@@ -134,6 +142,7 @@ export function ProductsPage() {
           </>
         }
       />
+      {publishing && <CatalogSocialCard />}
       <div className="mb-4 grid gap-3 md:grid-cols-[1fr_12rem_12rem_auto]">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted" aria-hidden />

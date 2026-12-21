@@ -1,5 +1,5 @@
 import type { Shop } from "@gnango/api-client";
-import { Landmark } from "lucide-react";
+import { CheckCircle2, Landmark } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -13,7 +13,7 @@ import {
   Input,
 } from "@/components/ui";
 import { fieldError } from "@/lib/errors";
-import { useUpdateShop } from "@/lib/queries";
+import { useDisconnectPayPal, useStartPayPalConnect, useUpdateShop } from "@/lib/queries";
 
 /**
  * Settings (owners): PayPal and bank account to be paid directly. The customer gets a payment link / QR code
@@ -23,6 +23,9 @@ export function DirectPaymentsCard({ shop }: { shop: Shop }) {
   const { t } = useTranslation();
   const toast = useToast();
   const update = useUpdateShop();
+  const connect = useStartPayPalConnect();
+  const disconnect = useDisconnectPayPal();
+  const eur = shop.currency === "EUR" || shop.currency === "USD";
   const [paypal, setPaypal] = useState(shop.paypal ?? "");
   const [holder, setHolder] = useState(shop.bank?.holder ?? "");
   const [account, setAccount] = useState(shop.bank?.account ?? "");
@@ -67,7 +70,35 @@ export function DirectPaymentsCard({ shop }: { shop: Shop }) {
         className="flex flex-col gap-4"
         onSubmit={(e) => void submit(e).catch(() => undefined)}
       >
-        <ErrorBanner error={update.error} />
+        <ErrorBanner error={update.error ?? connect.error ?? disconnect.error} />
+        {eur && (
+          <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+            <p className="font-medium">{t("directPayments.paypalConnect.title")}</p>
+            {shop.paypal_connected ? (
+              <>
+                <p className="flex items-center gap-2 text-sm text-brand-text">
+                  <CheckCircle2 className="size-4" aria-hidden />
+                  {t("directPayments.paypalConnect.connected")}
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={disconnect.isPending}
+                  onClick={() => disconnect.mutate()}
+                >
+                  {t("directPayments.paypalConnect.disconnect")}
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-muted">{t("directPayments.paypalConnect.hint")}</p>
+                <Button type="button" loading={connect.isPending} onClick={() => connect.mutate()}>
+                  {t("directPayments.paypalConnect.connect")}
+                </Button>
+              </>
+            )}
+          </div>
+        )}
         <Field
           label={t("directPayments.paypal")}
           hint={t("directPayments.paypalHint")}

@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   BarChart3,
+  Share2,
   Gauge,
   ShoppingCart,
   Wallet,
@@ -154,6 +155,12 @@ export function AppShell() {
       label: t("nav.analytics"),
       icon: BarChart3,
       permission: "sales.read",
+    },
+    {
+      to: "/social",
+      label: t("nav.social"),
+      icon: Share2,
+      permission: "marketing.campaigns.publish",
     },
     { to: "/getting-started", label: t("nav.gettingStarted"), icon: Rocket },
     {

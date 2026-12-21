@@ -15,6 +15,7 @@ import { useToast } from "@/components/toast";
 import {
   useCompleteSocialLogin,
   useLinkFromLogin,
+  useLinkPage,
   useOwnSocialAccounts,
 } from "@/lib/queries";
 
@@ -76,6 +77,7 @@ function Choose({ found }: { found: SocialLoginAccounts }) {
   const navigate = useNavigate();
   const accounts = useOwnSocialAccounts();
   const link = useLinkFromLogin();
+  const linkPage = useLinkPage();
 
   if (!found.options.length)
     return (
@@ -90,10 +92,13 @@ function Choose({ found }: { found: SocialLoginAccounts }) {
       </EmptyState>
     );
 
+  const isPage = found.provider === "meta_pages";
   return (
     <Card className="max-w-xl">
-      <p className="mb-3 text-sm text-muted">{t("connect.choose")}</p>
-      <ErrorBanner error={link.error} />
+      <p className="mb-3 text-sm text-muted">
+        {t(isPage ? "connect.choosePage" : "connect.choose")}
+      </p>
+      <ErrorBanner error={link.error ?? linkPage.error} />
       <ul className="flex flex-col gap-2">
         {found.options.map((o) => (
           <li
@@ -105,19 +110,35 @@ function Choose({ found }: { found: SocialLoginAccounts }) {
               <span className="block text-xs text-muted">
                 {o.detail} · {o.id}
               </span>
-              <span className="block text-xs text-muted">
-                {t("connect.feeds", {
-                  channels: o.channels
-                    .map((c) => t(`social.channel.${c}`))
-                    .join(", "),
-                })}
-              </span>
+              {!isPage && (
+                <span className="block text-xs text-muted">
+                  {t("connect.feeds", {
+                    channels: o.channels
+                      .map((c) => t(`social.channel.${c}`))
+                      .join(", "),
+                  })}
+                </span>
+              )}
             </span>
             <Button
-              disabled={!accounts.data}
-              loading={link.isPending && link.variables?.account_id === o.id}
+              disabled={!isPage && !accounts.data}
+              loading={
+                isPage
+                  ? linkPage.isPending && linkPage.variables?.account_id === o.id
+                  : link.isPending && link.variables?.account_id === o.id
+              }
               onClick={() =>
-                link.mutate(
+                isPage
+                  ? linkPage.mutate(
+                      { ticket: found.ticket, account_id: o.id },
+                      {
+                        onSuccess: () => {
+                          toast(t("connect.pageLinked"), "success");
+                          void navigate({ to: "/social" });
+                        },
+                      },
+                    )
+                  : link.mutate(
                   {
                     version: accounts.data!.version,
                     ticket: found.ticket,

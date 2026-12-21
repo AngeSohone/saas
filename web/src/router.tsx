@@ -40,6 +40,7 @@ import { CourierPage } from "@/pages/public/courier";
 import { OrderStatusPage, SalesSandboxPage } from "@/pages/public/order";
 import { ReceiptPage } from "@/pages/public/receipt";
 import { PayoutConfirmPage } from "@/pages/payout-confirm";
+import { PayPalReturnPage } from "@/pages/paypal-return";
 import { StripeRefreshPage, StripeReturnPage } from "@/pages/stripe-return";
 import { ReviewPage } from "@/pages/public/review";
 import {
@@ -63,6 +64,7 @@ import { IntegrationsPage } from "@/pages/admin/integrations";
 import { AdminEarningsPage } from "@/pages/admin/earnings";
 import { AnalyticsPage } from "@/pages/analytics";
 import { MonthlyAnalyticsPage } from "@/pages/analytics-monthly";
+import { SocialPage } from "@/pages/social";
 import { AdminPlansPage } from "@/pages/admin/plans";
 import { AdminCustomersPage } from "@/pages/admin/customers";
 import { AdminShopPage } from "@/pages/admin/shop";
@@ -367,10 +369,12 @@ const routeTree = root.addChildren([
   route("/orders", OrdersPage),
   route("/analytics", AnalyticsPage),
   route("/analytics/monthly", MonthlyAnalyticsPage),
+  route("/social", SocialPage),
   route("/notifications", NotificationsPage),
   orderRoute,
   connectRoute,
   route("/connect/stripe/return", StripeReturnPage),
+  route("/connect/paypal/return", PayPalReturnPage),
   route("/connect/stripe/refresh", StripeRefreshPage),
   route("/customers", CustomersPage),
   customerRoute,
