@@ -25,18 +25,31 @@ def main() -> None:
         from gnango_kernel.clock import SystemClock
         from gnango_web.runtime import run_worker
 
-        from marketing.application.social_login import RenewMetaTokens
+        from marketing.application.social_login import RenewMetaTokens, RenewTikTokTokens
+        from marketing.application.social_posts import PublishDuePosts
         from marketing.infrastructure.secrets import FernetSecretBox
         from marketing.infrastructure.sql import sql_uow_factory
-        from marketing.interfaces.api.app import build_social_logins
+        from marketing.interfaces.api.app import build_page_client, build_social_logins
         from marketing.interfaces.worker import handlers
 
         engine = make_engine(settings.database_url)
         uow = sql_uow_factory(engine)
-        renew = RenewMetaTokens(
-            uow, FernetSecretBox(settings.encryption_keys), build_social_logins(settings), SystemClock()
+        box, logins, clock = (
+            FernetSecretBox(settings.encryption_keys),
+            build_social_logins(settings),
+            SystemClock(),
         )
-        asyncio.run(run_worker(settings, engine, handlers(uow), periodic=[(6 * 3600.0, renew)]))
+        renew = RenewMetaTokens(uow, box, logins, clock)
+        renew_tiktok = RenewTikTokTokens(uow, box, logins, clock)
+        publish_due = PublishDuePosts(uow, clock, box, build_page_client(settings))
+        asyncio.run(
+            run_worker(
+                settings,
+                engine,
+                handlers(uow),
+                periodic=[(6 * 3600.0, renew), (6 * 3600.0, renew_tiktok), (60.0, publish_due)],
+            )
+        )
     elif command == "migrate":
         from gnango_db.migrations import upgrade_head
 

@@ -132,6 +132,19 @@ def test_prepare_campaign_for_an_older_supply(client, owner, vendor):
     assert client.post("/api/v1/campaigns", json=body, headers=owner).json()["id"] == r.json()["id"]
 
 
+def test_prepare_the_whole_catalogue_campaign(client, owner, vendor):
+    body = {"catalog": True}
+    assert client.post("/api/v1/campaigns", json=body, headers=vendor).status_code == 403
+    both = client.post(
+        "/api/v1/campaigns", json={"catalog": True, "product_id": str(new_id())}, headers=owner
+    )
+    assert both.status_code == 422  # exactly one source
+    r = client.post("/api/v1/campaigns", json=body, headers=owner)
+    assert r.status_code == 201, r.text
+    assert r.json()["catalog"] is True and r.json()["items"]
+    assert client.post("/api/v1/campaigns", json=body, headers=owner).json()["id"] == r.json()["id"]
+
+
 def test_the_owner_proves_and_links_a_catalogue_by_signing_in_to_facebook(client, owner, vendor):
     base = "/api/v1/shop/social-accounts"
     assert client.get(base, headers=vendor).status_code == 403
@@ -247,3 +260,76 @@ def test_a_shops_meta_token_is_set_by_an_admin_sealed_and_never_returned(client,
         url, json={"facebook_catalog_id": "111", "meta_access_token": ""}, headers=admin
     ).json()
     assert cleared["meta_token_set"] is False and cleared["meta_token_hint"] is None
+
+
+def test_the_owner_connects_a_page_writes_schedules_publishes_and_answers_comments(client, owner, vendor):
+    space = "/api/v1/social/space"
+    assert client.get(space, headers=vendor).status_code == 403
+    assert client.get(space, headers=owner).json()["connected"] == []
+
+    # nothing can go out before the Page is connected, but a draft can be kept
+    post = {"text": "Nouveau wax !", "images": ["https://img/w.jpg"], "networks": ["facebook", "instagram"]}
+    refused = client.post("/api/v1/social/posts", json=post | {"publish_now": True}, headers=owner)
+    assert refused.status_code == 422 and refused.json()["code"] == "PAGE_NOT_CONNECTED"
+    draft = client.post("/api/v1/social/posts", json=post, headers=owner)
+    assert draft.status_code == 201 and draft.json()["status"] == "draft"
+
+    # connect: sign in (sandbox), choose the Page
+    start = client.post(
+        "/api/v1/shop/social-accounts/connect", json={"provider": "meta_pages"}, headers=owner
+    )
+    state = start.json()["authorize_url"].split("state=")[1]
+    shown = client.post(
+        "/api/v1/shop/social-accounts/connect/callback",
+        json={"code": "sandbox", "state": state},
+        headers=owner,
+    ).json()
+    assert shown["options"][0]["detail"] == "Instagram @awa_wax"
+    link = "/api/v1/social/page/link"
+    assert (
+        client.post(link, json={"ticket": shown["ticket"], "account_id": "other"}, headers=owner).status_code
+        == 422
+    )
+    connected = client.post(link, json={"ticket": shown["ticket"], "account_id": "page-1"}, headers=owner)
+    assert connected.json()["connected"] == ["facebook", "instagram"]
+    assert "sandbox-page-token" not in connected.text
+
+    # Instagram needs a photo; a past time is refused; scheduling and publishing now work
+    bad = client.post("/api/v1/social/posts", json={"text": "x", "networks": ["instagram"]}, headers=owner)
+    assert bad.status_code == 422 and bad.json()["code"] == "INVALID_POST"
+    past = client.post(
+        "/api/v1/social/posts", json=post | {"scheduled_at": "2026-12-01T10:00:00Z"}, headers=owner
+    )
+    assert past.status_code == 422
+    later = client.post(
+        "/api/v1/social/posts", json=post | {"scheduled_at": "2026-12-20T10:00:00Z"}, headers=owner
+    )
+    assert later.json()["status"] == "scheduled"
+    sent = client.post("/api/v1/social/posts", json=post | {"publish_now": True}, headers=owner).json()
+    assert sent["status"] == "published" and {r["network"] for r in sent["results"]} == {
+        "facebook",
+        "instagram",
+    }
+    assert client.delete(f"/api/v1/social/posts/{sent['id']}", headers=owner).status_code == 422
+
+    # the draft is edited and sent; the scheduled one is deleted
+    edited = client.put(
+        f"/api/v1/social/posts/{draft.json()['id']}",
+        json=post | {"publish_now": True, "text": "Édité"},
+        headers=owner,
+    )
+    assert edited.json()["status"] == "published" and edited.json()["text"] == "Édité"
+    assert client.delete(f"/api/v1/social/posts/{later.json()['id']}", headers=owner).status_code == 204
+    listed = client.get("/api/v1/social/posts", headers=owner).json()
+    assert [p["status"] for p in listed] == ["published", "published"]
+
+    # comments, and an answer
+    comments = client.get("/api/v1/social/comments", headers=owner).json()
+    assert len(comments) == 4 and comments[0]["replied"] is False
+    reply = {"network": comments[0]["network"], "comment_id": comments[0]["id"], "text": "Oui, en stock !"}
+    assert client.post("/api/v1/social/comments/reply", json=reply, headers=vendor).status_code == 403
+    assert client.post("/api/v1/social/comments/reply", json=reply, headers=owner).status_code == 204
+    again = client.get("/api/v1/social/comments", headers=owner).json()
+    assert next(c for c in again if c["id"] == comments[0]["id"])["replied"] is True
+
+    assert client.delete("/api/v1/social/page", headers=owner).json()["connected"] == []

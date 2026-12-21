@@ -50,7 +50,12 @@ def item_of(d: dict[str, Any]) -> CampaignItem:
 
 def variants_dict(variants: dict[UUID, VariantInfo]) -> dict[str, Any]:
     return {
-        str(k): {"sku": v.sku, "attributes": v.attributes, "prices": [p.as_dict() for p in v.prices]}
+        str(k): {
+            "sku": v.sku,
+            "attributes": v.attributes,
+            "prices": [p.as_dict() for p in v.prices],
+            "name": v.name,
+        }
         for k, v in variants.items()
     }
 
@@ -61,6 +66,7 @@ def variants_of(d: dict[str, Any]) -> dict[UUID, VariantInfo]:
             v.get("sku", ""),
             dict(v.get("attributes", {})),
             tuple(Money(int(p["amount"]), Currency(p["currency"])) for p in v["prices"]),
+            v.get("name"),
         )
         for k, v in d.items()
     }

@@ -71,6 +71,16 @@ class ShopProfile:
     meta_token_hint: str | None = None
     # when the owner's sign-in token expires (None: a token an admin set, which has no known end)
     meta_token_expires_at: datetime | None = None
+    # the owner's TikTok Shop seller tokens (access + refresh, sealed together) and when the access one ends
+    tiktok_token_sealed: str | None = None
+    tiktok_token_expires_at: datetime | None = None
+    # the owner's own Facebook Page and Instagram account (posts and comments), and the Page's access token,
+    # sealed: from the same sign-in (a Page token made from a long-lived user token does not expire)
+    page_id: str | None = None
+    page_name: str | None = None
+    instagram_id: str | None = None
+    instagram_name: str | None = None
+    page_token_sealed: str | None = None
     version: int = 1
 
     def target(self, channel: Channel) -> str | None:
@@ -115,6 +125,47 @@ class ShopProfile:
             self.meta_token_expires_at is None or self.meta_token_expires_at > now
         )
 
+    def connect_page(
+        self,
+        *,
+        page_id: str,
+        page_name: str,
+        sealed_token: str,
+        instagram_id: str | None = None,
+        instagram_name: str | None = None,
+    ) -> None:
+        self.page_id, self.page_name, self.page_token_sealed = page_id, page_name[:200], sealed_token
+        self.instagram_id, self.instagram_name = instagram_id, (instagram_name or "")[:200] or None
+
+    def disconnect_page(self) -> None:
+        self.page_id = self.page_name = self.instagram_id = self.instagram_name = self.page_token_sealed = (
+            None
+        )
+
+    def networks_connected(self) -> list[str]:
+        """The networks the owner can post on and read comments from."""
+        found = []
+        if self.page_id and self.page_token_sealed:
+            found.append("facebook")
+            if self.instagram_id:
+                found.append("instagram")
+        return found
+
+    def set_tiktok_token(self, sealed: str | None, expires_at: datetime | None = None) -> None:
+        self.tiktok_token_sealed = sealed or None
+        self.tiktok_token_expires_at = expires_at if sealed else None
+
+    def tiktok_token_usable(self, now: datetime) -> bool:
+        return bool(self.tiktok_token_sealed) and (
+            self.tiktok_token_expires_at is None or self.tiktok_token_expires_at > now
+        )
+
+    def has_token_for(self, channel: Channel) -> bool:
+        """The shop's own network token needed to publish on this channel is on file."""
+        if channel is Channel.TIKTOK:
+            return bool(self.tiktok_token_sealed)
+        return bool(self.meta_token_sealed)
+
     def attach(self, channel: Channel, external_id: str) -> None:
         """The owner signed in to the network and chose this account: it is proved, not typed."""
         pattern, field_name = _ID_RULES[channel]
@@ -127,6 +178,8 @@ class ShopProfile:
         self.login_verified = self.login_verified - {channel.value}
         if not (self.facebook_catalog_id or self.whatsapp_catalog_id):
             self.set_meta_token(None, None)  # nothing left to publish to: the token goes too
+        if channel is Channel.TIKTOK:
+            self.set_tiktok_token(None)
 
     def set_whatsapp_group(self, link: str | None) -> None:
         cleaned = (link or "").strip() or None
@@ -225,7 +278,7 @@ class ProductRef:
 
     def title(self, variant_id: UUID) -> str:
         v = self.variants.get(variant_id)
-        attrs = " ".join(v.attributes.values()) if v else ""
+        attrs = (v.name or " ".join(v.attributes.values())) if v else ""
         return f"{self.name} {attrs}".strip()
 
 
@@ -234,6 +287,7 @@ class VariantInfo:
     sku: str
     attributes: dict[str, str]
     prices: tuple[Money, ...]
+    name: str | None = None  # the variant's name chosen by the shop ("Pack de 4"), shown before attributes
 
     def price(self, currency: Currency | None) -> Money | None:
         for p in self.prices:
@@ -315,6 +369,21 @@ class Campaign(AggregateRoot):
     status: CampaignStatus = CampaignStatus.DRAFT
     version: int = 1
     product_id: UUID | None = None  # …and product_id (one product's own post, from its page)
+    catalog: bool = False  # …or the whole catalogue (one per shop), from the products page
+
+    @classmethod
+    def for_catalog(cls, *, shop_id: UUID, now: datetime, items: list[CampaignItem]) -> Campaign:
+        """One campaign per shop: every active product; publishing again updates the same posts."""
+        campaign = cls(id=new_id(), shop_id=shop_id, supply_id=None, catalog=True, created_at=now)
+        campaign.items = list(items)
+        campaign.record(
+            CampaignDrafted(
+                shop_id=shop_id,
+                aggregate_id=campaign.id,
+                variants=[str(i.variant_id) for i in campaign.items],
+            )
+        )
+        return campaign
 
     @classmethod
     def for_product(

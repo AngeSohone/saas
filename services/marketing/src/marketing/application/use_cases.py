@@ -102,6 +102,7 @@ class OnProductChanged:
                                 sku=v.get("sku", ""),
                                 attributes=dict(v.get("attributes") or {}),
                                 prices=tuple(_money(p) for p in v.get("prices") or []),
+                                name=(v.get("title") or "").strip() or None,
                             )
                             for v in data.get("variants", [])
                             if v.get("active", True)  # a deactivated variant is not offered
@@ -141,8 +142,19 @@ def _product_items(
     return [_item(uow, shop, variant_id, product.name, None) for variant_id in product.variants]
 
 
+CATALOG_MAX = 1000  # products in a whole-catalogue post
+
+
+def _catalog_items(uow: MarketingUnitOfWork, shop: ShopProfile | None) -> list[CampaignItem]:
+    """Every active product's variants, no quantity (stock stays Meta's/TikTok's business)."""
+    return [item for p in uow.products.active(CATALOG_MAX) for item in _product_items(uow, shop, p)]
+
+
 def _refreshed(uow: MarketingUnitOfWork, campaign: Campaign) -> Campaign:
     shop = uow.shops.get(campaign.shop_id)
+    if campaign.catalog:  # follows the catalogue: products added, removed or changed since
+        campaign.items = _catalog_items(uow, shop)
+        return campaign
     if campaign.product_id:  # follows the product: variants added or deactivated since
         product = uow.products.get(campaign.product_id)
         if product:
@@ -209,7 +221,8 @@ def channel_states(
                 linked=bool(shop and shop.target(channel)),
                 available=publisher is not None
                 and (
-                    not getattr(publisher, "needs_shop_token", False) or bool(shop and shop.meta_token_sealed)
+                    not getattr(publisher, "needs_shop_token", False)
+                    or bool(shop and shop.has_token_for(channel))
                 ),
                 sandbox=bool(publisher and publisher.sandbox),
             )
@@ -238,11 +251,15 @@ class ListCampaigns:
         *,
         supply_id: UUID | None = None,
         product_id: UUID | None = None,
+        catalog: bool = False,
         after: UUID | None = None,
         limit: int = 50,
     ) -> list[Campaign]:
         actor.require(Permission.CATALOG_READ)
         with self.uow(actor.shop_id) as uow:
+            if catalog:
+                whole = uow.campaigns.for_catalog()
+                return [_refreshed(uow, whole)] if whole else []
             if product_id:
                 own = uow.campaigns.for_product(product_id)
                 return [_refreshed(uow, own)] if own else []
@@ -303,7 +320,12 @@ class PublishCampaign:
                 publisher = self.publishers.get(channel)
                 if publisher is None:
                     raise ChannelUnavailableError(f"publishing on {channel.value} is not available yet")
-                posts = [Post(i, self.link(actor.shop_id, i, campaign)) for i in items]
+                before = campaign.last_publication(channel)
+                known = before.published if before else {}
+                posts = [
+                    Post(i, self.link(actor.shop_id, i, campaign), known.get(str(i.variant_id)))
+                    for i in items
+                ]
                 try:
                     result = publisher.publish(channel, target, shop, posts)
                 except ChannelUnavailable as e:
@@ -492,6 +514,30 @@ class PrepareCampaign:
             if not created:
                 raise NothingToPublish("nothing was received in this supply")
             return _refreshed(uow, created)
+
+
+@dataclass(frozen=True)
+class PrepareCatalogCampaign:
+    """Owner, from the products page: the whole catalogue as one post on the social channels. One campaign
+    per shop (idempotent): publishing again updates the same catalog items, new products included."""
+
+    uow: UowFactory
+    clock: Clock
+
+    def __call__(self, actor: Actor) -> Campaign:
+        actor.require(Permission.CAMPAIGNS_PUBLISH)
+        with self.uow(actor.shop_id) as uow:
+            existing = uow.campaigns.for_catalog()
+            if existing:
+                return _refreshed(uow, existing)
+            shop = uow.shops.get(actor.shop_id)
+            items = _catalog_items(uow, shop)
+            if not items:
+                raise NothingToPublish("the catalogue has no active product yet")
+            campaign = Campaign.for_catalog(shop_id=actor.shop_id, now=self.clock.now(), items=items)
+            uow.campaigns.add(campaign)
+            uow.commit()
+            return campaign
 
 
 @dataclass(frozen=True)

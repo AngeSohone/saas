@@ -85,6 +85,7 @@ class CampaignOut(BaseModel):
     id: UUID
     supply_id: UUID | None
     product_id: UUID | None
+    catalog: bool = False
     created_at: datetime
     status: CampaignStatus
     items: list[CampaignItemOut]
@@ -102,6 +103,7 @@ class CampaignOut(BaseModel):
             id=c.id,
             supply_id=c.supply_id,
             product_id=c.product_id,
+            catalog=c.catalog,
             created_at=c.created_at,
             status=c.status,
             items=[CampaignItemOut.of(i) for i in c.items],
@@ -130,11 +132,12 @@ class PrepareIn(BaseModel):
     supply_id: UUID | None = None
     lines: list[PrepareLineIn] = Field(default_factory=list, max_length=500)
     product_id: UUID | None = None
+    catalog: bool = Field(default=False, description="The whole catalogue (one campaign per shop)")
 
     @model_validator(mode="after")
     def _one_source(self) -> PrepareIn:
-        if (self.supply_id is None) == (self.product_id is None):
-            raise ValueError("give supply_id (with lines) or product_id")
+        if [self.supply_id is not None, self.product_id is not None, self.catalog].count(True) != 1:
+            raise ValueError("give supply_id (with lines), product_id, or catalog")
         if self.supply_id is not None and not self.lines:
             raise ValueError("a supply campaign needs its received lines")
         return self
@@ -237,6 +240,7 @@ class ShopChannelsOut(ShopChannelsBase):
 class SocialProvider(StrEnum):
     META = "meta"  # Facebook Login: Facebook Shop + WhatsApp Business catalogues
     TIKTOK = "tiktok"  # TikTok Shop seller authorisation
+    META_PAGES = "meta_pages"  # the owner's own Facebook Page and Instagram account (posts, comments)
 
 
 class ConnectIn(BaseModel):
@@ -273,3 +277,63 @@ class LinkFromLoginIn(BaseModel):
     ticket: str = Field(min_length=1, max_length=4000)
     account_id: str = Field(min_length=1, max_length=64)
     channels: list[Channel] = Field(min_length=1)
+
+
+class SocialSpaceOut(BaseModel):
+    connected: list[str] = Field(description="Networks the owner can post on: facebook, instagram")
+    page_name: str | None = None
+    instagram_name: str | None = None
+
+
+class PageLinkIn(BaseModel):
+    ticket: str = Field(min_length=1, max_length=40000)
+    account_id: str = Field(min_length=1, max_length=64)
+
+
+class NetworkResultOut(BaseModel):
+    network: str
+    post_id: str | None = None
+    url: str | None = None
+    error: str | None = None
+
+
+class SocialPostIn(BaseModel):
+    text: str = Field(default="", max_length=2200)
+    images: list[str] = Field(default_factory=list, max_length=10)
+    networks: list[str] = Field(min_length=1, max_length=2)
+    link: str | None = Field(default=None, max_length=1000)
+    product_id: UUID | None = None
+    scheduled_at: datetime | None = Field(default=None, description="Future time; omit for a draft")
+    publish_now: bool = False
+
+
+class SocialPostOut(BaseModel):
+    id: UUID
+    text: str
+    images: list[str]
+    networks: list[str]
+    link: str | None
+    product_id: UUID | None
+    status: str
+    scheduled_at: datetime | None
+    published_at: datetime | None
+    created_at: datetime
+    results: list[NetworkResultOut]
+
+
+class CommentOut(BaseModel):
+    id: str
+    network: str
+    post_id: str
+    post_excerpt: str
+    author: str
+    text: str
+    created_at: datetime
+    replied: bool
+    replies: list[str]
+
+
+class ReplyIn(BaseModel):
+    network: str = Field(pattern="^(facebook|instagram)$")
+    comment_id: str = Field(min_length=1, max_length=80)
+    text: str = Field(min_length=1, max_length=1000)

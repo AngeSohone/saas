@@ -23,6 +23,12 @@ class MarketingSettings(ServiceSettings):
     tiktok_app_key: str | None = None
     tiktok_app_secret: SecretStr | None = None
     tiktok_service_id: str | None = None
+    # What TikTok Shop requires for every product and Gnango does not know: the parcel's weight and size.
+    # Platform defaults; the owner can correct a product in the TikTok Seller Center.
+    tiktok_default_weight_grams: int = 500
+    tiktok_default_length_cm: int = 20
+    tiktok_default_width_cm: int = 15
+    tiktok_default_height_cm: int = 10
     # signs the sign-in state and selection ticket (any long random string; same on every replica)
     social_state_key: SecretStr = SecretStr("")
 

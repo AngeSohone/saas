@@ -32,6 +32,13 @@ class ShopProfileRow(Timestamped, Table, table=True):
     meta_token_sealed: str | None = Field(default=None, max_length=1000)
     meta_token_hint: str | None = Field(default=None, max_length=20)
     meta_token_expires_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    tiktok_token_sealed: str | None = Field(default=None, max_length=2000)
+    page_id: str | None = Field(default=None, max_length=64)
+    page_name: str | None = Field(default=None, max_length=200)
+    instagram_id: str | None = Field(default=None, max_length=64)
+    instagram_name: str | None = Field(default=None, max_length=200)
+    page_token_sealed: str | None = Field(default=None, max_length=1000)
+    tiktok_token_expires_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     version: int = 1
 
 
@@ -66,8 +73,28 @@ class CampaignRow(Timestamped, Table, table=True):
     shop_id: UUID = Field(index=True)
     supply_id: UUID | None = Field(default=None, unique=True)
     product_id: UUID | None = Field(default=None, unique=True)
+    catalog: bool = False
     created_at: datetime = Field(sa_type=DateTime(timezone=True))
     status: str = Field(max_length=20)
     items: list[dict[str, Any]] = Field(default_factory=list, sa_type=JSON)
     publications: list[dict[str, Any]] = Field(default_factory=list, sa_type=JSON)
+    version: int = 1
+
+
+class SocialPostRow(Timestamped, Table, table=True):
+    __tablename__ = "social_posts"
+
+    id: UUID = Field(primary_key=True)
+    shop_id: UUID = Field(index=True)
+    text: str = ""
+    images: list[str] = Field(default_factory=list, sa_type=JSON)
+    link: str | None = Field(default=None, max_length=1000)
+    product_id: UUID | None = None
+    networks: list[str] = Field(default_factory=list, sa_type=JSON)
+    status: str = Field(max_length=12, index=True)
+    scheduled_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True), index=True)
+    published_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    created_by: UUID | None = None
+    created_at: datetime = Field(sa_type=DateTime(timezone=True))
+    results: list[dict[str, Any]] = Field(default_factory=list, sa_type=JSON)
     version: int = 1

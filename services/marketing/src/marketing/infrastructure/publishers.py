@@ -68,6 +68,9 @@ def meta_item(post: Post) -> dict[str, Any]:
     return {"method": "UPDATE", "data": data}
 
 
+BATCH = 1000  # items per Meta call (the API accepts up to 5000)
+
+
 class MetaCatalogPublisher:
     """Graph API `/{catalog_id}/items_batch` with the shop's own access token (unsealed here, never logged).
     Facebook Shop, Instagram Shopping and the WhatsApp Business catalogue
@@ -94,27 +97,32 @@ class MetaCatalogPublisher:
             )
         if not shop.meta_token_usable(datetime.now(UTC)):
             raise ChannelUnavailable("the Meta connection expired: the owner reconnects on the shop page")
-        requests = [meta_item(p) for p in posts]
-        try:
-            r = self._client.post(
-                f"{self._base}/{target_id}/items_batch",
-                data={
-                    "access_token": token,
-                    "item_type": "PRODUCT_ITEM",
-                    "allow_upsert": "true",
-                    "requests": json.dumps(requests),
-                },
+        published: dict[str, str] = {}
+        failed: dict[str, str] = {}
+        for start in range(0, len(posts), BATCH):  # a whole catalogue goes in several calls
+            chunk = posts[start : start + BATCH]
+            try:
+                r = self._client.post(
+                    f"{self._base}/{target_id}/items_batch",
+                    data={
+                        "access_token": token,
+                        "item_type": "PRODUCT_ITEM",
+                        "allow_upsert": "true",
+                        "requests": json.dumps([meta_item(p) for p in chunk]),
+                    },
+                )
+            except httpx.HTTPError as e:
+                raise ChannelUnavailable(f"Meta is unreachable: {e.__class__.__name__}") from e
+            body = (
+                r.json()
+                if r.headers.get("content-type", "").startswith(("application/json", "text/javascript"))
+                else {}
             )
-        except httpx.HTTPError as e:
-            raise ChannelUnavailable(f"Meta is unreachable: {e.__class__.__name__}") from e
-        body = (
-            r.json()
-            if r.headers.get("content-type", "").startswith(("application/json", "text/javascript"))
-            else {}
-        )
-        if r.status_code >= 400 or "error" in body:
-            message = (body.get("error") or {}).get("message", f"HTTP {r.status_code}")
-            log.warning("meta items_batch refused", extra={"catalog": target_id, "status": r.status_code})
-            return PublishResult(failed={str(p.item.variant_id): message for p in posts})
-        # accepted for processing; Meta reports per-item problems later on the batch handle
-        return PublishResult(published={str(p.item.variant_id): meta_item(p)["data"]["id"] for p in posts})
+            if r.status_code >= 400 or "error" in body:
+                message = (body.get("error") or {}).get("message", f"HTTP {r.status_code}")
+                log.warning("meta items_batch refused", extra={"catalog": target_id, "status": r.status_code})
+                failed.update({str(p.item.variant_id): message for p in chunk})
+            else:
+                # accepted for processing; Meta reports per-item problems later on the batch handle
+                published.update({str(p.item.variant_id): meta_item(p)["data"]["id"] for p in chunk})
+        return PublishResult(published=published, failed=failed)

@@ -165,7 +165,9 @@ class LinkFromLogin:
                 raise VersionConflict("the social accounts changed meanwhile")
             for channel in channels:
                 shop.attach(channel, account_id)
-            if long_lived:
+            if long_lived and Channel.TIKTOK in channels:
+                shop.set_tiktok_token(self.secrets.seal(long_lived.token), long_lived.expires_at)
+            elif long_lived:
                 shop.set_meta_token(
                     self.secrets.seal(long_lived.token), "…" + long_lived.token[-4:], long_lived.expires_at
                 )
@@ -175,7 +177,7 @@ class LinkFromLogin:
             return LinkedAccount(shop, sharing)
 
     def _long_lived(self, claims: dict[str, Any], channels: list[Channel]) -> LongLivedToken | None:
-        if not {c for c in channels} & {Channel.FACEBOOK, Channel.WHATSAPP}:
+        if not {c for c in channels} & {Channel.FACEBOOK, Channel.WHATSAPP, Channel.TIKTOK}:
             return None
         login = self.logins.get(str(claims.get("provider")))
         sealed = str(claims.get("grant") or "")
@@ -231,6 +233,43 @@ class RenewMetaTokens:
         return renewed
 
 
+TIKTOK_RENEW_WINDOW = timedelta(days=2)  # access tokens last about 7 days; the refresh token far longer
+
+
+@dataclass(frozen=True)
+class RenewTikTokTokens:
+    """Periodic job: a seller's TikTok access token is refreshed with its refresh token before it ends. One
+    that cannot be renewed simply expires and the owner reconnects."""
+
+    uow: UowFactory
+    secrets: SecretBox
+    logins: dict[str, SocialLogin | None]
+    clock: Clock
+
+    def __call__(self) -> int:
+        login = self.logins.get("tiktok")
+        if login is None:
+            return 0
+        now = self.clock.now()
+        with self.uow(system=True) as everyone:
+            due = everyone.shops.expiring_tiktok_tokens(now + TIKTOK_RENEW_WINDOW)
+        renewed = 0
+        for shop_id in due:
+            with self.uow(shop_id) as uow:
+                shop = uow.shops.lock(shop_id)
+                current = self.secrets.open(shop.tiktok_token_sealed) if shop.tiktok_token_sealed else None
+                if not current:
+                    continue
+                fresh = login.long_lived_token(grant=current, now=now)
+                if fresh is None:
+                    continue
+                shop.set_tiktok_token(self.secrets.seal(fresh.token), fresh.expires_at)
+                uow.shops.upsert(shop)
+                uow.commit()
+                renewed += 1
+        return renewed
+
+
 @dataclass(frozen=True)
 class UnlinkChannel:
     uow: UowFactory
@@ -271,6 +310,7 @@ __all__ = [
     "LinkedAccount",
     "LoginAccounts",
     "RenewMetaTokens",
+    "RenewTikTokTokens",
     "SetWhatsAppGroup",
     "SocialLoginRefused",
     "SocialLoginUnavailable",

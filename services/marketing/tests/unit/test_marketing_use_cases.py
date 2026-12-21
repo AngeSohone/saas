@@ -280,6 +280,33 @@ def test_a_product_gets_its_own_post_from_its_page(uow):
     assert meta_item(Post(done.items[0], "https://x"))["data"].get("quantity_to_sell_on_facebook") is None
 
 
+def test_the_whole_catalogue_is_one_post_that_follows_the_products(uow):
+    shop(uow)
+    with pytest.raises(NothingToPublish):
+        uc.PrepareCatalogCampaign(uow, CLOCK)(OWNER)  # nothing to publish yet
+    first_variant, second_variant = new_id(), new_id()
+    product(uow, first_variant)
+    first = uc.PrepareCatalogCampaign(uow, CLOCK)(OWNER)
+    assert first.catalog and first.supply_id is None and first.product_id is None
+    assert uc.PrepareCatalogCampaign(uow, CLOCK)(OWNER).id == first.id  # one per shop
+    with pytest.raises(PermissionDenied):
+        uc.PrepareCatalogCampaign(uow, CLOCK)(VENDOR)
+    product(uow, second_variant)  # a product added afterwards joins the same post
+    again = uc.PrepareCatalogCampaign(uow, CLOCK)(OWNER)
+    assert {i.variant_id for i in again.items} == {first_variant, second_variant}
+    uc.LinkShopChannels(uow)(
+        uc.Operator(new_id(), True),
+        SHOP,
+        facebook_catalog_id="111",
+        whatsapp_catalog_id=None,
+        tiktok_shop_id=None,
+    )
+    done = uc.PublishCampaign(uow, CLOCK, {Channel.FACEBOOK: SandboxPublisher()}, STOREFRONT)(
+        OWNER, again.id, channels=[Channel.FACEBOOK], expected_version=again.version
+    )
+    assert done.publications[-1].published.keys() == {str(first_variant), str(second_variant)}
+
+
 def test_a_product_without_photo_cannot_be_published_from_its_page(uow):
     shop(uow)
     pid = product(uow, new_id(), image=False)

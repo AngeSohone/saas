@@ -93,3 +93,44 @@ def test_campaign_roundtrip_publication_and_isolation(engine):
             m.routing_key for m in s.exec(select(OutboxMessage)).all() if m.envelope["shopid"] == str(shop)
         }
     assert {"marketing.campaign.drafted.v1", "marketing.campaign.published.v1"} <= keys
+
+
+def test_social_posts_roundtrip_due_and_isolation(engine):
+    from datetime import timedelta
+
+    from marketing.domain.social_posts import NetworkResult, PostStatus, SocialPost
+
+    uow = sql_uow_factory(engine)
+    a, b = new_id(), new_id()
+    now = CLOCK.now()
+    with uow(a) as u:
+        shop = u.shops.lock(a)
+        shop.connect_page(page_id="P1", page_name="Awa", sealed_token="sealed", instagram_id="I1")
+        u.shops.upsert(shop)
+        post = SocialPost.compose(
+            shop_id=a, text="Wax", images=["https://img/a.jpg"], networks=["facebook", "instagram"],
+            now=now, by=None, scheduled_at=now + timedelta(hours=1),
+        )  # fmt: skip
+        u.social_posts.add(post)
+        u.commit()
+    with uow(system=True) as u:
+        assert u.social_posts.due(now, 10) == []
+        assert [p.id for p in u.social_posts.due(now + timedelta(hours=2), 10)] == [post.id]
+    with uow(a) as u:
+        loaded = u.social_posts.get(post.id)
+        assert loaded and loaded.images == ("https://img/a.jpg",) and loaded.status is PostStatus.SCHEDULED
+        assert u.shops.get(a).networks_connected() == ["facebook", "instagram"]
+        loaded.record_results(
+            [NetworkResult("facebook", "P1_1", "https://fb/1"), NetworkResult("instagram", error="x")], now
+        )
+        u.social_posts.save(loaded)
+        u.commit()
+    with uow(a) as u:
+        again = u.social_posts.get(post.id)
+        assert again.status is PostStatus.PARTIAL and again.results[1].error == "x"
+        assert [p.id for p in u.social_posts.search(limit=5)] == [post.id]
+    with uow(b) as u:  # another shop sees nothing (row-level security)
+        assert u.social_posts.get(post.id) is None and u.social_posts.search(limit=5) == []
+    with uow(a) as u:
+        u.social_posts.delete(post.id)
+        u.commit()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from uuid import UUID
 
 from fastapi import Depends, Query, Request, Response
@@ -19,21 +20,29 @@ from gnango_web.pagination import Page, decode_cursor, encode_cursor
 from gnango_web.versioning import api_router
 
 from marketing.application import social_login as sl
+from marketing.application import social_posts as sp
 from marketing.application import use_cases as uc
 from marketing.domain.model import Channel
 from marketing.interfaces.api.schemas import (
     CampaignOut,
     ChannelOut,
+    CommentOut,
     ConnectCallbackIn,
     ConnectIn,
     ConnectOut,
     LinkFromLoginIn,
     LoginAccountsOut,
+    NetworkResultOut,
+    PageLinkIn,
     PrepareIn,
     PublishIn,
+    ReplyIn,
     ShopChannelsIn,
     ShopChannelsOut,
     SocialOptionOut,
+    SocialPostIn,
+    SocialPostOut,
+    SocialSpaceOut,
     WhatsAppGroupIn,
 )
 
@@ -102,13 +111,19 @@ def list_campaigns(
     actor: Actor = Depends(READ),
     supply_id: UUID | None = Query(None, description="The campaign of this supply (0 or 1 item)"),
     product_id: UUID | None = Query(None, description="This product's own campaign (0 or 1 item)"),
+    catalog: bool = Query(False, description="The shop's whole-catalogue campaign (0 or 1 item)"),
     cursor: str | None = None,
     limit: int = Query(20, ge=1, le=100),
 ) -> Response:
     items = uc.ListCampaigns(_uow(request))(
-        actor, supply_id=supply_id, product_id=product_id, after=decode_cursor(cursor), limit=limit
+        actor,
+        supply_id=supply_id,
+        product_id=product_id,
+        catalog=catalog,
+        after=decode_cursor(cursor),
+        limit=limit,
     )
-    single = supply_id or product_id
+    single = supply_id or product_id or catalog
     next_cursor = encode_cursor(items[-1].id) if len(items) == limit and not single else None
     out = Page[CampaignOut](
         items=[CampaignOut.of(c, _storefront(request)) for c in items], next_cursor=next_cursor
@@ -121,11 +136,13 @@ def list_campaigns(
     "/campaigns",
     status_code=201,
     response_model=CampaignOut,
-    summary="Owner: prepare a supply's campaign (received before marketing listened) or a product's own "
-    "post; returns the existing one if any",
+    summary="Owner: prepare a supply's campaign (received before marketing listened), a product's own "
+    "post or the whole catalogue; returns the existing one if any",
 )
 def prepare_campaign(body: PrepareIn, request: Request, actor: Actor = Depends(PUBLISH)) -> Response:
-    if body.product_id is not None:
+    if body.catalog:
+        campaign = uc.PrepareCatalogCampaign(_uow(request), _clock(request))(actor)
+    elif body.product_id is not None:
         campaign = uc.PrepareProductCampaign(_uow(request), _clock(request))(actor, body.product_id)
     else:
         assert body.supply_id is not None  # PrepareIn validated: one source
@@ -302,3 +319,135 @@ def admin_link_channels(
         meta_access_token=body.meta_access_token,
     )
     return _channels_out(request, shop)
+
+
+# -- the owner's social space: posts and comments on their own Page / Instagram account -------------------
+
+
+def _client(request: Request):  # type: ignore[no-untyped-def]
+    return request.app.state.page_client
+
+
+def _space(shop) -> Response:  # type: ignore[no-untyped-def]
+    return _no_store(
+        SocialSpaceOut(
+            connected=shop.networks_connected(), page_name=shop.page_name, instagram_name=shop.instagram_name
+        )
+    )
+
+
+def _post_out(p) -> SocialPostOut:  # type: ignore[no-untyped-def]
+    return SocialPostOut(
+        id=p.id,
+        text=p.text,
+        images=list(p.images),
+        networks=list(p.networks),
+        link=p.link,
+        product_id=p.product_id,
+        status=p.status.value,
+        scheduled_at=p.scheduled_at,
+        published_at=p.published_at,
+        created_at=p.created_at,
+        results=[NetworkResultOut(**vars(r)) for r in p.results],
+    )
+
+
+@router.get("/social/space", response_model=SocialSpaceOut, summary="Owner: the networks they can post on")
+def social_space(request: Request, actor: Actor = Depends(PUBLISH)) -> Response:
+    return _space(sp.GetSocialSpace(_uow(request))(actor))
+
+
+@router.post(
+    "/social/page/link",
+    response_model=SocialSpaceOut,
+    summary="Owner: connect one of the Pages listed by the `meta_pages` sign-in (and its Instagram account)",
+)
+def link_page(body: PageLinkIn, request: Request, actor: Actor = Depends(CHANNELS)) -> Response:
+    shop = sp.LinkPage(_uow(request), _signer(request), _sealer(request), _secrets(request))(
+        actor, ticket=body.ticket, account_id=body.account_id
+    )
+    return _space(shop)
+
+
+@router.delete("/social/page", response_model=SocialSpaceOut, summary="Owner: disconnect the Page")
+def unlink_page(request: Request, actor: Actor = Depends(CHANNELS)) -> Response:
+    return _space(sp.DisconnectPage(_uow(request))(actor))
+
+
+@router.get("/social/posts", response_model=list[SocialPostOut], summary="Owner: their posts, newest first")
+def list_posts(request: Request, actor: Actor = Depends(PUBLISH)) -> Response:
+    posts = [_post_out(p) for p in sp.ListPosts(_uow(request))(actor)]
+    return Response(
+        json.dumps([p.model_dump(mode="json") for p in posts]),
+        media_type="application/json",
+        headers={"Cache-Control": NO_STORE},
+    )
+
+
+@router.post(
+    "/social/posts",
+    response_model=SocialPostOut,
+    status_code=201,
+    summary="Owner: save a draft, schedule a post, or publish it now",
+)
+def create_post(body: SocialPostIn, request: Request, actor: Actor = Depends(PUBLISH)) -> Response:
+    post = sp.ComposePost(_uow(request), _clock(request), _secrets(request), _client(request))(
+        actor,
+        text=body.text,
+        images=body.images,
+        networks=body.networks,
+        link=body.link,
+        product_id=body.product_id,
+        scheduled_at=body.scheduled_at,
+        publish_now=body.publish_now,
+    )
+    return Response(
+        _post_out(post).model_dump_json(),
+        status_code=201,
+        media_type="application/json",
+        headers={"Cache-Control": NO_STORE},
+    )
+
+
+@router.put(
+    "/social/posts/{post_id}", response_model=SocialPostOut, summary="Owner: change a draft or scheduled post"
+)
+def update_post(
+    post_id: UUID, body: SocialPostIn, request: Request, actor: Actor = Depends(PUBLISH)
+) -> Response:
+    post = sp.UpdatePost(_uow(request), _clock(request), _secrets(request), _client(request))(
+        actor,
+        post_id,
+        text=body.text,
+        images=body.images,
+        networks=body.networks,
+        link=body.link,
+        scheduled_at=body.scheduled_at,
+        publish_now=body.publish_now,
+    )
+    return _no_store(_post_out(post))
+
+
+@router.delete("/social/posts/{post_id}", status_code=204, summary="Owner: delete a draft or scheduled post")
+def delete_post(post_id: UUID, request: Request, actor: Actor = Depends(PUBLISH)) -> Response:
+    sp.DeletePost(_uow(request))(actor, post_id)
+    return Response(status_code=204)
+
+
+@router.get(
+    "/social/comments",
+    response_model=list[CommentOut],
+    summary="Owner: the latest comments under their posts",
+)
+def list_comments(request: Request, actor: Actor = Depends(PUBLISH)) -> Response:
+    found = sp.ListComments(_uow(request), _secrets(request), _client(request))(actor)
+    out = [CommentOut(**{**vars(c), "replies": list(c.replies)}).model_dump(mode="json") for c in found]
+    return Response(json.dumps(out), media_type="application/json", headers={"Cache-Control": NO_STORE})
+
+
+@router.post("/social/comments/reply", status_code=204, summary="Owner: answer a comment")
+def reply_comment(body: ReplyIn, request: Request, actor: Actor = Depends(PUBLISH)) -> Response:
+    sp.ReplyToComment(_uow(request), _secrets(request), _client(request))(
+        actor, network=body.network, comment_id=body.comment_id, text=body.text
+    )
+    return Response(status_code=204)
