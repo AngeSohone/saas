@@ -94,10 +94,10 @@
 			uri /api/v1/authz
 			copy_headers X-Gnango-Shop-Id X-Gnango-Role
 		}
-		@marketing path /api/v1/campaigns* /api/v1/shop/channels* /api/v1/shop/social-accounts* /api/v1/shop/whatsapp-group*
+		@marketing path /api/v1/campaigns* /api/v1/shop/channels* /api/v1/shop/social-accounts* /api/v1/shop/whatsapp-group* /api/v1/social/*
 		@catalog   path /api/v1/products* /api/v1/categories* /api/v1/providers* /api/v1/imports*
 		@inventory path /api/v1/locations* /api/v1/stock* /api/v1/supplies* /api/v1/transfers* /api/v1/reservations*
-		@sales     path /api/v1/customers* /api/v1/orders* /api/v1/payments* /api/v1/sales* /api/v1/whatsapp/news*
+		@sales     path /api/v1/customers* /api/v1/orders* /api/v1/payments* /api/v1/sales* /api/v1/whatsapp/news* /api/v1/analytics* /api/v1/expenses* /api/v1/reviews*
 		reverse_proxy @marketing {$MARKETING_UPSTREAM:marketing-api:8000}
 		reverse_proxy @catalog   {$CATALOG_UPSTREAM:catalog-api:8000}
 		reverse_proxy @inventory {$INVENTORY_UPSTREAM:inventory-api:8000}

@@ -15,6 +15,7 @@ const SERVICES: Record<string, string[]> = {
     "shop/channels",
     "shop/social-accounts",
     "shop/whatsapp-group",
+    "social",
     "admin/shops/[^/]+/channels",
   ],
   // the same service under a distinct key: it must come before account's `admin` prefix
@@ -44,6 +45,9 @@ const SERVICES: Record<string, string[]> = {
     "payments",
     "sales",
     "whatsapp/news",
+    "analytics",
+    "expenses",
+    "reviews",
     "public",
   ],
 };
