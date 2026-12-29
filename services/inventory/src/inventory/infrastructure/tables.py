@@ -20,7 +20,6 @@ class ShopSettingsRow(Timestamped, Table, table=True):
 
     shop_id: UUID = Field(primary_key=True)
     currency: str = Field(max_length=3)
-    allow_negative_stock: bool = False
 
 
 class LocationRow(Timestamped, Table, table=True):

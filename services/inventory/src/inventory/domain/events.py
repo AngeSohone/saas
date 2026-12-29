@@ -77,6 +77,15 @@ class ReservationHeld(DomainEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
+class ReservationExpired(DomainEvent):
+    """The deadline passed unpaid: the held units are free again (a later payment must find them in stock)."""
+
+    TYPE = "inventory.reservation.expired.v1"
+    reference: str
+    lines: list[dict[str, Any]] = field(default_factory=list)  # variant_id, quantity
+
+
+@dataclass(frozen=True, kw_only=True)
 class ReservationRefused(DomainEvent):
     """Not enough stock for an order: nothing is held."""
 

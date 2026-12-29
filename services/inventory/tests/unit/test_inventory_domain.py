@@ -45,12 +45,27 @@ def test_supply_movement_updates_average_cost_and_emits_stock_changed():
     assert events[-1].payload()["avg_cost"] == {"amount": 1500, "currency": "XOF"}
 
 
-def test_cannot_go_negative_unless_allowed():
+def test_the_stock_never_goes_below_zero():
     it = item()
-    with pytest.raises(InsufficientStock):
-        it.apply(-1, MovementReason.ADJUSTMENT, now=NOW)
-    it.apply(-1, MovementReason.ADJUSTMENT, now=NOW, allow_negative=True)
-    assert it.on_hand == -1
+    for reason in (
+        MovementReason.ADJUSTMENT,
+        MovementReason.SALE,
+        MovementReason.COUNT,
+        MovementReason.TRANSFER,
+    ):
+        with pytest.raises(InsufficientStock):
+            it.apply(-1, reason, now=NOW)
+    assert it.on_hand == 0
+
+
+def test_a_sale_that_already_happened_takes_what_is_there_and_stops_at_zero():
+    it = item()
+    it.apply(1, MovementReason.ADJUSTMENT, now=NOW)
+    movement, missing = it.take_up_to(3, MovementReason.SALE, now=NOW, reference="order:C-1")
+    assert movement is not None
+    assert (it.on_hand, movement.quantity, movement.on_hand_after, missing) == (0, -1, 0, 2)
+    assert "2 missing" in (movement.note or "")
+    assert it.take_up_to(2, MovementReason.SALE, now=NOW) == (None, 2)
 
 
 def test_movement_rules():
@@ -61,7 +76,7 @@ def test_movement_rules():
         (-1, MovementReason.SUPPLY),
     ):
         with pytest.raises(DomainError):
-            it.apply(qty, reason, now=NOW, allow_negative=True)
+            it.apply(qty, reason, now=NOW)
 
 
 def test_low_stock_is_reported_once_when_crossing_the_minimum():

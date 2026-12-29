@@ -445,6 +445,7 @@ def _order(r: OrderRow) -> Order:
         review_invited_at=r.review_invited_at,
         delivery_tax_rate=r.delivery_tax_rate,
         version=r.version,
+        hold_ended_at=r.hold_ended_at,
     )
 
 
@@ -503,6 +504,7 @@ class SqlOrders(TrackingRepository):
         row.tracking_code, row.tracking_url, row.shipped_at = o.tracking_code, o.tracking_url, o.shipped_at
         row.delivered_at = o.delivered_at
         row.review_invited_at = o.review_invited_at
+        row.hold_ended_at = o.hold_ended_at
         row.version = o.version
         self._s.add(row)
 

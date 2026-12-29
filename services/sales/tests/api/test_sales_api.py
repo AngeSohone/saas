@@ -13,6 +13,7 @@ from sales.application.projections import (
     OnProductChanged,
     OnReservation,
     OnShopChanged,
+    OnStockChanged,
     OnSubscriptionChanged,
 )
 from sales.infrastructure.gateways import SandboxGateway
@@ -23,6 +24,7 @@ from sales.settings import SalesSettings
 SHOP, AWA, MOUSSA = new_id(), new_id(), new_id()
 PRODUCT, VARIANT = new_id(), new_id()
 NOW = datetime(2026, 12, 6, 9, tzinfo=UTC)
+LOCATION = new_id()
 
 
 def ev(type_, data, subject=SHOP):
@@ -53,6 +55,17 @@ def uow():
         )
     )  # fmt: skip
     return uow
+
+
+def stocked(uow, variant, available, version=1):
+    OnStockChanged(uow)(
+        ev(
+            "inventory.stock.changed.v1",
+            {"variant_id": str(variant), "location_id": str(LOCATION), "available": available},
+            variant,
+        )
+        | {"aggregateversion": version}
+    )
 
 
 @pytest.fixture
@@ -161,7 +174,8 @@ def test_a_customer_buys_from_a_social_post_and_gets_a_receipt(client, uow, owne
     )
 
 
-def test_vendors_record_shop_sales_and_keep_the_customer_book(client, vendor, owner):
+def test_vendors_record_shop_sales_and_keep_the_customer_book(client, uow, vendor, owner):
+    stocked(uow, VARIANT, 50)  # only what is in stock is sold
     created = client.post(
         "/api/v1/customers",
         json={"phone": "+221 77 000 11 22", "name": "Ibou", "socials": {"tiktok": "@ibou"}},
@@ -1210,6 +1224,7 @@ def test_the_analysis_shows_revenue_best_sellers_and_the_products_that_do_not_se
     client, uow, owner, vendor
 ):
     business(uow)
+    stocked(uow, VARIANT, 50)
     other = new_id()
     OnProductChanged(uow)(
         ev(
@@ -1245,6 +1260,7 @@ def test_the_analysis_shows_revenue_best_sellers_and_the_products_that_do_not_se
 
 def test_the_monthly_report_adds_charges_carts_and_customers_by_zone(client, uow, owner, vendor):
     business(uow)
+    stocked(uow, VARIANT, 50)
     for n, (phone, name) in enumerate((("770001121", "Ibrahima"), ("770001122", "Fatou")), start=1):
         sold = client.post(
             "/api/v1/sales",

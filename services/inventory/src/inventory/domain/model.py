@@ -136,7 +136,6 @@ class StockItem(AggregateRoot):
         *,
         now: datetime,
         unit_cost: Money | None = None,
-        allow_negative: bool = False,
         reference: str | None = None,
         note: str | None = None,
         actor_id: UUID | None = None,
@@ -151,7 +150,7 @@ class StockItem(AggregateRoot):
         if unit_cost is not None and unit_cost.is_negative():
             raise DomainError("unit cost cannot be negative", code="NEGATIVE_COST")
         new_on_hand = self.on_hand + quantity
-        if new_on_hand < 0 and not allow_negative:
+        if new_on_hand < 0:  # the stock never goes below zero
             raise InsufficientStock(
                 f"only {self.on_hand} in stock", available=self.available, requested=-quantity
             )
@@ -192,6 +191,25 @@ class StockItem(AggregateRoot):
         )
         self._check_low(was_low)
         return movement
+
+    def take_up_to(
+        self,
+        quantity: int,
+        reason: MovementReason,
+        *,
+        now: datetime,
+        reference: str | None = None,
+        actor_id: UUID | None = None,
+    ) -> tuple[StockMovement | None, int]:
+        """Takes out up to `quantity` units for a decrease that already happened elsewhere (a paid sale):
+        never more than what is on hand, so the stock stops at zero. Returns the journal line (None when
+        nothing was on hand) and the units that were missing."""
+        taken = min(quantity, max(self.on_hand, 0))
+        missing = quantity - taken
+        if taken == 0:
+            return None, missing
+        note = f"{missing} missing: the stock stopped at zero" if missing else None
+        return self.apply(-taken, reason, now=now, reference=reference, note=note, actor_id=actor_id), missing
 
     def reserve(self, quantity: int) -> None:
         """Hold units for an order being paid: they stay on hand but are no longer available."""
@@ -543,4 +561,3 @@ class VariantRef:
 class ShopSettings:
     shop_id: UUID
     currency: Currency
-    allow_negative_stock: bool = False

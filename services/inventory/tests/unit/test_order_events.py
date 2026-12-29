@@ -102,15 +102,18 @@ def test_a_cancelled_order_gives_its_units_back(uow):
     assert stock(uow, variant) == (5, 0, 5)
 
 
-def test_a_paid_order_always_leaves_the_stock(uow):
-    """Paid after its hold expired, or sold in the shop without a hold: the sale is still recorded."""
-    variant, late, in_shop = stocked(uow, 2), new_id(), new_id()
+def test_a_paid_order_without_a_hold_takes_free_units_and_never_goes_below_zero(uow):
+    """Paid after its hold expired, or sold in the shop: sales-service checked the units were free. If two
+    sales crossed, the stock stops at zero (never below, never units held for another order)."""
+    variant, late, in_shop, other = stocked(uow, 3), new_id(), new_id(), new_id()
     OnOrderPlaced(uow, CLOCK)(order_event("placed", late, [(variant, 2)]))
     ops.ExpireReservations(uow, FixedClock(NOW + timedelta(hours=1)))()
-    assert stock(uow, variant) == (2, 0, 2)
+    assert stock(uow, variant) == (3, 0, 3)
+    assert "inventory.reservation.expired.v1" in [e.TYPE for e in uow.published]
+    OnOrderPlaced(uow, CLOCK)(order_event("placed", other, [(variant, 1)]))  # one unit held for someone else
     OnOrderPaid(uow, CLOCK)(order_event("paid", late, [(variant, 2)]))
     OnOrderPaid(uow, CLOCK)(order_event("paid", in_shop, [(variant, 1)]))
-    assert stock(uow, variant) == (-1, 0, -1)
+    assert stock(uow, variant) == (1, 1, 0)
 
 
 def test_reservations_and_snapshots_announce_availability(uow):

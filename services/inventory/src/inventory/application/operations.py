@@ -122,16 +122,17 @@ class ConfirmReservation:
                 if item is None:  # the reservation created no line: impossible unless data was edited
                     raise NotFound("stock line not found")
                 item.release(line.quantity)
-                movement = item.apply(
-                    -line.quantity,
+                # held units are on hand, unless a count found fewer meanwhile: the stock stops at zero
+                movement, _ = item.take_up_to(
+                    line.quantity,
                     MovementReason.SALE,
                     now=now,
-                    allow_negative=True,  # the units were held: the sale always goes through
                     reference=f"order:{reservation.reference}"[:100],
                     actor_id=actor.user_id,
                 )
                 uow.stock.save(item)
-                uow.movements.add(movement)
+                if movement is not None:
+                    uow.movements.add(movement)
             uow.reservations.save(reservation)
             uow.commit()
         return reservation
@@ -276,7 +277,6 @@ class TransferStock:
                     MovementReason.TRANSFER,
                     now=now,
                     unit_cost=line.unit_cost,
-                    allow_negative=True,
                     reference=transfer.reference,
                     note=transfer.note,
                     actor_id=actor.user_id,
@@ -391,11 +391,14 @@ class ValidateCount:
             count = _count(uow, count_id, expected_version)
             for line in count.validate(now=now, by=actor.user_id):
                 item, is_new = _stock_item(uow, actor.shop_id, line.variant_id, count.location_id, line.label)
+                # the shelf is the truth; units sold since the count began already left: stop at zero
+                difference = max(line.difference or 0, -item.on_hand)
+                if difference == 0:
+                    continue
                 movement = item.apply(
-                    line.difference or 0,
+                    difference,
                     MovementReason.COUNT,
                     now=now,
-                    allow_negative=True,  # sales during the count may make it dip: the shelf is the truth
                     reference=f"count:{count.id}",
                     note=count.name or None,
                     actor_id=actor.user_id,

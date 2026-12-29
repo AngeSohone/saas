@@ -79,11 +79,6 @@ def _stock_item(
     return item, True
 
 
-def _allow_negative(uow: InventoryUnitOfWork, shop_id: UUID) -> bool:
-    settings = uow.shop_settings.get(shop_id)
-    return bool(settings and settings.allow_negative_stock)
-
-
 # --- locations -------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class CreateLocation:
@@ -143,7 +138,6 @@ class AdjustStock:
                 reason,
                 now=self.clock.now(),
                 unit_cost=unit_cost,
-                allow_negative=_allow_negative(uow, actor.shop_id),
                 note=note,
                 actor_id=actor.user_id,
             )
@@ -441,14 +435,7 @@ class OnShopChanged:
         with self.uow(shop_id) as uow:
             if uow.inbox_seen(envelope["id"], CONSUMER):
                 return
-            current = uow.shop_settings.get(shop_id)
-            uow.shop_settings.upsert(
-                ShopSettings(
-                    shop_id,
-                    Currency(envelope["data"]["currency"]),
-                    current.allow_negative_stock if current else False,
-                )
-            )
+            uow.shop_settings.upsert(ShopSettings(shop_id, Currency(envelope["data"]["currency"])))
             _default_location(uow, shop_id)
             uow.mark_inbox(envelope["id"], CONSUMER, envelope["type"])
             uow.commit()

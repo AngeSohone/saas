@@ -14,6 +14,7 @@ from gnango_kernel.ids import new_id
 from gnango_kernel.money import Money
 
 from inventory.domain.events import (
+    ReservationExpired,
     ReservationHeld,
     ReservationRefused,
     StockCounted,
@@ -143,6 +144,14 @@ class Reservation(AggregateRoot):
         if not self.is_expired(now):
             raise InvalidReservationState("the reservation has not expired")
         self._close(ReservationStatus.EXPIRED)
+        self.record(
+            ReservationExpired(
+                shop_id=self.shop_id,
+                aggregate_id=self.id,
+                reference=self.reference,
+                lines=[{"variant_id": str(x.variant_id), "quantity": x.quantity} for x in self.lines],
+            )
+        )
 
 
 # --- inventory counts ------------------------------------------------------------------------------------

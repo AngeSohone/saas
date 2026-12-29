@@ -163,6 +163,7 @@ class OrderRow(Timestamped, Table, table=True):
     shipped_at: datetime | None = _at(nullable=True)
     delivered_at: datetime | None = _at(nullable=True)
     review_invited_at: datetime | None = _at(nullable=True)
+    hold_ended_at: datetime | None = _at(nullable=True)
     version: int = 1
 
 

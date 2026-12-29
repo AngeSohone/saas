@@ -26,6 +26,7 @@ from sales.domain.events import (
     CustomerChanged,
     OrderCancelled,
     OrderHoldExtended,
+    OrderOutOfStock,
     OrderPaid,
     OrderPlaced,
     OrderShipped,
@@ -121,6 +122,24 @@ class InvalidOrderState(DomainError):
 
 class InvalidPaymentState(DomainError):
     code = "INVALID_PAYMENT_STATE"
+
+
+class InsufficientStock(DomainError):
+    """Units not held for the order and not free either: the sale is not recorded (the stock never goes
+    below zero). `shortages`: variant_id, requested, available."""
+
+    code = "INSUFFICIENT_STOCK"
+
+    def __init__(self, shortages: list[dict[str, Any]]) -> None:
+        first = shortages[0]
+        super().__init__(
+            f"only {first['available']} in stock, {first['requested']} asked"
+            if len(shortages) == 1
+            else f"{len(shortages)} articles are short of stock",
+            **first,
+            articles_short=len(shortages),
+        )
+        self.shortages = shortages
 
 
 # --- projections from other services ---------------------------------------------------------------------
@@ -685,6 +704,7 @@ class Order(AggregateRoot):
         None  # the invitation to review the products was handled (sent or skipped)
     )
     version: int = 1
+    hold_ended_at: datetime | None = None  # inventory let the held units go (the deadline passed)
 
     @property
     def tax(self) -> Money:
@@ -790,6 +810,16 @@ class Order(AggregateRoot):
             self.status = OrderStatus.AWAITING_PAYMENT
             self.expires_at = min(self.expires_at or expires_at, expires_at)
 
+    def hold_ended(self, at: datetime) -> None:
+        """Inventory let the held units go: a payment arriving now must find them still free in the stock."""
+        if self.status in OPEN_STATUSES and self.hold_ended_at is None:
+            self.hold_ended_at = at
+
+    @property
+    def stock_is_held(self) -> bool:
+        """The units are held by inventory for this order: paying it takes them out whatever else happened."""
+        return self.status is OrderStatus.AWAITING_PAYMENT and self.hold_ended_at is None
+
     def stock_refused(self, shortages: list[dict[str, Any]]) -> None:
         if self.status is OrderStatus.PLACED:
             self.status, self.shortages, self.closed_reason = (
@@ -837,6 +867,29 @@ class Order(AggregateRoot):
                 customer_id=self.buyer.customer_id,
                 total=self.total,
                 lines=[line.as_event() for line in self.lines],
+            )
+        )
+
+    def paid_out_of_stock(self, shortages: list[dict[str, Any]], now: datetime) -> None:
+        """Money received but the units are no longer there (the hold had ended and the stock was sold
+        meanwhile): no sale is recorded, the stock never goes below zero, and the owner refunds."""
+        if self.status is OrderStatus.PAID:
+            raise InvalidOrderState("the order is already paid")
+        self.status, self.paid_at, self.shortages, self.closed_reason = (
+            OrderStatus.OUT_OF_STOCK,
+            now,
+            shortages,
+            "paid_out_of_stock",
+        )
+        self.record(
+            OrderOutOfStock(
+                shop_id=self.shop_id,
+                aggregate_id=self.id,
+                aggregate_version=self.version + 1,
+                number=self.number,
+                customer_id=self.buyer.customer_id,
+                total=self.total,
+                shortages=shortages,
             )
         )
 

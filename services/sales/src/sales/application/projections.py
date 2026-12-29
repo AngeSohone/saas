@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -192,7 +192,8 @@ class OnStockChanged(_Consumer):
 
 @dataclass(frozen=True)
 class OnReservation(_Consumer):
-    """inventory.reservation.held/refused.v1 -> the order can be paid, or is out of stock."""
+    """inventory.reservation.held/refused/expired.v1 -> the order can be paid, is out of stock, or its units
+    are free again (a later payment must find them still in stock)."""
 
     uow: UowFactory
 
@@ -211,6 +212,10 @@ class OnReservation(_Consumer):
             return
         if envelope["type"] == "inventory.reservation.held.v1":
             order.stock_held(datetime.fromisoformat(data["expires_at"]))
+        elif envelope["type"] == "inventory.reservation.expired.v1":
+            order.hold_ended(
+                datetime.fromisoformat(envelope["time"]) if envelope.get("time") else datetime.now(UTC)
+            )
         else:
             order.stock_refused(list(data.get("shortages") or []))
         uow.orders.save(order)

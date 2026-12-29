@@ -32,6 +32,17 @@ class OrderPaid(DomainEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
+class OrderOutOfStock(DomainEvent):
+    """Paid after its hold ended, but the units were gone: no sale, the owner refunds the customer."""
+
+    TYPE = "sales.order.out-of-stock.v1"
+    number: str
+    customer_id: UUID
+    total: Money
+    shortages: list[dict[str, Any]] = field(default_factory=list)  # variant_id, requested, available
+
+
+@dataclass(frozen=True, kw_only=True)
 class OrderShipped(DomainEvent):
     """The shop handed the order to a carrier and gave its tracking code: the customer is told by email."""
 

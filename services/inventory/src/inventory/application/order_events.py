@@ -2,9 +2,11 @@
 
 - `sales.order.placed.v1`: hold the units until the payment deadline, or refuse the whole order
   (`inventory.reservation.held.v1` / `inventory.reservation.refused.v1` answer sales-service);
-- `sales.order.paid.v1`: the units leave the stock as a sale. A paid order is never refused: if its hold
-  expired meanwhile (or it had none, e.g. a sale in the shop), the sale is recorded anyway and the stock may
-  go negative, for the owner to check;
+- `sales.order.paid.v1`: the units leave the stock as a sale. With a live hold they are its own; without
+  one (a sale in the shop, a payment after the hold ended) sales-service already checked they were free:
+  they are taken from the default location first, then the others, never from units held for another
+  order. The stock never goes below zero: if two sales crossed, it stops at zero and the journal notes
+  what was missing;
 - `sales.order.hold-extended.v1`: the units wait longer (a transfer takes time);
 - `sales.order.cancelled.v1`: the held units are available again.
 
@@ -13,6 +15,7 @@ The order id is the reservation's reference, so a replayed message finds the sam
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -24,6 +27,23 @@ from inventory.application.ports import InventoryUnitOfWork, UowFactory
 from inventory.application.use_cases import _location, _stock_item
 from inventory.domain.model import MovementReason
 from inventory.domain.operations import Reservation, ReservationLine, ReservationStatus, Shortage
+
+log = logging.getLogger(__name__)
+
+
+def _report_missing(shop_id: UUID, reference: str | None, variant_id: UUID, missing: int) -> None:
+    """Units a paid sale should have taken but the stock lacked (two sales at once): the owner recounts."""
+    if missing > 0:
+        log.warning(
+            "a paid sale found less stock than it took: the stock stopped at zero",
+            extra={
+                "gnango.shop_id": str(shop_id),
+                "reference": reference,
+                "variant_id": str(variant_id),
+                "missing": missing,
+            },
+        )
+
 
 CONSUMER = "inventory"
 MIN_HOLD = timedelta(minutes=1)
@@ -105,27 +125,41 @@ class OnOrderPaid(_OrderHandler):
     def _apply(self, uow: InventoryUnitOfWork, shop_id: UUID, order_id: str, data: dict[str, Any]) -> None:
         now = self.clock.now()
         reservation = uow.reservations.by_reference(order_id)
-        held = reservation is not None and reservation.status is ReservationStatus.ACTIVE
-        if reservation is not None and held:
+        reference = _order_reference(data)
+        if reservation is not None and reservation.status is ReservationStatus.ACTIVE:
             reservation.settle()
             uow.reservations.save(reservation)
-            lines = [(x.variant_id, x.location_id, x.quantity) for x in reservation.lines]
-        else:
-            location = _location(uow, shop_id, None)
-            lines = [(v, location.id, q) for v, q in _lines(data)]
-        for variant_id, location_id, quantity in lines:
-            item, is_new = _stock_item(uow, shop_id, variant_id, location_id)
-            if held:
-                item.release(quantity)
-            movement = item.apply(
-                -quantity,
-                MovementReason.SALE,
-                now=now,
-                allow_negative=True,  # the customer paid: the sale always goes through
-                reference=_order_reference(data),
-            )
-            uow.stock.add(item) if is_new else uow.stock.save(item)
-            uow.movements.add(movement)
+            for line in reservation.lines:
+                item, is_new = _stock_item(uow, shop_id, line.variant_id, line.location_id)
+                item.release(line.quantity)
+                # held units are on hand, unless a count found fewer meanwhile: the stock then stops at zero
+                movement, missing = item.take_up_to(
+                    line.quantity, MovementReason.SALE, now=now, reference=reference
+                )
+                uow.stock.add(item) if is_new else uow.stock.save(item)
+                if movement is not None:
+                    uow.movements.add(movement)
+                _report_missing(shop_id, reference, line.variant_id, missing)
+            return
+        default = _location(uow, shop_id, None)
+        locations = [default.id] + [x.id for x in uow.locations.all() if x.id != default.id]
+        for variant_id, quantity in sorted(_lines(data), key=lambda x: str(x[0])):
+            # what each location can give without touching units held for other orders
+            plan, left = [], quantity
+            for location_id in locations:
+                found = uow.stock.get(variant_id, location_id, for_update=True)
+                take = 0 if found is None else min(left, max(found.available, 0))
+                if found is not None and take > 0:
+                    plan.append((found, take))
+                    left -= take
+                if left == 0:
+                    break
+            note = f"{left} missing: the stock stopped at zero" if left else None
+            for item, take in plan:
+                movement = item.apply(-take, MovementReason.SALE, now=now, reference=reference, note=note)
+                uow.stock.save(item)
+                uow.movements.add(movement)
+            _report_missing(shop_id, reference, variant_id, left)
 
 
 @dataclass(frozen=True)

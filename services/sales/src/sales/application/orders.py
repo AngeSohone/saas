@@ -33,6 +33,7 @@ from sales.domain.model import (
     Customer,
     DeliveryAddress,
     DeliveryOption,
+    InsufficientStock,
     InvalidOrderState,
     Order,
     OrderLine,
@@ -132,10 +133,36 @@ def _subtotal(lines: list[OrderLine], shop: ShopProfile) -> Money:
     return total
 
 
+def _ensure_available(uow: SalesUnitOfWork, lines: list[OrderLine]) -> None:
+    """The units are free in the stock (inventory's last word, every location together), or
+    InsufficientStock says what is short."""
+    wanted: dict[UUID, int] = {}
+    for line in lines:
+        wanted[line.variant_id] = wanted.get(line.variant_id, 0) + line.quantity
+    available = uow.availability.available(sorted(wanted, key=str))
+    shortages = [
+        {
+            "variant_id": str(variant_id),
+            "requested": quantity,
+            "available": max(available.get(variant_id, 0), 0),
+        }
+        for variant_id, quantity in sorted(wanted.items(), key=lambda x: str(x[0]))
+        if quantity > max(available.get(variant_id, 0), 0)
+    ]
+    if shortages:
+        raise InsufficientStock(shortages)
+
+
 def _complete(uow: SalesUnitOfWork, order: Order, payment: Payment, now: datetime) -> Sale:
     """Payment confirmed: the order is paid, the sale and its receipt number are recorded, and the
-    customer's history is updated."""
+    customer's history is updated.
+
+    The stock never goes below zero: units inventory still holds for the order are its own; otherwise (a
+    payment after the hold ended or the order closed) they must still be free, or nothing is recorded and
+    InsufficientStock says what is short."""
     if order.status is not OrderStatus.PAID:
+        if not order.stock_is_held:
+            _ensure_available(uow, list(order.lines))
         order.mark_paid(now)
     number = uow.counters.next(order.shop_id, f"receipt:{now.year}")
     sale = Sale.of(order, payment, receipt_number(now.year, number))
@@ -583,7 +610,12 @@ class ConfirmPayment:
             if payer is not None and payer.known():
                 _learn_payer(uow, order, payer)
             if order.status is not OrderStatus.PAID:
-                _complete(uow, order, payment, now)
+                try:
+                    _complete(uow, order, payment, now)
+                except InsufficientStock as short:
+                    # the money is there but the units are not: no sale, the order shows the shortage and
+                    # the owner refunds
+                    order.paid_out_of_stock(short.shortages, now)
                 uow.orders.save(order)
             uow.commit()
         return payment
@@ -708,6 +740,8 @@ class RecordShopSale:
                 )
                 for x in lines
             ]
+            # paid at once and never held: only what is in stock can be sold (nothing is recorded otherwise)
+            _ensure_available(uow, order_lines)
             handle = _handle(channel, social_handle)
             customer = customer_for(
                 uow, shop, phone=phone, name=name, channel=channel, handle=handle, now=now

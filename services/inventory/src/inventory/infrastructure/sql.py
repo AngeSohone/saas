@@ -443,13 +443,13 @@ class SqlSettings:
 
     def get(self, shop_id: UUID) -> ShopSettings | None:
         r = self._s.get(ShopSettingsRow, shop_id)
-        return ShopSettings(r.shop_id, Currency(r.currency), r.allow_negative_stock) if r else None
+        return ShopSettings(r.shop_id, Currency(r.currency)) if r else None
 
     def upsert(self, settings: ShopSettings) -> None:
         row = self._s.get(ShopSettingsRow, settings.shop_id) or ShopSettingsRow(
             shop_id=settings.shop_id, currency=settings.currency.value
         )
-        row.currency, row.allow_negative_stock = settings.currency.value, settings.allow_negative_stock
+        row.currency = settings.currency.value
         self._s.add(row)
 
 

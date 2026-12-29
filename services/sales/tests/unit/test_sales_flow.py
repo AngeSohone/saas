@@ -10,7 +10,14 @@ from gnango_kernel.permissions import Actor, Permission, Role
 from sales.application import customers as cu
 from sales.application import orders as od
 from sales.application import projections as pj
-from sales.domain.model import Channel, DeliveryAddress, OrderStatus, PaymentMethod, PaymentStatus
+from sales.domain.model import (
+    Channel,
+    DeliveryAddress,
+    InsufficientStock,
+    OrderStatus,
+    PaymentMethod,
+    PaymentStatus,
+)
 from sales.domain.phone import InvalidPhone, mask_phone, normalise_phone
 from sales.infrastructure.gateways import NoGateway, SandboxGateway
 from sales.infrastructure.memory import InMemorySalesUow
@@ -22,8 +29,12 @@ OWNER = Actor.for_role(new_id(), SHOP, Role.OWNER)
 VENDOR = Actor.for_role(new_id(), SHOP, Role.VENDOR)
 NOW = datetime(2026, 12, 6, 9, tzinfo=UTC)
 CLOCK = FixedClock(NOW)
+NOW_ISO = NOW.isoformat()
 GATEWAY = SandboxGateway("http://web")
 PRODUCT, WAX, WAX_BLUE = new_id(), new_id(), new_id()
+
+
+LOCATION = new_id()
 
 
 def event(type_, data, subject=None, version=1):
@@ -72,7 +83,7 @@ def uow():
     pj.OnStockChanged(uow)(
         event(
             "inventory.stock.changed.v1",
-            {"variant_id": str(WAX), "location_id": str(new_id()), "available": 4},
+            {"variant_id": str(WAX), "location_id": str(LOCATION), "available": 4},
         )
     )
     return uow
@@ -210,6 +221,12 @@ def test_social_orders_keep_the_buyers_account(uow):
 
 
 def test_a_sale_in_the_shop_is_paid_at_once(uow):
+    pj.OnStockChanged(uow)(
+        event(
+            "inventory.stock.changed.v1",
+            {"variant_id": str(WAX_BLUE), "location_id": str(new_id()), "available": 4},
+        )
+    )
     sale = od.RecordShopSale(uow, CLOCK)(
         VENDOR,
         lines=[od.ShopSaleLine(WAX, 1), od.ShopSaleLine(WAX_BLUE, 2, Money(15000, Currency.XOF))],
@@ -290,3 +307,62 @@ def test_a_late_subscription_event_does_not_undo_a_newer_one(uow):
     subscription(uow, 9, features=[])  # payouts paused
     subscription(uow, 8)  # older event, delivered late
     assert od.GetStorefront(uow, GATEWAY, CLOCK)(SHOP, PRODUCT).methods == []
+
+
+def stock_now(uow, variant, available, version):
+    pj.OnStockChanged(uow)(
+        event(
+            "inventory.stock.changed.v1",
+            {"variant_id": str(variant), "location_id": str(LOCATION), "available": available},
+            version=version,
+        )
+    )
+
+
+def test_a_shop_sale_beyond_the_stock_is_refused_and_nothing_is_recorded(uow):
+    with pytest.raises(InsufficientStock) as refused:
+        od.RecordShopSale(uow, CLOCK)(
+            VENDOR, lines=[od.ShopSaleLine(WAX, 5)], phone="770000000", name="Awa", method=PaymentMethod.CASH
+        )
+    assert refused.value.code == "INSUFFICIENT_STOCK"
+    assert refused.value.shortages == [{"variant_id": str(WAX), "requested": 5, "available": 4}]
+    assert (
+        "sales.order.paid.v1" not in uow.event_types() and "sales.sale.completed.v1" not in uow.event_types()
+    )
+
+
+def test_an_order_paid_after_its_hold_ended_with_no_stock_left_is_not_a_sale(uow):
+    order = place(uow)
+    held(uow, order)
+    payment = od.StartPayment(uow, GATEWAY, CLOCK)(order.token, PaymentMethod.SPI)
+    # inventory let the units go at the deadline, and they were sold over the counter meanwhile
+    pj.OnReservation(uow)(
+        event("inventory.reservation.expired.v1", {"reference": str(order.id), "lines": []})
+        | {"time": NOW_ISO}
+    )
+    stock_now(uow, WAX, 0, version=2)
+    od.SandboxOutcome(uow, od.ConfirmPayment(uow, CLOCK))(order.token, payment.id, paid=True)
+
+    view = od.GetPublicOrder(uow, GATEWAY, CLOCK)(order.token)
+    assert (view.order.status, view.order.closed_reason, view.order.shortages) == (
+        OrderStatus.OUT_OF_STOCK,
+        "paid_out_of_stock",
+        [{"variant_id": str(WAX), "requested": 2, "available": 0}],
+    )
+    assert view.order.paid_at is not None and view.sale is None  # the money arrived: the owner refunds it
+    assert [p.status for p in view.payments] == [PaymentStatus.CONFIRMED]
+    assert "sales.order.out-of-stock.v1" in uow.event_types()
+    assert "sales.order.paid.v1" not in uow.event_types()
+
+
+def test_an_order_paid_after_its_hold_ended_is_a_sale_while_the_units_are_still_there(uow):
+    order = place(uow)
+    held(uow, order)
+    payment = od.StartPayment(uow, GATEWAY, CLOCK)(order.token, PaymentMethod.SPI)
+    pj.OnReservation(uow)(
+        event("inventory.reservation.expired.v1", {"reference": str(order.id), "lines": []})
+        | {"time": NOW_ISO}
+    )
+    od.SandboxOutcome(uow, od.ConfirmPayment(uow, CLOCK))(order.token, payment.id, paid=True)
+    view = od.GetPublicOrder(uow, GATEWAY, CLOCK)(order.token)
+    assert view.order.status is OrderStatus.PAID and view.sale is not None

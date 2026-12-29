@@ -37,4 +37,5 @@ def handlers(uow_factory: Any, mailer: Any = None, web_url: str = "") -> dict[st
         "inventory.stock.changed.v1": sync_handler(OnStockChanged(uow_factory)),
         "inventory.reservation.held.v1": on_reservation,
         "inventory.reservation.refused.v1": on_reservation,
+        "inventory.reservation.expired.v1": on_reservation,
     }
