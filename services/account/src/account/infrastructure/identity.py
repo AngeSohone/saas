@@ -81,6 +81,13 @@ class KeycloakProvisioner:
         except urllib.error.HTTPError as exc:
             if exc.code == 409:  # created meanwhile: the account exists
                 return [{}]
+            if exc.code in (401, 403):
+                raise PermissionError(
+                    f"Keycloak refused the Admin API call ({exc.code}): the `{self._client_id}` "
+                    "client needs the `kc-admin-api` client scope (Keycloak 26.8.2+, added by "
+                    "scripts/keycloak_admin_scope.py) and the realm-management roles view-users "
+                    "and manage-users"
+                ) from exc
             raise
         return json.loads(raw) if raw else None
 

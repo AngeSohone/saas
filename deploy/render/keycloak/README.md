@@ -21,6 +21,11 @@ Keycloak settings: `KC_HOSTNAME` (public URL), `KC_DB_URL` (`jdbc:postgresql://<
 2. Create the **platform admin** of Gnango: realm `gnango` → Users → add the user, set a password, then Role mapping → realm role **`admin`**.
 3. Check `https://auth.example.com/realms/gnango/.well-known/openid-configuration`: `issuer` must equal the services' `JWT_ISSUER`.
 
+**Account's service account and Keycloak 26.8.2.** Since 26.8.2, the Admin API refuses (401) a token without the
+`kc-admin-api` client scope. The realm file gives it to `gnango-account`, which account uses to create the sign-in of
+invited owners. A realm imported before this fix lacks it, and account logs "owner account not created". Add the scope
+once with `scripts/keycloak_admin_scope.py`; running it again changes nothing.
+
 Realm policy: 5 failed logins lock the account (up to 15 min), passwords need 12 characters and must differ from the username.
 
 ## Checked locally (Podman, Postgres 16)
