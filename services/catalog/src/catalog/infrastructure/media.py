@@ -5,10 +5,12 @@ from __future__ import annotations
 import io
 import os
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from catalog.application.ports import StoredFile
 from catalog.domain.model import InvalidImage
 
 MAX_SIDE = 1600  # Meta/TikTok accept >= 500 px; bigger only costs bandwidth
@@ -69,15 +71,34 @@ class LocalMediaStore:
         path = self.root / key
         return path if path.is_file() else None
 
+    def files(self, prefix: str) -> list[StoredFile]:
+        folder = self.root / prefix
+        if not folder.is_dir():
+            return []
+        found = []
+        for entry in os.scandir(folder):
+            key = f"{prefix.rstrip('/')}/{entry.name}"
+            if entry.is_file() and KEY.match(key):
+                stat = entry.stat()
+                found.append(StoredFile(key, stat.st_size, datetime.fromtimestamp(stat.st_mtime, UTC)))
+        return found
+
 
 class MemoryMediaStore:
     def __init__(self, public_url: str = "http://media.test") -> None:
         self.public_url = public_url
-        self.files: dict[str, bytes] = {}
+        self.stored: dict[str, bytes] = {}
+        self.modified: dict[str, datetime] = {}
 
     def put(self, key: str, data: bytes, content_type: str) -> str:
-        self.files[key] = data
+        self.stored[key] = data
+        self.modified[key] = datetime.now(UTC)
         return f"{self.public_url}/{key}"
 
     def read(self, key: str) -> bytes | None:
-        return self.files.get(key)
+        return self.stored.get(key)
+
+    def files(self, prefix: str) -> list[StoredFile]:
+        return [
+            StoredFile(k, len(v), self.modified[k]) for k, v in self.stored.items() if k.startswith(prefix)
+        ]

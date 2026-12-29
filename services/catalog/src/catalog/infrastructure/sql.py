@@ -10,9 +10,16 @@ from gnango_kernel.money import Currency, Money
 from sqlalchemy import ColumnElement, Engine, func, literal_column, or_
 from sqlmodel import Session, col, select
 
-from catalog.domain.model import Category, Product, Provider, ShopSettings, Variant
+from catalog.domain.model import Category, Product, Provider, ShopLimits, ShopSettings, Variant
 from catalog.domain.values import Barcode, QrCode, Sku, Unit
-from catalog.infrastructure.tables import CategoryRow, ProductRow, ProviderRow, ShopSettingsRow, VariantRow
+from catalog.infrastructure.tables import (
+    CategoryRow,
+    ProductRow,
+    ProviderRow,
+    ShopLimitsRow,
+    ShopSettingsRow,
+    VariantRow,
+)
 
 _PROVIDER_FIELDS = (
     "name",
@@ -137,6 +144,20 @@ class SqlProductRepository(TrackingRepository):
             return None
         row = self._s.get(ProductRow, variant.product_id)
         return self._load([row])[0] if row else None
+
+    def count_active(self, ids: set[UUID] | None = None) -> int:  # row-level security keeps it to the shop
+        stmt = select(func.count()).select_from(ProductRow).where(ProductRow.active)
+        if ids is not None:
+            stmt = stmt.where(col(ProductRow.id).in_(ids))
+        return int(self._s.exec(stmt).one())
+
+    def media_urls(self) -> set[str]:
+        urls: set[str] = set()
+        for images, video in self._s.exec(select(ProductRow.images, ProductRow.video)).all():
+            urls.update(images or [])
+            if video:
+                urls.add(video)
+        return urls
 
     def taken_qr_codes(self, codes: set[str], exclude_product: UUID | None = None) -> set[str]:
         stmt = select(VariantRow.qr_code).where(col(VariantRow.qr_code).in_(codes))
@@ -349,17 +370,37 @@ class SqlShopSettingsRepository:
         self._s.add(row)
 
 
+class SqlShopLimitsRepository:
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def get(self, shop_id: UUID) -> ShopLimits | None:
+        row = self._s.get(ShopLimitsRow, shop_id)
+        return ShopLimits(row.shop_id, row.max_products, row.max_storage_mb, row.version) if row else None
+
+    def upsert(self, limits: ShopLimits) -> None:
+        row = self._s.get(ShopLimitsRow, limits.shop_id) or ShopLimitsRow(shop_id=limits.shop_id)
+        row.max_products, row.max_storage_mb, row.version = (
+            limits.max_products,
+            limits.max_storage_mb,
+            limits.version,
+        )
+        self._s.add(row)
+
+
 class SqlCatalogUow(SqlUnitOfWork):
     products: SqlProductRepository
     categories: SqlCategoryRepository
     providers: SqlProviderRepository
     shop_settings: SqlShopSettingsRepository
+    shop_limits: SqlShopLimitsRepository
 
     def _repositories(self, session: Session) -> list[TrackingRepository]:
         self.products = SqlProductRepository(session)
         self.categories = SqlCategoryRepository(session)
         self.providers = SqlProviderRepository(session)
         self.shop_settings = SqlShopSettingsRepository(session)
+        self.shop_limits = SqlShopLimitsRepository(session)
         return [self.products, self.categories, self.providers]
 
 

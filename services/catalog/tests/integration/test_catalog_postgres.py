@@ -127,3 +127,46 @@ def test_products_filtered_by_main_provider(engine):
     )
     assert uc.GetProduct(uow)(actor, product.id).provider_id == kone.id
     assert [p.id for p in uc.ListProducts(uow)(actor, provider_id=kone.id)] == [product.id]
+
+
+def test_plan_limits_are_stored_per_shop_and_count_active_products(engine):
+    from catalog.domain.model import ProductLimitReached
+
+    uow = sql_uow_factory(engine)
+    shop, other = new_id(), new_id()
+    for s in (shop, other):
+        uc.OnShopChanged(uow)(
+            {
+                "id": str(new_id()),
+                "type": "account.shop.created.v1",
+                "shopid": str(s),
+                "data": {"currency": "XOF", "tax_rate": "18.00"},
+            }
+        )
+    uc.OnSubscriptionChanged(uow)(
+        {
+            "id": str(new_id()),
+            "type": "account.subscription.changed.v1",
+            "shopid": str(shop),
+            "aggregateversion": 2,
+            "data": {"max_products": 1, "max_storage_mb": 1024},
+        }
+    )
+
+    def create(s, sku, images=()):
+        spec = VariantSpec(prices=[Money(1000, Currency.XOF)], sku=sku)
+        return uc.CreateProduct(uow)(owner(s), name=sku, variants=[spec], images=list(images))
+
+    url = f"http://media/products/{shop}/{new_id()}.jpg"
+    create(shop, "A", [url])
+    create(other, "A")  # the other shop has no limit yet
+    create(other, "B")
+    with pytest.raises(ProductLimitReached):
+        create(shop, "B")
+    with uow(shop) as scoped:
+        assert scoped.shop_limits.get(shop).max_storage_mb == 1024
+        assert scoped.products.count_active() == 1
+        assert scoped.products.media_urls() == {url}
+    with uow(other) as scoped:
+        assert scoped.shop_limits.get(shop) is None  # RLS
+        assert scoped.products.count_active() == 2

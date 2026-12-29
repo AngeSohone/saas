@@ -23,6 +23,17 @@ class ShopSettingsRow(Timestamped, Table, table=True):
     tax_rate: Decimal = Field(sa_type=Numeric(5, 2))
 
 
+class ShopLimitsRow(Timestamped, Table, table=True):
+    """The shop's plan limits (account.subscription.changed.v1); None: unlimited."""
+
+    __tablename__ = "shop_limits"
+
+    shop_id: UUID = Field(primary_key=True)
+    max_products: int | None = None
+    max_storage_mb: int | None = None
+    version: int = 0
+
+
 class CategoryRow(Timestamped, Table, table=True):
     __tablename__ = "categories"
 

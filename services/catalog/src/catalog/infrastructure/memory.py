@@ -9,7 +9,7 @@ from uuid import UUID
 from gnango_db.uow import InMemoryUnitOfWork, TrackingRepository
 from gnango_kernel.errors import VersionConflict
 
-from catalog.domain.model import Category, Product, Provider, ShopSettings
+from catalog.domain.model import Category, Product, Provider, ShopLimits, ShopSettings
 
 
 def _fold(text: str) -> str:
@@ -116,6 +116,12 @@ class InMemoryProductRepository(_Repo):
 
         return _page([p for p in self._d.values() if match(p)], None if q else after, limit)
 
+    def count_active(self, ids: set[UUID] | None = None) -> int:
+        return sum(1 for p in self._d.values() if p.active and (ids is None or p.id in ids))
+
+    def media_urls(self) -> set[str]:
+        return {u for p in self._d.values() for u in [*p.images, *([p.video] if p.video else [])]}
+
 
 class InMemoryCategoryRepository(_Repo):
     def all(self) -> list[Category]:
@@ -142,6 +148,17 @@ class InMemoryShopSettingsRepository:
         self._d[settings.shop_id] = settings
 
 
+class InMemoryShopLimitsRepository:
+    def __init__(self, store: dict[UUID, ShopLimits]) -> None:
+        self._d = store
+
+    def get(self, shop_id: UUID) -> ShopLimits | None:
+        return copy.deepcopy(self._d.get(shop_id))
+
+    def upsert(self, limits: ShopLimits) -> None:
+        self._d[limits.shop_id] = copy.deepcopy(limits)
+
+
 class InMemoryCatalogUow(InMemoryUnitOfWork):
     """Single shared store; each shop's data is separated by the shop-scoped factory call in tests."""
 
@@ -150,6 +167,8 @@ class InMemoryCatalogUow(InMemoryUnitOfWork):
         self._stores: dict[UUID | None, tuple[dict, dict, dict]] = {}
         self._settings: dict[UUID, ShopSettings] = {}
         self.shop_settings = InMemoryShopSettingsRepository(self._settings)
+        self._limits: dict[UUID, ShopLimits] = {}
+        self.shop_limits = InMemoryShopLimitsRepository(self._limits)
         self._scope: UUID | None = None
 
     def __call__(self, shop_id: UUID | None = None, *, system: bool = False) -> InMemoryCatalogUow:

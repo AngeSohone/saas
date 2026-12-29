@@ -68,6 +68,7 @@ function PlanEditor({ info }: { info: PlanInfo }) {
   const [features, setFeatures] = useState<Set<Feature>>(new Set(info.features));
   const [users, setUsers] = useState(limitInput(info.max_users));
   const [products, setProducts] = useState(limitInput(info.max_products));
+  const [storage, setStorage] = useState(limitInput(info.max_storage_mb));
   const [prices, setPrices] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       PRICED.map((c) => {
@@ -88,7 +89,9 @@ function PlanEditor({ info }: { info: PlanInfo }) {
     e.preventDefault();
     const max_users = count(users);
     const max_products = count(products);
-    if (max_users === "bad" || max_products === "bad") return setProblem(t("admin.plansPage.badLimit"));
+    const max_storage_mb = count(storage);
+    if (max_users === "bad" || max_products === "bad" || max_storage_mb === "bad")
+      return setProblem(t("admin.plansPage.badLimit"));
     const money = [];
     for (const c of PRICED) {
       if (prices[c]!.trim() === "") continue;
@@ -98,7 +101,7 @@ function PlanEditor({ info }: { info: PlanInfo }) {
     }
     if (!free && money.length === 0) return setProblem(t("admin.plansPage.needPrice"));
     setProblem(undefined);
-    await save.mutateAsync({ features: [...features], max_users, max_products, prices: money });
+    await save.mutateAsync({ features: [...features], max_users, max_products, max_storage_mb, prices: money });
     toast(t("admin.plansPage.saved"));
   }
 
@@ -152,6 +155,11 @@ function PlanEditor({ info }: { info: PlanInfo }) {
           <Field label={t("admin.plansPage.maxProducts")} hint={t("admin.plansPage.unlimitedHint")} optional>
             {(p) => (
               <Input {...p} type="number" min={1} value={products} onChange={(e) => setProducts(e.target.value)} />
+            )}
+          </Field>
+          <Field label={t("admin.plansPage.maxStorage")} hint={t("admin.plansPage.storageHint")} optional>
+            {(p) => (
+              <Input {...p} type="number" min={1} value={storage} onChange={(e) => setStorage(e.target.value)} />
             )}
           </Field>
         </fieldset>

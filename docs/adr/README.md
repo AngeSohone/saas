@@ -15,3 +15,4 @@ Format and rules: [shared ADR guide](../../../docs/adr/README.md). Shared platfo
 | [0009](0009-campaigns-require-approval.md) | Campaigns are generated automatically but published only after owner approval | Accepted |
 | [0010](0010-payment-routing-by-market.md) | Payment methods routed by shop market: SPI in UEMOA (CI, SN, ML, BF, TG), Stripe in Europe and rest of world | Accepted |
 | [0011](0011-sales-owns-orders-and-first-payments.md) | sales-service owns orders, customers and receipts, and starts online payments until payment-service exists; stock reserved over events | Accepted |
+| [0012](0012-plan-limits-enforced-by-catalog.md) | Catalog enforces the plan's product cap and photo/video storage quota, projected from account events | Accepted |

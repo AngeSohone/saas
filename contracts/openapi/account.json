@@ -1237,7 +1237,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Edit a plan: its features, user and product limits and monthly prices (applies to every shop)",
+        "summary": "Edit a plan: its features, user, product and storage limits and monthly prices (applies to every shop)",
         "operationId": "update_plan_api_v1_admin_plans__plan__put",
         "security": [
           {
@@ -3353,6 +3353,18 @@
             ],
             "title": "Max Products"
           },
+          "max_storage_mb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Storage Mb",
+            "description": "Photos and videos, in MB (empty: unlimited)"
+          },
           "trial_days": {
             "anyOf": [
               {
@@ -3433,6 +3445,19 @@
             "title": "Max Products",
             "description": "Empty: unlimited"
           },
+          "max_storage_mb": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Storage Mb",
+            "description": "Photos and videos of each shop, in MB. Empty: unlimited"
+          },
           "prices": {
             "items": {
               "$ref": "#/components/schemas/MoneyModel"
@@ -3452,6 +3477,7 @@
             "social.share",
             "payments.spi"
           ],
+          "max_storage_mb": 5120,
           "max_users": 5,
           "prices": [
             {
@@ -4168,6 +4194,18 @@
               }
             ],
             "title": "Max Products"
+          },
+          "max_storage_mb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Storage Mb",
+            "description": "Photos and videos, in MB (empty: unlimited)"
           },
           "payments": {
             "$ref": "#/components/schemas/PaymentAccountsOut"

@@ -125,7 +125,8 @@ class PayoutAccountSubmitted(DomainEvent):
 
 @dataclass(frozen=True, kw_only=True)
 class SubscriptionChanged(DomainEvent):
-    """Plan, period or features of a shop changed (catalog enforces max_products, marketing the features)."""
+    """Plan, period or features of a shop changed (catalog enforces max_products and max_storage_mb, marketing
+    the features)."""
 
     TYPE = "account.subscription.changed.v1"
     plan: str
@@ -134,6 +135,7 @@ class SubscriptionChanged(DomainEvent):
     features: list[str]
     max_users: int | None
     max_products: int | None
+    max_storage_mb: int | None = None  # photos and videos, enforced by catalog
     #: where the shop is paid, once an admin has enabled it (identifiers, never secrets): sales needs the
     #: Stripe connected account to create checkouts on it
     stripe_account_id: str | None = None

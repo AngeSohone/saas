@@ -86,6 +86,8 @@ class PlanSpec:
     features: frozenset[Feature]
     max_users: int | None  # None = unlimited
     max_products: int | None
+    #: photos and videos of the shop's products, in MB (catalog refuses an upload beyond it)
+    max_storage_mb: int | None = None
 
 
 PLANS: dict[Plan, PlanSpec] = {
@@ -106,6 +108,7 @@ PLANS: dict[Plan, PlanSpec] = {
         ),
         max_users=2,
         max_products=200,
+        max_storage_mb=1024,
     ),
     Plan.STANDARD: PlanSpec(
         Plan.STANDARD,
@@ -120,8 +123,11 @@ PLANS: dict[Plan, PlanSpec] = {
         ),
         max_users=5,
         max_products=None,
+        max_storage_mb=5120,
     ),
-    Plan.BUSINESS: PlanSpec(Plan.BUSINESS, frozenset(Feature), max_users=None, max_products=None),
+    Plan.BUSINESS: PlanSpec(
+        Plan.BUSINESS, frozenset(Feature), max_users=None, max_products=None, max_storage_mb=20480
+    ),
 }
 
 PLAN_DEFAULTS = dict(
@@ -279,6 +285,7 @@ class Subscription(AggregateRoot):
                 features=sorted(f.value for f in self.features(now)),
                 max_users=self.limits.max_users,
                 max_products=self.limits.max_products,
+                max_storage_mb=self.limits.max_storage_mb,
                 stripe_account_id=self._enabled_stripe_account(),
                 spi_merchant_id=self.payments.spi_merchant_id if self.payments.spi_enabled else None,
             )

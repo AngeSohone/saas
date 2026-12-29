@@ -12,8 +12,9 @@ from gnango_kernel.money import Currency, Money
 from gnango_kernel.permissions import Actor, Permission
 from gnango_kernel.product_types import PRODUCT_TYPES, category_name
 
+from catalog.application.limits import ensure_product_room
 from catalog.application.ports import NullProductCache, ProductCache, UowFactory
-from catalog.domain.model import Category, Product, Provider, ShopSettings, VariantSpec
+from catalog.domain.model import Category, Product, Provider, ShopLimits, ShopSettings, VariantSpec
 from catalog.domain.values import Barcode, Sku, Unit
 
 MAX_PAGE = 200
@@ -216,6 +217,7 @@ class CreateProduct:
                 discount=discount,
             )
             _ensure_unique_skus(uow, product)
+            ensure_product_room(uow, actor.shop_id, 1 if product.active else 0)
             uow.products.add(product)
             uow.commit()
         return product
@@ -308,6 +310,8 @@ class UpdateProduct(_ProductChange):
             if changes.get("category_id") and uow.categories.get(changes["category_id"]) is None:
                 raise NotFound("category not found")
             _check_provider(uow, changes.get("provider_id"))
+            if changes.get("active") and not product.active:  # taken out of the archive
+                ensure_product_room(uow, actor.shop_id, 1)
             product.update(base_currency=currency, **changes)
             return product
 
@@ -440,6 +444,28 @@ class OnShopChanged:
             category = Category.create(shop_id=shop_id, name=name, product_type=product_type)
             uow.categories.add(category)
             categories.append(category)
+
+
+@dataclass(frozen=True)
+class OnSubscriptionChanged:
+    """account.subscription.changed.v1 -> the shop's plan limits (products, storage)."""
+
+    uow: UowFactory
+
+    def __call__(self, envelope: dict[str, Any]) -> None:
+        shop_id = UUID(envelope["shopid"])
+        data = envelope["data"]
+        version = int(envelope.get("aggregateversion") or 0)
+        with self.uow(shop_id) as uow:
+            if uow.inbox_seen(envelope["id"], CONSUMER):
+                return
+            current = uow.shop_limits.get(shop_id)
+            if current is None or version == 0 or version > current.version:  # an older event comes late
+                uow.shop_limits.upsert(
+                    ShopLimits(shop_id, data.get("max_products"), data.get("max_storage_mb"), version)
+                )
+            uow.mark_inbox(envelope["id"], CONSUMER, envelope["type"])
+            uow.commit()
 
 
 @dataclass(frozen=True)

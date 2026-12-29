@@ -808,6 +808,10 @@ const fr = {
       body: "Réessayez dans un instant. Si cela continue, contactez Gnango.",
     },
     codes: {
+      PRODUCT_LIMIT_REACHED:
+        "Votre formule a atteint son nombre de produits. Archivez ceux que vous ne vendez plus, ou changez de formule.",
+      STORAGE_LIMIT_REACHED:
+        "L'espace photos et vidéos de votre formule est plein. Retirez des photos des produits, ou changez de formule.",
       SOCIAL_LOGIN_REFUSED:
         "Cette connexion a expiré ou ne vient pas de vous : recommencez depuis la page Boutique.",
       SOCIAL_LOGIN_UNAVAILABLE:
@@ -1902,7 +1906,7 @@ const fr = {
       plus1y: "+1 an",
       save: "Appliquer l'offre",
       saved: "Offre mise à jour",
-      limits: "{{users}} utilisateurs · {{products}} produits",
+      limits: "{{users}} utilisateurs · {{products}} produits · {{storage}} de photos et vidéos",
       unlimited: "illimité",
       trialDays: "Démo de {{count}} jours",
       status: {
@@ -1943,6 +1947,8 @@ const fr = {
       limits: "Limites",
       maxUsers: "Utilisateurs au plus",
       maxProducts: "Produits au plus",
+      maxStorage: "Photos et vidéos, en Mo",
+      storageHint: "Par boutique (1024 Mo = 1 Go). Vide : illimité.",
       unlimitedHint: "Vide : illimité.",
       included: "Options incluses",
       needPrice: "Donnez un prix mensuel dans au moins une devise.",

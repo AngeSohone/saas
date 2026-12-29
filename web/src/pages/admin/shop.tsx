@@ -258,6 +258,8 @@ function PlanCard({ shop }: { shop: AdminShop }) {
     toast(t("admin.subscription.saved"));
   }
 
+  const storageSize = (mb: number) =>
+    mb >= 1024 && mb % 1024 === 0 ? `${mb / 1024} GB` : `${mb} MB`;
   const limit = (n: number | null | undefined) =>
     n == null ? t("admin.subscription.unlimited") : String(n);
   const byPlan = new Map(
@@ -320,6 +322,10 @@ function PlanCard({ shop }: { shop: AdminShop }) {
                     {t("admin.subscription.limits", {
                       users: limit(info.max_users),
                       products: limit(info.max_products),
+                      storage:
+                        info.max_storage_mb == null
+                          ? t("admin.subscription.unlimited")
+                          : storageSize(info.max_storage_mb),
                     })}
                     {info.trial_days ? (
                       <div>

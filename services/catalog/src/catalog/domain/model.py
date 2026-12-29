@@ -490,6 +490,44 @@ class Product(AggregateRoot):
 
 
 # ---------------------------------------------------------------------------------------------------------
+class ProductLimitReached(DomainError):
+    code = "PRODUCT_LIMIT_REACHED"
+
+
+class StorageLimitReached(DomainError):
+    code = "STORAGE_LIMIT_REACHED"
+
+
+@dataclass
+class ShopLimits:
+    """Projection of the shop's plan limits (account.subscription.changed.v1). None: unlimited."""
+
+    shop_id: UUID
+    max_products: int | None = None
+    max_storage_mb: int | None = None
+    version: int = 0  # aggregateversion of the last event applied
+
+    def check_products(self, active: int, adding: int) -> None:
+        if self.max_products is not None and adding > 0 and active + adding > self.max_products:
+            raise ProductLimitReached(
+                f"the plan allows {self.max_products} active products; archive some or change plan",
+                limit=self.max_products,
+                active=active,
+            )
+
+    def check_storage(self, used_bytes: int, adding_bytes: int) -> None:
+        if self.max_storage_mb is None:
+            return
+        allowed = self.max_storage_mb * 1024 * 1024
+        if used_bytes + adding_bytes > allowed:
+            raise StorageLimitReached(
+                f"the plan allows {self.max_storage_mb} MB of photos and videos; remove some from products "
+                "or change plan",
+                limit_mb=self.max_storage_mb,
+                used_mb=round(used_bytes / (1024 * 1024), 1),
+            )
+
+
 @dataclass
 class ShopSettings:
     """Projection of account-service shop data that catalog rules need."""

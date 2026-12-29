@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol, Self
 from uuid import UUID
 
-from catalog.domain.model import Category, Product, Provider, ShopSettings
+from catalog.domain.model import Category, Product, Provider, ShopLimits, ShopSettings
 
 
 class ProductRepository(Protocol):
@@ -32,6 +34,14 @@ class ProductRepository(Protocol):
         `after` is ignored because ranked results are not keyset-pageable."""
         ...
 
+    def count_active(self, ids: set[UUID] | None = None) -> int:
+        """Active (not archived) products of the shop, or among `ids`."""
+        ...
+
+    def media_urls(self) -> set[str]:
+        """Every photo and video URL used by a product of the shop, archived ones included."""
+        ...
+
 
 class CategoryRepository(Protocol):
     def get(self, category_id: UUID) -> Category | None: ...
@@ -52,11 +62,17 @@ class ShopSettingsRepository(Protocol):
     def upsert(self, settings: ShopSettings) -> None: ...
 
 
+class ShopLimitsRepository(Protocol):
+    def get(self, shop_id: UUID) -> ShopLimits | None: ...
+    def upsert(self, limits: ShopLimits) -> None: ...
+
+
 class CatalogUnitOfWork(Protocol):
     products: ProductRepository
     categories: CategoryRepository
     providers: ProviderRepository
     shop_settings: ShopSettingsRepository
+    shop_limits: ShopLimitsRepository
 
     def __enter__(self) -> Self: ...
     def __exit__(self, *exc: object) -> None: ...
@@ -88,11 +104,22 @@ class NullProductCache:
         return None
 
 
+@dataclass(frozen=True)
+class StoredFile:
+    key: str
+    size: int
+    modified: datetime
+
+
 class MediaStore(Protocol):
     """Where product photos live (a local volume in dev, S3-compatible storage in production)."""
 
     def put(self, key: str, data: bytes, content_type: str) -> str:
         """Store under `key` and return the public URL (social networks fetch it)."""
+        ...
+
+    def files(self, prefix: str) -> list[StoredFile]:
+        """Every file whose key starts with `prefix` (one shop's media), with its size and last change."""
         ...
 
 

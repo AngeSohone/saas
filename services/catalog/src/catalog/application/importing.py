@@ -30,6 +30,7 @@ from gnango_kernel.errors import DomainError
 from gnango_kernel.money import Currency, Money
 from gnango_kernel.permissions import Actor, Permission
 
+from catalog.application.limits import ensure_product_room
 from catalog.application.ports import ProductCache, UowFactory
 from catalog.domain.events import ProductOpeningStock
 from catalog.domain.model import Category, Product, Provider, VariantSpec
@@ -663,6 +664,14 @@ class ImportCatalog:
             plan = build_plan(uow, actor.shop_id, tables, mappings)
             if not (apply and plan.ok):
                 return plan, False
+            created = {p.id for p in plan.new_products}
+            changed = {p.id for p in plan.changed_products if p.id not in created}
+            adding = (
+                sum(1 for p in plan.new_products if p.active)
+                + sum(1 for p in plan.changed_products if p.id in changed and p.active)
+                - uow.products.count_active(changed)
+            )
+            ensure_product_room(uow, actor.shop_id, adding)
             for category in plan.new_categories:
                 uow.categories.add(category)
             for provider in plan.new_providers:

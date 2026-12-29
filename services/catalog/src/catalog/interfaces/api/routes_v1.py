@@ -136,7 +136,7 @@ async def upload_photo(request: Request, actor: Actor = Depends(WRITE)) -> Respo
             raise ImageTooLarge("photo larger than 10 MB")
     state = request.app.state
     url = await run_in_threadpool(
-        UploadProductPhoto(state.media_store, state.normalize_photo), actor, bytes(data)
+        UploadProductPhoto(state.media_store, state.normalize_photo, state.uow_factory), actor, bytes(data)
     )
     return Response(PhotoOut(url=url).model_dump_json(), status_code=201, media_type="application/json")
 
@@ -169,7 +169,9 @@ async def upload_video(request: Request, actor: Actor = Depends(WRITE)) -> Respo
         if len(data) > MAX_VIDEO_BYTES:
             raise VideoTooLarge(too_large)
     url, seconds = await run_in_threadpool(
-        UploadProductVideo(request.app.state.media_store), actor, bytes(data)
+        UploadProductVideo(request.app.state.media_store, uow=request.app.state.uow_factory),
+        actor,
+        bytes(data),
     )
     return Response(
         VideoOut(url=url, duration_seconds=seconds).model_dump_json(),

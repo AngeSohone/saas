@@ -8,14 +8,16 @@ import struct
 import subprocess
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
+from gnango_kernel.clock import Clock, SystemClock
 from gnango_kernel.errors import DomainError
 from gnango_kernel.ids import new_id
 from gnango_kernel.permissions import Actor, Permission
 
-from catalog.application.ports import MediaStore
+from catalog.application.limits import ensure_storage_room
+from catalog.application.ports import MediaStore, UowFactory
 
 log = logging.getLogger(__name__)
 
@@ -112,6 +114,8 @@ def transcode(data: bytes) -> bytes:
 class UploadProductVideo:
     store: MediaStore
     encode: Callable[[bytes], bytes] = transcode
+    uow: UowFactory | None = None  # None: no plan limit (tests of the video itself)
+    clock: Clock = field(default_factory=SystemClock)
 
     def __call__(self, actor: Actor, data: bytes) -> tuple[str, float]:
         actor.require(Permission.CATALOG_WRITE)
@@ -123,5 +127,7 @@ class UploadProductVideo:
         if seconds > MAX_VIDEO_SECONDS + TOLERANCE:
             raise VideoTooLong(f"video longer than {MAX_VIDEO_SECONDS} seconds ({seconds:.1f} s)")
         data = self.encode(data)
+        if self.uow is not None:
+            ensure_storage_room(self.uow, self.store, actor.shop_id, len(data), self.clock.now())
         url = self.store.put(f"products/{actor.shop_id}/{new_id()}.mp4", data, "video/mp4")
         return url, round(seconds, 1)

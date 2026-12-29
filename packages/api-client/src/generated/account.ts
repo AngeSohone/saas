@@ -464,7 +464,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Edit a plan: its features, user and product limits and monthly prices (applies to every shop) */
+        /** Edit a plan: its features, user, product and storage limits and monthly prices (applies to every shop) */
         put: operations["update_plan_api_v1_admin_plans__plan__put"];
         post?: never;
         delete?: never;
@@ -1241,6 +1241,11 @@ export interface components {
             max_users: number | null;
             /** Max Products */
             max_products: number | null;
+            /**
+             * Max Storage Mb
+             * @description Photos and videos, in MB (empty: unlimited)
+             */
+            max_storage_mb?: number | null;
             /** Trial Days */
             trial_days?: number | null;
             /**
@@ -1261,6 +1266,7 @@ export interface components {
          *         "social.share",
          *         "payments.spi"
          *       ],
+         *       "max_storage_mb": 5120,
          *       "max_users": 5,
          *       "prices": [
          *         {
@@ -1283,6 +1289,11 @@ export interface components {
              * @description Empty: unlimited
              */
             max_products?: number | null;
+            /**
+             * Max Storage Mb
+             * @description Photos and videos of each shop, in MB. Empty: unlimited
+             */
+            max_storage_mb?: number | null;
             /**
              * Prices
              * @description Monthly price per currency (minor units): none for the demo, at least one otherwise
@@ -1585,6 +1596,11 @@ export interface components {
             max_users: number | null;
             /** Max Products */
             max_products: number | null;
+            /**
+             * Max Storage Mb
+             * @description Photos and videos, in MB (empty: unlimited)
+             */
+            max_storage_mb?: number | null;
             payments: components["schemas"]["PaymentAccountsOut"];
             /** Version */
             version: number;

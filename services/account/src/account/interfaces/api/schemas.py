@@ -365,6 +365,9 @@ class SubscriptionOut(BaseModel):
     overrides: dict[Feature, bool]
     max_users: int | None
     max_products: int | None
+    max_storage_mb: int | None = Field(
+        default=None, description="Photos and videos, in MB (empty: unlimited)"
+    )
     payments: PaymentAccountsOut
     version: int
 
@@ -387,6 +390,7 @@ class SubscriptionOut(BaseModel):
             overrides=dict(s.overrides),
             max_users=s.limits.max_users,
             max_products=s.limits.max_products,
+            max_storage_mb=s.limits.max_storage_mb,
             payments=PaymentAccountsOut(
                 **{k: v for k, v in vars(s.payments).items() if k != "submitted_by"},
                 provider=s.payout_provider,
@@ -400,6 +404,9 @@ class PlanOut(BaseModel):
     features: list[Feature]
     max_users: int | None
     max_products: int | None
+    max_storage_mb: int | None = Field(
+        default=None, description="Photos and videos, in MB (empty: unlimited)"
+    )
     trial_days: int | None = None
     prices: list[MoneyModel] = Field(default_factory=list, description="Monthly price in each currency")
 
@@ -411,6 +418,7 @@ class PlanUpdateIn(BaseModel):
                 "features": ["social.share", "payments.spi"],
                 "max_users": 5,
                 "max_products": None,
+                "max_storage_mb": 5120,
                 "prices": [{"amount": 15000, "currency": "XOF"}],
             }
         }
@@ -419,6 +427,9 @@ class PlanUpdateIn(BaseModel):
     features: list[Feature]
     max_users: int | None = Field(default=None, ge=1, description="Empty: unlimited")
     max_products: int | None = Field(default=None, ge=1, description="Empty: unlimited")
+    max_storage_mb: int | None = Field(
+        default=None, ge=1, description="Photos and videos of each shop, in MB. Empty: unlimited"
+    )
     prices: list[MoneyModel] = Field(
         default_factory=list,
         description="Monthly price per currency (minor units): none for the demo, at least one otherwise",
@@ -512,6 +523,7 @@ def plan_out(p: PlanSpec) -> PlanOut:
         features=sorted(p.features),
         max_users=p.max_users,
         max_products=p.max_products,
+        max_storage_mb=p.max_storage_mb,
         trial_days=TRIAL_DAYS if p.plan is Plan.STARTER else None,
         prices=[
             MoneyModel(amount=m.amount_minor, currency=m.currency)

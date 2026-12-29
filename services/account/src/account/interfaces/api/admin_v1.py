@@ -162,7 +162,10 @@ def plans(operator: uc.Operator = Depends(_operator)) -> list[PlanOut]:
 @router.put(
     "/admin/plans/{plan}",
     response_model=PlanOut,
-    summary="Edit a plan: its features, user and product limits and monthly prices (applies to every shop)",
+    summary=(
+        "Edit a plan: its features, user, product and storage limits"
+        " and monthly prices (applies to every shop)"
+    ),
 )
 def update_plan(
     plan: Plan, body: PlanUpdateIn, request: Request, operator: uc.Operator = Depends(_operator)
@@ -173,6 +176,7 @@ def update_plan(
         max_users=body.max_users,
         max_products=body.max_products,
         prices={m.currency: m.to_money() for m in body.prices},
+        max_storage_mb=body.max_storage_mb,
     )
     spec = plans_uc.UpdatePlan(request.app.state.uow_factory)(operator, change)
     request.app.state.cache.delete_prefix("authz:")  # every shop's rights may have changed

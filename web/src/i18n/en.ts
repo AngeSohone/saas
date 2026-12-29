@@ -800,6 +800,10 @@ const en: Messages = {
       body: "Try again in a moment. If it keeps happening, contact Gnango.",
     },
     codes: {
+      PRODUCT_LIMIT_REACHED:
+        "Your plan's product limit is reached. Archive products you no longer sell, or change plan.",
+      STORAGE_LIMIT_REACHED:
+        "Your plan's space for photos and videos is full. Remove photos from products, or change plan.",
       SOCIAL_LOGIN_REFUSED:
         "This sign-in expired or did not come from you: start again from the Shop page.",
       SOCIAL_LOGIN_UNAVAILABLE:
@@ -1879,7 +1883,7 @@ const en: Messages = {
       plus1y: "+1 year",
       save: "Apply plan",
       saved: "Plan updated",
-      limits: "{{users}} users · {{products}} products",
+      limits: "{{users}} users · {{products}} products · {{storage}} of photos and videos",
       unlimited: "unlimited",
       trialDays: "{{count}}-day demo",
       status: {
@@ -1920,6 +1924,8 @@ const en: Messages = {
       limits: "Limits",
       maxUsers: "Users at most",
       maxProducts: "Products at most",
+      maxStorage: "Photos and videos, in MB",
+      storageHint: "Per shop (1024 MB = 1 GB). Empty: unlimited.",
       unlimitedHint: "Empty: unlimited.",
       included: "Included options",
       needPrice: "Give a monthly price in at least one currency.",
