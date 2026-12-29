@@ -573,7 +573,11 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
             )}
             {o.status === "out_of_stock" && (
               <p className="rounded-md bg-danger-soft px-3 py-2 text-danger">
-                {t("orders.outOfStockNote")}
+                {t(
+                  o.closed_reason === "paid_out_of_stock"
+                    ? "orders.outOfStockPaidNote"
+                    : "orders.outOfStockNote",
+                )}
               </p>
             )}
             {o.delivery_fee && (

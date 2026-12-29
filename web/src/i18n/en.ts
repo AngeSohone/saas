@@ -113,6 +113,8 @@ const en: Messages = {
     fromPost: "From post",
     outOfStockNote:
       "Not enough stock when ordered: nothing was reserved or charged.",
+    outOfStockPaidNote:
+      "Paid after the hold ended, when the stock had run out: no sale was recorded. Refund the customer.",
     empty:
       "No orders. They arrive as soon as a customer orders from a payment link.",
   },
@@ -528,6 +530,8 @@ const en: Messages = {
     outOfStockBody_one: "Only {{count}} left. Nothing was charged.",
     outOfStockBody_other: "Only {{count}} left. Nothing was charged.",
     outOfStockBody_zero: "None left. Nothing was charged.",
+    outOfStockPaidBody:
+      "Your payment arrived after the hold ended and the item had sold out. The shop will refund you.",
     expired: "Payment time is up",
     cancelled: "Order cancelled",
     closedBody: "The reservation is released. You can order again.",
@@ -807,6 +811,8 @@ const en: Messages = {
       INVALID_PHONE: "This phone number isn't valid.",
       SOCIAL_ACCOUNT_REQUIRED: "Enter the customer's account on this network.",
       PRODUCT_UNAVAILABLE: "This item is no longer available.",
+      INSUFFICIENT_STOCK:
+        "Not enough stock: the sale was not recorded. Lower the quantity or restock.",
       INVALID_QUANTITY: "Invalid quantity.",
       INVALID_ORDER_STATE: "This order no longer allows that.",
       PAYMENT_UNAVAILABLE: "This payment method isn't available.",

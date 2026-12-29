@@ -112,6 +112,8 @@ const fr = {
     fromPost: "Depuis la publication",
     outOfStockNote:
       "Stock insuffisant au moment de la commande : rien n'a été réservé ni encaissé.",
+    outOfStockPaidNote:
+      "Payée après la fin de la réservation, alors que le stock était épuisé : aucune vente n'a été enregistrée. Remboursez le client.",
     empty:
       "Aucune commande. Elles arrivent dès qu'un client commande depuis un lien de paiement.",
   },
@@ -531,6 +533,8 @@ const fr = {
     outOfStockBody_one: "Il n'en reste que {{count}}. Rien n'a été débité.",
     outOfStockBody_other: "Il n'en reste que {{count}}. Rien n'a été débité.",
     outOfStockBody_zero: "Il n'en reste plus. Rien n'a été débité.",
+    outOfStockPaidBody:
+      "Votre paiement est arrivé après la fin de la réservation et l'article était épuisé. La boutique va vous rembourser.",
     expired: "Délai de paiement dépassé",
     cancelled: "Commande annulée",
     closedBody: "La réservation est libérée. Vous pouvez recommander.",
@@ -815,6 +819,8 @@ const fr = {
       INVALID_PHONE: "Ce numéro de téléphone n'est pas valide.",
       SOCIAL_ACCOUNT_REQUIRED: "Indiquez le compte du client sur ce réseau.",
       PRODUCT_UNAVAILABLE: "Cet article n'est plus disponible.",
+      INSUFFICIENT_STOCK:
+        "Stock insuffisant : la vente n'a pas été enregistrée. Réduisez la quantité ou réapprovisionnez.",
       INVALID_QUANTITY: "Quantité invalide.",
       INVALID_ORDER_STATE: "Cette commande ne permet plus cette action.",
       PAYMENT_UNAVAILABLE: "Ce moyen de paiement n'est pas disponible.",

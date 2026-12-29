@@ -176,9 +176,13 @@ function OrderStatus({ order }: { order: PublicOrder }) {
           tone="danger"
           icon={<PackageX className="size-6" aria-hidden />}
           title={t("orderPage.outOfStock")}
-          body={t("orderPage.outOfStockBody", {
-            count: Number(order.shortages[0]?.available ?? 0),
-          })}
+          body={
+            order.payment?.status === "confirmed"
+              ? t("orderPage.outOfStockPaidBody")
+              : t("orderPage.outOfStockBody", {
+                  count: Number(order.shortages[0]?.available ?? 0),
+                })
+          }
         >
           {back}
         </State>
